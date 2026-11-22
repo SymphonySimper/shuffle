@@ -1005,4 +1005,994 @@ Plan.
 
 --------------------------------------------------------------------------------
 
+## Non-Functional Requirements
+
+### Security and privacy
+
+**Threat model.** Who might try what, and what stops them.
+
+| Who | What they try | What stops it |
+| --- | --- | --- |
+| A player with developer tools | Read other hands or the deck from network traffic | Hidden cards live only in `gameSecrets`, `decks` and other seats' `seatViews`. Public queries read only `tableViews` and the caller's own `seatViews` row. Leak tests cover every public query. |
+| A player with developer tools | Send a bet they cannot afford, act out of turn, act twice | Every mutation reads the user from `ctx.auth`, checks the seat and turn, checks `expectedSeq`, and runs the rules on the server. The client only sends intents. |
+| A player with developer tools | Call a query with someone else's user ID | No public function takes a user ID as an argument; identity comes only from `ctx.auth`. |
+| A player | Predict the shuffle | The deck is shuffled in an action with OS randomness before the hand and stored server-only. The engine never generates randomness. |
+| A stranger with a code or link | Join and disrupt | Kick vote; room lock; kicked players cannot rejoin until the game ends; join attempts rate-limited. |
+| A stranger | Guess codes | 30^5 (about 24 million) codes, few rooms open at once, join attempts rate-limited per user. A correct guess only lets them knock on a room the table can lock or kick them from. |
+| Anyone | Spam votes, emotes or pokes to burn quota | Rate limits per user (`@convex-dev/rate-limiter`) and vote cooldowns; emote rows deleted after 30 seconds; usage counter disables emote storage at 80% of quota. |
+| The project owner | Read hands from the Convex dashboard | Not prevented. Stated openly in the README and on the sign-in screen's "About" text. |
+
+**Data kept.** Google display name, email and avatar URL (from sign-in),
+game settings, results and ledger rows, event archive. Nothing is shared with
+third parties. Event archive rows are deleted 90 days after their game ends;
+client error rows after 30 days; results and ledger rows are kept for the
+future leaderboard.
+
+**Secrets.** Google OAuth client ID and secret and Convex Auth's signing keys
+are Convex environment variables, never committed. The repository holds only
+`PUBLIC_CONVEX_URL` in `.env.example`.
+
+### Performance
+
+The numbers in Goal 5 are the requirement: 95th-percentile frame time at or
+under 16.7 ms during dealing, chip movement and showdown effects on a Moto G52;
+Interaction to Next Paint under 200 ms; first load at most 150 KB of
+compressed JavaScript and 500 KB of art. Measured with Chrome remote DevTools
+on a real G52 and checked again before each release.
+
+### Cost
+
+Goal 6 and the usage budget in the Technical Plan. Free plans only; no card on
+Convex or Cloudflare.
+
+### Failure modes
+
+| Failure | What players see | What the system does |
+| --- | --- | --- |
+| Convex free-plan limit reached | "The dealer is on break" banner; actions disabled | Writes fail with a quota error, which the client recognises. State is in the database, so the game continues when the quota resets. The usage counter warns at 80%. |
+| Phone loses connection | Small "reconnecting" badge; table frozen at last state | `convex-svelte` reconnects and re-subscribes; the table jumps to the current state. |
+| Player closes the tab on their turn | "Waiting for Sam, 2m 10s" on their seat | Nothing automatic. Others can poke, or vote to skip or kick. |
+| Shuffle action fails or is slow | Dealer keeps shuffling | The next hand waits for the deck; the action is retried once by a scheduled call; if no deck after 30 seconds, `startHand` schedules a new shuffle. |
+| Stale action (double tap, two tabs) | The second tap does nothing; a short "already done" message if needed | `expectedSeq` mismatch is rejected with `STALE_STATE`. |
+| Vote target acts during a skip vote | Banner closes with "Sam acted" | The vote is cancelled because the turn it targeted has passed. |
+| New version deployed while phones are open | "New version, tap to reload" | Mutations from old clients are rejected with `CLIENT_OUTDATED` when the minimum client version is raised. |
+| Rules change deployed during a game | "House rules changed; this game ends after this hand" | Games store `rulesVersion`. If the deployed rules version differs, the game ends at the next hand boundary through `settleGame`. |
+| Google sign-in blocked in an in-app browser | "Open in your browser" screen | Shown before the sign-in button; offers an Android Chrome intent link and a copy-link button. |
+| Convex Auth bug after an upgrade | Sign-in fails or sessions drop | Package versions are pinned; upgrades are tested against the sign-in checklist before deploy. |
+
+### Rollout and rollback
+
+*   Two Convex deployments: `dev` for development, `prod` for play. One
+    Google OAuth client per deployment.
+*   Order of a release: deploy backend changes that only add fields or
+    functions; deploy the frontend; then remove old paths in a later release.
+    Schema changes use the widen, migrate, narrow pattern.
+*   Avoid deploying `prod` while a game is running. The README's release
+    checklist says to check the Convex dashboard for games in `playing`.
+*   Rollback: redeploy the previous frontend build from Cloudflare's version
+    history; for the backend, redeploy the previous commit with
+    `npx convex deploy`. Backward-compatible schema changes make this safe.
+
+--------------------------------------------------------------------------------
+
+### Additional Resources
+
+*   [concepts_brief.md](./concepts_brief.md): brainstorm brief, Goldfish
+    review findings and author decisions 1 to 24.
+*   [Convex runtimes](https://docs.convex.dev/functions/runtimes),
+    [Convex limits](https://docs.convex.dev/production/state/limits),
+    [Convex pricing](https://www.convex.dev/pricing),
+    [Convex Svelte authentication](https://docs.convex.dev/client/svelte/authentication),
+    [Convex Auth Google provider](https://labs.convex.dev/auth/config/oauth/google).
+*   [SvelteKit 3 release notes](https://svelte.dev/blog) (October 2026).
+*   CS2 vote-kick behaviour used as the model for voting:
+    [esports.gg guide](https://esports.gg/news/counter-strike-2/how-to-vote-kick-in-cs2-explained).
+
+### Future Improvements
+
+*   **The shedding game** (classic, harsh stacking, two-sided deck) as a second
+    game module.
+*   **Leaderboard and history screens**, reading only the `results` table, with
+    the dealer as an entry.
+*   **In-site invites** and a friends or "played with" list.
+*   **Player-to-player loans** using the same ledger.
+*   **Deck commit-reveal**: publish a hash of the deck at the deal and the deck
+    after the hand, so players can check the shuffle was not changed.
+*   **Escalating ante** room setting for groups who find ante-only hands flat.
+*   **Painted art** replacing the SVG art, file for file.
+*   **Web Push for pokes**, so a poke can reach a closed tab.
+*   **Effect on the server** if server logic grows into multi-step work.
+
+--------------------------------------------------------------------------------
+
+## Detailed Implementation Plan
+
+### Conventions
+
+*   Package manager: pnpm. All dependency versions pinned exactly (no `^`).
+*   TypeScript strict mode everywhere.
+*   Convex functions live in `src/convex/` (set in `convex.json`), as the
+    Convex SvelteKit guides recommend.
+*   Pure modules live under `src/lib/{engine-core,games,chips,votes,shared}`.
+    Convex code imports them with relative paths (not the `#lib` alias) so the
+    Convex bundler needs no alias setup. Svelte code uses `#lib`.
+*   Cards are integers 0 to 51: `suit * 13 + (rank - 2)`, suits in the order
+    clubs, diamonds, hearts, spades; ranks 2 to 14 (ace high).
+*   Amounts are integers in chip units (1 = 1 chip value, so a 5 chip is 5).
+*   Error codes are string constants in one file and shared by server and
+    client.
+*   Every task below ends with its tests passing before the next starts.
+
+### Build order
+
+1.  **Sign-in spike** (gate for D1): scaffold, Convex Auth with Google,
+    deploy to Cloudflare, run the sign-in checklist on a real Android phone
+    and an iPhone. Stop and revisit D1 if it fails.
+2.  **Pure rules**: engine contract, chip bank, Hold'em reducer, evaluator,
+    side pots, loans, views, vote rules, shedding stub. Unit and property
+    tests. No UI.
+3.  **Server wiring**: schema, wrappers, rooms and join codes, game
+    mutations and queries, shuffle action, votes, scheduler jobs. `convex-test`
+    tests, including leak tests.
+4.  **Table UI (plain)**: lobby, table layout, seats, cards, chips, action
+    bar, staging tray, animation queue, session restore. Placeholder shapes.
+5.  **Table features**: vote banner, loan dialog, result card, rules sheet,
+    sit out and away, poke, in-app browser notice, reload prompt, quota
+    notice.
+6.  **Art and effects**: SVG room, table, smoke, dealer poses, bouncers,
+    chip and suit sprites, effects layer with three tiers, quality probe.
+7.  **Performance pass** on a Moto G52 against Goal 5; fix until it passes.
+8.  **Emotes**: emote sprite, emote bar, bubbles, rate limits, cleanup.
+
+### Target Files to Create/Modify
+
+#### Root and configuration
+
+##### 1. `package.json` (Create)
+
+*   **Type / Scope**: Project manifest.
+*   **Proposed Changes**: Dependencies, pinned to exact current versions at
+    scaffold time: `svelte` (5.57.1 or later), `@sveltejs/kit` (3.x),
+    `@sveltejs/adapter-static`, `@sveltejs/vite-plugin-svelte` (7.x), `vite`
+    (8.x), `typescript` (6.x), `tailwindcss` and `@tailwindcss/vite` (4.x),
+    `convex` (1.25 or later), `convex-svelte`, `@convex-dev/auth`,
+    `@auth/core` (Google provider for Convex Auth),
+    `@mmailaender/convex-auth-svelte`, `convex-helpers`,
+    `@convex-dev/rate-limiter`, `canvas-confetti`. Dev dependencies: `vitest`,
+    `fast-check`, `convex-test`, `@edge-runtime/vm` (needed by `convex-test`),
+    `svelte-check`, `eslint`, `typescript-eslint`, `eslint-plugin-svelte`,
+    `prettier`, `prettier-plugin-svelte`, `wrangler`. `"imports": { "#lib/*":
+    "./src/lib/*" }` for the SvelteKit 3 alias. Scripts: `dev` (Vite and
+    `convex dev` together), `build`, `check` (`svelte-check`), `lint`,
+    `format`, `test` (Vitest), `test:coverage`, `deploy:web` (`wrangler deploy`),
+    `deploy:convex` (`convex deploy`). Node engine 22.17 or later.
+
+##### 2. `pnpm-lock.yaml` (Create)
+
+*   **Type / Scope**: Lockfile.
+*   **Proposed Changes**: Generated by pnpm; committed so builds are
+    repeatable.
+
+##### 3. `vite.config.ts` (Create)
+
+*   **Type / Scope**: Build configuration (SvelteKit 3 keeps its config here).
+*   **Proposed Changes**: SvelteKit plugin with `adapter-static`
+    (`fallback: "index.html"`, pages and assets to `build/`), Tailwind plugin,
+    Vitest settings (environment `node` for pure modules, `edge-runtime` for
+    `src/convex/**/*.test.ts`), coverage thresholds from the Verification Plan,
+    and a `define` for `__APP_VERSION__` from `package.json`.
+
+##### 4. `tsconfig.json` (Create)
+
+*   **Type / Scope**: TypeScript configuration.
+*   **Proposed Changes**: Extends SvelteKit's generated config; `strict`,
+    `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`.
+
+##### 5. `convex.json` (Create)
+
+*   **Type / Scope**: Convex project configuration.
+*   **Proposed Changes**: `{ "functions": "src/convex/" }`.
+
+##### 6. `eslint.config.js` (Create)
+
+*   **Type / Scope**: Lint configuration.
+*   **Proposed Changes**: TypeScript and Svelte rules. `no-restricted-imports`
+    for `src/lib/{engine-core,games,chips,votes,shared}/**`: may not import
+    `convex`, `convex/*`, `svelte`, `svelte/*`, `#lib/components/*`, or
+    anything under `src/convex` or `src/routes`. For `src/routes/**` and
+    `src/lib/components/**`: may import only `types`, `views`, `effects`,
+    `rules-summary` and `index` exports of `games/*`, never `apply`,
+    `setup`, `evaluator`, `pots` or `loans`, so the client cannot run rules.
+
+##### 7. `.prettierrc` (Create)
+
+*   **Type / Scope**: Formatting configuration.
+*   **Proposed Changes**: Prettier with the Svelte plugin; defaults otherwise.
+
+##### 8. `wrangler.jsonc` (Create)
+
+*   **Type / Scope**: Cloudflare static hosting configuration.
+*   **Proposed Changes**: Static assets from `build/`, `not_found_handling:
+    "single-page-application"` so `/t/ABCDE` serves the app. No Worker
+    script.
+
+##### 9. `.env.example` (Create)
+
+*   **Type / Scope**: Environment template.
+*   **Proposed Changes**: `PUBLIC_CONVEX_URL=`. Comment listing the Convex
+    environment variables set in the dashboard, never in files:
+    `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `SITE_URL`, `JWT_PRIVATE_KEY`,
+    `JWKS`, `MIN_CLIENT_VERSION`.
+
+##### 10. `.gitignore` (Create)
+
+*   **Type / Scope**: Git ignore rules.
+*   **Proposed Changes**: `node_modules`, `build`, `.svelte-kit`, `.env`,
+    `.env.local`, `coverage`, `.wrangler`. `src/convex/_generated` is
+    committed (Convex's recommendation).
+
+##### 11. `README.md` (Modify)
+
+*   **Type / Scope**: Project documentation.
+*   **Proposed Changes**: What shuffle is; local setup (pnpm, Convex dev
+    deployment, Google OAuth client for localhost); commands; the release
+    checklist (no games in `playing`, backend before frontend, sign-in
+    checklist after auth upgrades); the statement that whoever has Convex
+    dashboard access can read hands; links to the design doc and
+    `docs/operations.md`.
+
+##### 12. `docs/operations.md` (Create)
+
+*   **Type / Scope**: Operations guide.
+*   **Proposed Changes**: Setting up Google OAuth clients for `dev` and `prod`;
+    Convex environment variables; deploying to Cloudflare; reading usage on the
+    Convex dashboard; what to do at 80% quota; how to raise
+    `MIN_CLIENT_VERSION`; the Moto G52 performance measurement steps (Chrome
+    remote DevTools, recording a deal, reading frame times and INP); the
+    sign-in checklist (Android Chrome, iOS Safari, refresh, phone restart,
+    sign-out, in-app browser notice).
+
+##### 13. `docs/designs/shuffle.md` (Create)
+
+*   **Type / Scope**: This design document, finalised.
+*   **Proposed Changes**: Copied from `design_draft.md` at finalisation.
+
+#### App shell and routes
+
+##### 14. `src/app.html` (Create)
+
+*   **Type / Scope**: HTML shell.
+*   **Proposed Changes**: Viewport meta with `viewport-fit=cover`,
+    `theme-color` matching the room's dark colour, preload of the room and
+    table SVGs, no web fonts (system UI font stack to save load size).
+
+##### 15. `src/app.css` (Create)
+
+*   **Type / Scope**: Global styles.
+*   **Proposed Changes**: Tailwind import; colour and spacing tokens (felt,
+    wood, brass, lamp, chip colours); `prefers-reduced-motion` and
+    `.low-effects` overrides that shorten or disable ambient animations;
+    `touch-action: manipulation` on interactive elements to avoid tap delay.
+
+##### 16. `src/app.d.ts` (Create)
+
+*   **Type / Scope**: Ambient types.
+*   **Proposed Changes**: `__APP_VERSION__` declaration.
+
+##### 17. `src/routes/+layout.ts` (Create)
+
+*   **Type / Scope**: Route options.
+*   **Proposed Changes**: `export const ssr = false; export const prerender =
+    false;` so every page renders in the browser.
+
+##### 18. `src/routes/+layout.svelte` (Create)
+
+*   **Type / Scope**: Root layout.
+*   **Proposed Changes**: `setupConvex(PUBLIC_CONVEX_URL)`; Convex Auth setup
+    through `@mmailaender/convex-auth-svelte`; shows `InAppBrowserNotice`
+    instead of the app when detected; shows `ReloadPrompt` on
+    `CLIENT_OUTDATED`; shows `QuotaNotice` on quota errors; registers
+    `window.onerror` and `unhandledrejection` to call `reportClientError`
+    (rate-limited client side to 5 per session).
+
+##### 19. `src/routes/+page.svelte` (Create)
+
+*   **Type / Scope**: Home page.
+*   **Proposed Changes**: Signed out: title, short description, "Sign in with
+    Google", the dashboard-access note. Signed in: "New poker table" (to
+    `/create`), a join-code input (5 boxes, auto-advance, paste support,
+    normalised with `shared/joinCode`), and the user's rooms that are still
+    open.
+
+##### 20. `src/routes/create/+page.svelte` (Create)
+
+*   **Type / Scope**: Room creation and settings review.
+*   **Proposed Changes**: Form generated from `holdem.settingsSchema`: chip
+    denominations and counts (default 4 each of 5, 10, 25, 50), ante, blinds on
+    or off and their sizes, loan interest and repayment share shown read-only
+    with defaults, lock on or off. Shows the generated rules summary before
+    creating. Calls `rooms.create` and goes to `/t/{code}`.
+
+##### 21. `src/routes/t/[code]/+page.svelte` (Create)
+
+*   **Type / Scope**: The room page (lobby and table).
+*   **Proposed Changes**: Normalises the code; calls `rooms.join` once; then
+    subscribes to `rooms.get`, `games.tableView` and `games.mySeat`. Shows
+    `LobbyPanel` while the room is in `lobby` and `Table` while `playing`. Shows
+    "This table is locked", "Room not found" or "You were removed from this
+    game" states from error codes. The share link is this URL.
+
+#### Shared pure modules
+
+##### 22. `src/lib/engine-core/contract.ts` (Create)
+
+*   **Type / Scope**: Game-module contract.
+*   **Proposed Changes**: The `GameModule<State, Intent, Settings>` interface
+    from the Technical Plan; `SeatId`, `Viewer`, `RuleResult<State>` (`{ ok:
+    true, state, events } | { ok: false, code, message }`), `EffectTier`,
+    `ResultRow`.
+
+##### 23. `src/lib/engine-core/events.ts` (Create)
+
+*   **Type / Scope**: Event types.
+*   **Proposed Changes**: `GameEvent` base (`seq`, `handNo`, `type`,
+    `visibility: "public" | { seat }`, payload). Helpers to split events into
+    public and per-seat lists.
+
+##### 24. `src/lib/engine-core/errors.ts` (Create)
+
+*   **Type / Scope**: Error codes.
+*   **Proposed Changes**: The full list: `NOT_SIGNED_IN`, `NOT_A_MEMBER`,
+    `ROOM_NOT_FOUND`, `ROOM_LOCKED`, `ROOM_FULL`, `KICKED`, `NOT_SEATED`,
+    `NOT_YOUR_TURN`, `STALE_STATE`, `ILLEGAL_ACTION`, `BELOW_MIN_BET`,
+    `BELOW_MIN_RAISE`, `INSUFFICIENT_CHIPS`, `CHIPS_MISMATCH`,
+    `LOAN_NOT_ALLOWED`, `LOAN_OVER_CAP`, `VOTE_ACTIVE`, `VOTE_COOLDOWN`,
+    `VOTE_NOT_ELIGIBLE`, `VOTE_CLOSED`, `NOT_CREATOR`, `GAME_NOT_RUNNING`,
+    `RATE_LIMITED`, `CLIENT_OUTDATED`, `INVALID_CODE`. Each with a short
+    player-facing message.
+
+##### 25. `src/lib/engine-core/cards.ts` (Create)
+
+*   **Type / Scope**: Card encoding.
+*   **Proposed Changes**: `rankOf`, `suitOf`, `cardName` (for display and
+    tests), `fullDeck()` returning 0 to 51.
+
+##### 26. `src/lib/shared/joinCode.ts` (Create)
+
+*   **Type / Scope**: Join-code helpers.
+*   **Proposed Changes**: `ALPHABET` (30 characters), `normalise(input)`,
+    `isValid(code)`, `randomCode(randomInt)` (the caller supplies randomness,
+    so the module stays pure).
+
+##### 27. `src/lib/shared/version.ts` (Create)
+
+*   **Type / Scope**: Client version.
+*   **Proposed Changes**: Exports `APP_VERSION` as an integer build number
+    compared against `MIN_CLIENT_VERSION` on the server.
+
+##### 28. `src/lib/chips/types.ts` (Create)
+
+*   **Type / Scope**: Chip types.
+*   **Proposed Changes**: `Denominations` (sorted list), `ChipCounts` (map
+    from denomination to count), `ChipMove` events (`toss`, `change`,
+    `payout`, `breakChip`).
+
+##### 29. `src/lib/chips/bank.ts` (Create)
+
+*   **Type / Scope**: Chip bank (pure).
+*   **Proposed Changes**: `valueOf(counts)`; `validateDenominations(list)`
+    (each a multiple of the smallest); `chooseChips(stack, amount)` (largest
+    first from the player's own stack; if the stack cannot pay exactly,
+    returns the smallest overpay plus the change); `makeChange(amount)` (from
+    the dealer's tray, largest first); `pay(stack, tossed, owed)` returning new
+    stack, pot additions and change; `payout(potCounts, amount)` returning
+    chips to the winner, breaking chips through the tray when needed;
+    `addTo` and `subtract` for counts. Every function returns `ChipMove`
+    events.
+
+##### 30. `src/lib/chips/staging.ts` (Create)
+
+*   **Type / Scope**: Staging-tray label logic (pure, display only).
+*   **Proposed Changes**: `describeStaged(tossedValue, toCall, minRaiseTo,
+    stack)` returning one of: `needMore(amount)`, `call`, `callOrRaise(change,
+    raiseTo, raiseAllowed, reason)`, `allIn`. Used by the client to label
+    buttons; the server repeats the real checks.
+
+##### 31. `src/lib/games/holdem/types.ts` (Create)
+
+*   **Type / Scope**: Hold'em types.
+*   **Proposed Changes**: `HoldemSettings`, `HoldemState` (seats, stacks as
+    amounts and `ChipCounts`, button, street, board, hole cards, bets,
+    contributions, pots with `ChipCounts`, carry-over remainder, debts, loan
+    terms snapshot, hand number, `turnStartedAt`), `HoldemIntent` (`ready`,
+    `check`, `call`, `bet`, `raise`, `fold`, `allIn`, each betting intent with
+    optional `tossed: ChipCounts`; `borrow { amount }`, `sitOut`, `return`,
+    `show`), `HoldemEvent` union, `PublicView`, `SeatView`.
+
+##### 32. `src/lib/games/holdem/settings.ts` (Create)
+
+*   **Type / Scope**: Settings schema and defaults.
+*   **Proposed Changes**: Defaults (denominations 5, 10, 25, 50, 4 each; ante 5;
+    blinds off, 5 and 10 when on; interest 200 basis points; repayment share
+    50%; cap rule constants), limits (2 to 8 seats; at most 6 denominations;
+    ante 0 to 100), and `validateSettings`.
+
+##### 33. `src/lib/games/holdem/setup.ts` (Create)
+
+*   **Type / Scope**: Game setup.
+*   **Proposed Changes**: `setup(settings, seats, loanCaps, carryOver)` builds
+    the initial state with starting stacks as `ChipCounts`; `startHand(state,
+    deck)` takes the ante (and blinds), moves the button, deals two cards per
+    active seat, burns and stores the remaining deck, and emits `shuffle`,
+    `ante`, `blind` and `deal` events.
+
+##### 34. `src/lib/games/holdem/betting.ts` (Create)
+
+*   **Type / Scope**: Betting rules.
+*   **Proposed Changes**: `toCall`, `minBet`, `minRaiseTo`, `legalActions(state,
+    seat)` (with amounts for the action bar), `nextToAct`, `isStreetOver`,
+    reopening rules for short all-ins, first-to-act rules for ante only and
+    blinds (including heads-up).
+
+##### 35. `src/lib/games/holdem/pots.ts` (Create)
+
+*   **Type / Scope**: Side pots (pure).
+*   **Proposed Changes**: `buildPots(contributions, foldedSeats)` returning
+    pots with amounts and eligible seats; `splitPot(amount, winners,
+    smallestChip, buttonSeat)` returning shares and the remainder that stays
+    for the next hand.
+
+##### 36. `src/lib/games/holdem/evaluator.ts` (Create)
+
+*   **Type / Scope**: Hand evaluator.
+*   **Proposed Changes**: `evaluate5(cards)` returning category (high card to
+    straight flush; royal flush is a straight flush to the ace, labelled
+    separately for effects) and tie-break ranks; `best5of7(cards)` checking all
+    21 combinations and returning the best category, ranks and the five
+    cards; `compare(a, b)`.
+
+##### 37. `src/lib/games/holdem/showdown.ts` (Create)
+
+*   **Type / Scope**: Showdown and payout.
+*   **Proposed Changes**: Ranks every remaining hand per pot, splits pots,
+    applies loan repayment (half of profit, rounded down to the smallest chip,
+    up to the debt), produces `reveal`, `win`, `repay`, `payout`, `oddChip`
+    events, and uses `chips/bank` for chip moves.
+
+##### 38. `src/lib/games/holdem/loans.ts` (Create)
+
+*   **Type / Scope**: Loan rules.
+*   **Proposed Changes**: `capFor(startingStack, lifetimeNetUnits)` = `S/2 +
+    max(0, net) × S/4`, at most `2 × S`, rounded down to the smallest chip;
+    `canBorrow(state, seat)` (between hands, stack 0, under cap);
+    `borrow(state, seat, amount)`; `accrueInterest(state)` (2% of debt per
+    dealt hand, rounded up to the smallest chip, interest capped at the loan
+    principal); `repayment(profit, debt)`. Emits `loan`, `interest`, `repay`
+    events that the Convex adapter copies into the ledger.
+
+##### 39. `src/lib/games/holdem/apply.ts` (Create)
+
+*   **Type / Scope**: The reducer.
+*   **Proposed Changes**: `apply(state, actor, intent, deck?)`: checks turn and
+    legality, applies chip payment through `chips/bank` (rejecting
+    `CHIPS_MISMATCH` if tossed chips are not in the stack), advances streets,
+    deals board cards from the stored deck, triggers showdown, handles
+    `sitOut`, `return`, `borrow`, `show`, and the forced skip (check if free,
+    otherwise fold, then mark `away`). Also `cancelHand(state)` (refund each
+    player's contribution for a game ended mid-hand) and `endGame(state)`.
+
+##### 40. `src/lib/games/holdem/views.ts` (Create)
+
+*   **Type / Scope**: Views (the only hidden-information filter).
+*   **Proposed Changes**: `viewFor(state, "public")` returning board, pots,
+    stacks, bets, button, turn, `turnStartedAt`, seat states, debts and cards
+    revealed at showdown; `viewFor(state, seat)` returning that seat's hole
+    cards and `legalActions`. Never includes the deck or other hole cards.
+
+##### 41. `src/lib/games/holdem/summary.ts` (Create)
+
+*   **Type / Scope**: Result summary.
+*   **Proposed Changes**: `summarize(state)` returning per-player rows (final
+    stack, debt, loans taken, interest paid, net raw, net in starting-stack
+    units) and the dealer's row (lent, repaid, pocketed, net).
+
+##### 42. `src/lib/games/holdem/effects.ts` (Create)
+
+*   **Type / Scope**: Event to effect-tier mapping.
+*   **Proposed Changes**: `effectTier(event)`: flourish for check, call, fold,
+    high card and pair wins; moment for two pair through four of a kind,
+    all-in, loan, bust to zero; takeover for straight flush and royal flush.
+    Also the effect id per event (for example `win.fullHouse`).
+
+##### 43. `src/lib/games/holdem/rules-summary.ts` (Create)
+
+*   **Type / Scope**: Rules panel text.
+*   **Proposed Changes**: `rulesSummary(settings)` returning sections: hand
+    rankings (in order, with example cards), how a hand goes, this room's
+    forced bets, minimum bet and raise, loans with this room's numbers, votes,
+    the 2-hour end.
+
+##### 44. `src/lib/games/holdem/index.ts` (Create)
+
+*   **Type / Scope**: Module export.
+*   **Proposed Changes**: Exports the `holdem: GameModule` object built from the
+    files above, with `id: "holdem"` and `rulesVersion: 1`.
+
+##### 45. `src/lib/games/registry.ts` (Create)
+
+*   **Type / Scope**: Game registry.
+*   **Proposed Changes**: Maps `gameType` to its module. Only `holdem` in v1.
+
+##### 46. `src/lib/games/shedding/stub.ts` (Create)
+
+*   **Type / Scope**: Type-only stub for the classic shedding mode.
+*   **Proposed Changes**: State, intent (play, draw, choose colour, call "one
+    card left", catch) and settings types, and a `GameModule` object whose
+    functions throw "not implemented". Exists to prove the contract fits a game
+    with several possible actors and per-face visibility. Not registered.
+
+##### 47. `src/lib/votes/rules.ts` (Create)
+
+*   **Type / Scope**: Vote rules (pure).
+*   **Proposed Changes**: `canCall(type, caller, target, room, history, now)`
+    (one active vote, caller cooldown 30 s, same type and target 3 min,
+    creator lobby rule); `freezeEligible(seated, confirmed, target)`;
+    `outcome(vote, now)` returning `open | passed | failed` using early pass
+    (yes > half of eligible after confirmation closes), early fail, and the
+    timeout rule (yes > no and yes at least 2).
+
+#### Convex backend
+
+##### 48. `src/convex/convex.config.ts` (Create)
+
+*   **Type / Scope**: Convex components.
+*   **Proposed Changes**: Registers `@convex-dev/rate-limiter`.
+
+##### 49. `src/convex/schema.ts` (Create)
+
+*   **Type / Scope**: Database schema.
+*   **Proposed Changes**: Convex Auth tables plus the tables in the Technical
+    Plan's data model, with indexes: `rooms.by_code_status`,
+    `roomMembers.by_room`, `roomMembers.by_room_user`,
+    `roomMembers.by_user`, `games.by_room`, `seatViews.by_game_user`,
+    `decks.by_game_hand`, `votes.by_room_status`, `emotes.by_room_time`,
+    `ledger.by_user`, `ledger.by_game`, `results.by_user`, `results.by_game`,
+    `eventArchive.by_game_seq`, `usage.by_day`. Every game document carries
+    `schemaVersion: 1`.
+
+##### 50. `src/convex/auth.config.ts` (Create)
+
+*   **Type / Scope**: Convex Auth configuration.
+*   **Proposed Changes**: Provider domain from `CONVEX_SITE_URL`, per Convex
+    Auth's setup.
+
+##### 51. `src/convex/auth.ts` (Create)
+
+*   **Type / Scope**: Convex Auth setup.
+*   **Proposed Changes**: `convexAuth({ providers: [Google] })`; profile
+    callback stores display name and avatar URL in `users`.
+
+##### 52. `src/convex/http.ts` (Create)
+
+*   **Type / Scope**: HTTP routes.
+*   **Proposed Changes**: Adds Convex Auth's HTTP routes (OAuth callback). No
+    other routes.
+
+##### 53. `src/convex/lib/functions.ts` (Create)
+
+*   **Type / Scope**: Function wrappers.
+*   **Proposed Changes**: Built with `convex-helpers` custom functions:
+    `userQuery` and `userMutation` (require sign-in, load the user, check
+    `clientVersion` argument against `MIN_CLIENT_VERSION`), `memberQuery` and
+    `memberMutation` (also require membership of the room or game argument,
+    loaded once). Every public function uses one of these; a test fails if any
+    exported public function does not.
+
+##### 54. `src/convex/lib/errors.ts` (Create)
+
+*   **Type / Scope**: Error helper.
+*   **Proposed Changes**: `fail(code)` throws `ConvexError({ code, message })`
+    using `engine-core/errors`.
+
+##### 55. `src/convex/lib/gameStore.ts` (Create)
+
+*   **Type / Scope**: Load and save game state.
+*   **Proposed Changes**: `loadGame(ctx, gameId)` reads `games` and
+    `gameSecrets`; `commit(ctx, gameId, result)` writes the new secret state,
+    the `tableViews` document (public view plus the last 20 public events),
+    changed `seatViews` (with the last 20 private events), `eventArchive`
+    rows, ledger rows for loan events, and `lastActionAt` for game actions.
+    Assigns sequence numbers.
+
+##### 56. `src/convex/lib/usage.ts` (Create)
+
+*   **Type / Scope**: Usage counter.
+*   **Proposed Changes**: `count(ctx, kind, approxBytes)` adds to today's
+    `usage` row; `monthTotals(ctx)`; `nearLimit(ctx)` (80% of 1M calls or 1 GB
+    I/O, constants in this file).
+
+##### 57. `src/convex/lib/rateLimits.ts` (Create)
+
+*   **Type / Scope**: Rate limits.
+*   **Proposed Changes**: Named limits: join attempts 10 per minute per user;
+    emotes 1 per 2 seconds per user; pokes 1 per 20 seconds per target;
+    `reportClientError` 5 per minute per user; room creation 5 per hour per
+    user.
+
+##### 58. `src/convex/users.ts` (Create)
+
+*   **Type / Scope**: User functions.
+*   **Proposed Changes**: `me` query (name, avatar, open rooms).
+
+##### 59. `src/convex/rooms.ts` (Create)
+
+*   **Type / Scope**: Room functions.
+*   **Proposed Changes**: `create(settings, locked)` (validates settings,
+    generates a unique code with retries, seats the creator); `join(code)`
+    (rate-limited; rejects locked, kicked; adds member as spectator);
+    `get(roomId)`; `takeSeat(seatNo)`; `leaveSeat`; `setReady(ready)` (starts
+    the game when at least 2 seated and all ready); `setLockInLobby(locked)`
+    (creator only, lobby only; otherwise `NOT_CREATOR` or use a vote);
+    `startNewGame` (any seated player after a game ends; applies
+    `carryOverChip`); internal `closeIfEmpty`.
+
+##### 60. `src/convex/games.ts` (Create)
+
+*   **Type / Scope**: Game functions.
+*   **Proposed Changes**: Queries `tableView(gameId)` and `mySeat(gameId)`.
+    Mutations `act(gameId, expectedSeq, intent)`, `borrow(gameId, amount)`,
+    `show(gameId)`. Internal mutations `startHand(gameId)` (consumes the deck;
+    waits if missing), `scheduleNextHand` (6 s after hand end),
+    `idleCheck(gameId)` (self-rescheduling 2-hour check), `settleGame(gameId,
+    reason)` (cancels a running hand, writes `results` and ledger write-offs,
+    sets `carryOverChip` or pockets it, updates users' lifetime net),
+    `applyForcedSkip(gameId, seat, turnNo)`, `kickPlayer(gameId, userId)`.
+    Checks `rulesVersion` at each hand start.
+
+##### 61. `src/convex/shuffle.ts` (Create)
+
+*   **Type / Scope**: Shuffle action.
+*   **Proposed Changes**: Internal action `shuffleDeck(gameId, handNo)`:
+    Fisher-Yates with `crypto.getRandomValues` and rejection sampling; calls
+    internal mutation `storeDeck` (inserts only if no deck exists for that
+    game and hand). Internal mutation `requestShuffle` schedules it, with a
+    30-second retry check.
+
+##### 62. `src/convex/votes.ts` (Create)
+
+*   **Type / Scope**: Vote functions.
+*   **Proposed Changes**: `call(roomId, type, target?)` (uses
+    `votes/rules.canCall`; schedules `closeConfirmation` at +10 s and
+    `closeVote` at +60 s); `confirmPresence(voteId)`; `cast(voteId, yes)`;
+    internal `closeConfirmation` (freezes eligibility, checks early outcome),
+    `closeVote` (idempotent); `applyOutcome` (kick, forced skip, end game via
+    `settleGame`, lock or unlock with a `bouncers` event). Votes are shown to
+    clients through a `votes` field in `rooms.get`, not through the table view.
+
+##### 63. `src/convex/social.ts` (Create)
+
+*   **Type / Scope**: Pokes and emotes.
+*   **Proposed Changes**: `poke(gameId, targetSeat)` (rate-limited; writes
+    `pokedAt` on the target's `seatViews`); `emote(roomId, emoteId)`
+    (rate-limited; skipped when `usage.nearLimit`); internal `cleanupEmotes`
+    (deletes rows older than 30 s); query `recentEmotes(roomId)` (last 10
+    seconds).
+
+##### 64. `src/convex/clientErrors.ts` (Create)
+
+*   **Type / Scope**: Client error reporting.
+*   **Proposed Changes**: `report(message, stack, url, version)` (rate-limited,
+    truncated to 4 KB); internal `prune` (rows older than 30 days).
+
+##### 65. `src/convex/crons.ts` (Create)
+
+*   **Type / Scope**: Scheduled maintenance.
+*   **Proposed Changes**: Daily: prune `eventArchive` rows of games ended more
+    than 90 days ago, `clientErrors` older than 30 days, and rooms closed more
+    than 7 days ago. Nothing more frequent than daily.
+
+##### 66. `src/convex/_generated/*` (Create, generated)
+
+*   **Type / Scope**: Convex generated code.
+*   **Proposed Changes**: Generated by `convex dev`; committed.
+
+#### Client logic
+
+##### 67. `src/lib/auth/inAppBrowser.ts` (Create)
+
+*   **Type / Scope**: In-app browser detection.
+*   **Proposed Changes**: `detectInAppBrowser(userAgent)` matching markers for
+    Instagram, Facebook (`FBAN`, `FBAV`), Messenger, LINE, Snapchat and TikTok
+    (`musical_ly`, `BytedanceWebview`); `chromeIntentUrl(url)` for Android.
+
+##### 68. `src/lib/net/act.ts` (Create)
+
+*   **Type / Scope**: Mutation helpers.
+*   **Proposed Changes**: Wraps mutations to add `clientVersion` and
+    `expectedSeq`, maps `ConvexError` codes to messages, recognises quota
+    errors and `CLIENT_OUTDATED`, and exposes a reactive `pending` flag so
+    buttons disable while a request is in flight.
+
+##### 69. `src/lib/table/animationQueue.svelte.ts` (Create)
+
+*   **Type / Scope**: Event playback (Svelte 5 runes class).
+*   **Proposed Changes**: Holds the last played `seq`; on each new table view
+    or seat view, merges public and private events by `seq`, plays newer ones
+    in order through registered handlers, and jumps to the current view if
+    more than 20 behind or on first load. Exposes `displayedState` that
+    components draw from, so the screen changes in step with animations.
+
+##### 70. `src/lib/table/staging.svelte.ts` (Create)
+
+*   **Type / Scope**: Staging tray state.
+*   **Proposed Changes**: Local list of tossed chips, `clear`, and the label
+    from `chips/staging.describeStaged`. Sends the confirmed intent through
+    `net/act`.
+
+##### 71. `src/lib/table/layout.ts` (Create)
+
+*   **Type / Scope**: Seat positions.
+*   **Proposed Changes**: Positions for 2 to 8 seats around an oval in
+    portrait and landscape, with the viewer always at the bottom.
+
+#### Components
+
+All components draw from `displayedState`; none of them compute rules.
+
+##### 72. `src/lib/components/table/Table.svelte` (Create)
+
+*   **Type / Scope**: Table scene.
+*   **Proposed Changes**: Stacks the four layers, places seats with
+    `table/layout`, hosts `Dealer`, `Board`, `Pot`, `MySeat`, `ActionBar`,
+    `VoteBanner`, `EffectsLayer`, `Bouncers`.
+
+##### 73. `src/lib/components/table/Seat.svelte` (Create)
+
+*   **Type / Scope**: Opponent pill.
+*   **Proposed Changes**: Avatar, name, stack number, one status icon
+    (to act, folded, all-in, sitting out, away, spectator), debt badge, the
+    "waiting 2m 10s" timer when it is their turn, tap for details (vote to
+    skip or kick, poke).
+
+##### 74. `src/lib/components/table/MySeat.svelte` (Create)
+
+*   **Type / Scope**: The player's own seat.
+*   **Proposed Changes**: Large hole cards, own `ChipStack` (tappable chips
+    for the staging tray), debt, sit out and "I'm back" buttons.
+
+##### 75. `src/lib/components/table/Card.svelte` (Create)
+
+*   **Type / Scope**: Card.
+*   **Proposed Changes**: Face (rank text and suit from the suit sprite) or
+    back; flip with a `transform` rotation.
+
+##### 76. `src/lib/components/table/ChipStack.svelte` (Create)
+
+*   **Type / Scope**: Chip stack.
+*   **Proposed Changes**: Shows up to 5 chips per denomination from the chip
+    sprite plus a count; emits taps per denomination when interactive.
+
+##### 77. `src/lib/components/table/Board.svelte` and `Pot.svelte` (Create)
+
+*   **Type / Scope**: Community cards and pots.
+*   **Proposed Changes**: Board cards with deal-in transitions; main and side
+    pots as chip stacks with amounts; carry-over remainder shown as a lone
+    chip.
+
+##### 78. `src/lib/components/table/ActionBar.svelte` (Create)
+
+*   **Type / Scope**: Action buttons.
+*   **Proposed Changes**: From `legalActions`: Fold, Check or Call X, Bet or
+    Raise with quick amounts (minimum, half pot, pot, all-in), and a link to
+    the staging tray. Disabled while a request is pending.
+
+##### 79. `src/lib/components/table/StagingTray.svelte` (Create)
+
+*   **Type / Scope**: Staging tray.
+*   **Proposed Changes**: Tossed chips, live label, "Call X (Y change)" and
+    "Raise to Z" buttons, Clear.
+
+##### 80. `src/lib/components/table/VoteBanner.svelte` (Create)
+
+*   **Type / Scope**: Vote banner.
+*   **Proposed Changes**: Calls `confirmPresence` as soon as a vote appears;
+    Yes / No; countdown; tally ("2 of 3 needed"); result line.
+
+##### 81. `src/lib/components/table/LoanDialog.svelte` (Create)
+
+*   **Type / Scope**: Borrowing.
+*   **Proposed Changes**: Shows cap, interest and repayment terms; amount
+    picker in steps of the smallest chip; Borrow button.
+
+##### 82. `src/lib/components/table/ResultCard.svelte` (Create)
+
+*   **Type / Scope**: End-of-game results.
+*   **Proposed Changes**: Per player: final stack, debt, net; the dealer's net;
+    "New game" button.
+
+##### 83. `src/lib/components/table/RulesSheet.svelte` (Create)
+
+*   **Type / Scope**: Rules bottom sheet.
+*   **Proposed Changes**: Renders `rulesSummary(settings)`; opens from a
+    button on the table; does not block the action bar.
+
+##### 84. `src/lib/components/table/LobbyPanel.svelte` (Create)
+
+*   **Type / Scope**: Lobby.
+*   **Proposed Changes**: Code in large letters, Share button
+    (`navigator.share`, copy fallback), seats to pick, Ready toggles, lock
+    toggle for the creator, settings summary.
+
+##### 85. `src/lib/components/system/InAppBrowserNotice.svelte`, `ReloadPrompt.svelte`, `QuotaNotice.svelte` (Create)
+
+*   **Type / Scope**: System notices.
+*   **Proposed Changes**: The three full-screen or banner states from the
+    failure-modes table.
+
+#### Art (SVG) and effects
+
+##### 86. `static/art/room.svg`, `static/art/table.svg`, `static/art/smoke-1.svg`, `static/art/smoke-2.svg` (Create)
+
+*   **Type / Scope**: Static scene art.
+*   **Proposed Changes**: Back wall, shelves and lamp; the oval table in
+    perspective with wood rim and felt, lamp pool and vignette as radial
+    gradients; two soft smoke shapes. Each file at most 60 KB uncompressed;
+    no filters.
+
+##### 87. `static/art/chips.svg`, `static/art/suits.svg`, `static/art/card-back.svg`, `static/art/emotes.svg` (Create)
+
+*   **Type / Scope**: Sprite sheets of `<symbol>`s.
+*   **Proposed Changes**: One chip symbol per default denomination plus a
+    generic tinted chip for custom ones; four suits; one card back; 8 emotes
+    (laugh, cry, angry, cool, thumbs up, money bag, skull, clap), all
+    original.
+
+##### 88. `src/lib/components/art/Dealer.svelte` (Create)
+
+*   **Type / Scope**: Dealer character.
+*   **Proposed Changes**: Inline SVG with groups for body, head, arms and
+    hands; `pose` prop (idle, shuffle, deal, push, pocket, shrug) mapped to
+    CSS keyframes on those groups; a `deal(toSeat)` method that throws a card
+    element. Original design: a waistcoat, sleeve garters and a visor.
+
+##### 89. `src/lib/components/art/Bouncers.svelte` (Create)
+
+*   **Type / Scope**: Bouncers.
+*   **Proposed Changes**: Two SVG figures and a door; lock and unlock
+    animations triggered by `bouncers` events.
+
+##### 90. `src/lib/effects/EffectsLayer.svelte` (Create)
+
+*   **Type / Scope**: Effects host.
+*   **Proposed Changes**: Receives events from the animation queue, looks up
+    tier and effect id through the game module, plays from the registry;
+    takeovers cover the screen and skip on tap.
+
+##### 91. `src/lib/effects/registry.ts` (Create)
+
+*   **Type / Scope**: Effect implementations.
+*   **Proposed Changes**: Effect id to implementation: CSS class
+    animations for flourishes, short SVG and particle combinations for
+    moments, full-screen SVG compositions for takeovers (straight flush, royal
+    flush). Low-effects mapping (takeover to moment, moment to flourish).
+
+##### 92. `src/lib/effects/particles.ts` (Create)
+
+*   **Type / Scope**: Particle helper.
+*   **Proposed Changes**: Loads `canvas-confetti` with a dynamic import on
+    first use, one shared canvas, particle count scaled by quality tier.
+
+##### 93. `src/lib/effects/quality.svelte.ts` (Create)
+
+*   **Type / Scope**: Quality tier.
+*   **Proposed Changes**: Reads `prefers-reduced-motion`; a 2-second frame-time
+    probe on the first table load; a stored user toggle (`localStorage`,
+    wrapped in try/catch); exposes `lowEffects`.
+
+##### 94. `src/lib/components/table/EmoteBar.svelte` and `EmoteBubble.svelte` (Create)
+
+*   **Type / Scope**: Emotes (build step 8).
+*   **Proposed Changes**: A button opening 8 emotes; bubbles over the sender's
+    seat for 2 seconds; mute per player.
+
+#### Tests
+
+##### 95. `src/lib/games/holdem/evaluator.test.ts` (Create)
+
+*   **Type / Scope**: Unit tests.
+*   **Proposed Changes**: Every category; kickers; A-2-3-4-5 straight; board
+    plays for everyone; ties; best five cards returned.
+
+##### 96. `src/lib/games/holdem/pots.test.ts` (Create)
+
+*   **Type / Scope**: Property tests (fast-check).
+*   **Proposed Changes**: Side pots sum to total contributions; no player wins
+    more than their eligibility; remainders are below one smallest chip per
+    winner.
+
+##### 97. `src/lib/games/holdem/apply.test.ts` (Create)
+
+*   **Type / Scope**: Scenario and property tests.
+*   **Proposed Changes**: Fixed-deck hands for ante only, blinds, heads-up,
+    short ante, short all-in not reopening, everyone folds, showdown, forced
+    skip, cancel hand refunds. Property: random legal action sequences keep
+    chip value constant (stacks + pots + carry-over, plus loans minus
+    repayments) and always end every hand with empty pots.
+
+##### 98. `src/lib/games/holdem/loans.test.ts` (Create)
+
+*   **Type / Scope**: Unit tests.
+*   **Proposed Changes**: Cap formula at negative, zero and positive lifetime
+    net; interest rounding and cap; repayment from profit only; dealer
+    earnings equal repayments minus loans plus pocketed chips.
+
+##### 99. `src/lib/games/holdem/views.test.ts` (Create)
+
+*   **Type / Scope**: Leak tests.
+*   **Proposed Changes**: For random game states, the public view contains no
+    hole cards except those revealed at showdown and never the deck; a seat
+    view contains only that seat's hole cards.
+
+##### 100. `src/lib/chips/bank.test.ts` and `staging.test.ts` (Create)
+
+*   **Type / Scope**: Property and unit tests.
+*   **Proposed Changes**: `pay` and `payout` conserve value; change is exact;
+    chosen chips come from the stack; staging labels for under, exact and over
+    payments and below-minimum raises.
+
+##### 101. `src/lib/votes/rules.test.ts` (Create)
+
+*   **Type / Scope**: Scenario tests.
+*   **Proposed Changes**: Two players with one gone (passes at confirmation
+    close); 7 seated with 3 gone; 1-0 at timeout fails; 2-1 passes; tie fails;
+    cooldowns; target excluded.
+
+##### 102. `src/lib/shared/joinCode.test.ts` (Create)
+
+*   **Type / Scope**: Unit tests.
+*   **Proposed Changes**: Alphabet has 30 unique characters with no 0, O, 1,
+    I, L, U; normalisation; validity.
+
+##### 103. `src/convex/games.test.ts`, `rooms.test.ts`, `votes.test.ts`, `shuffle.test.ts`, `access.test.ts` (Create)
+
+*   **Type / Scope**: Backend tests with `convex-test`.
+*   **Proposed Changes**: `access.test.ts` calls every public function signed
+    out and as a non-member and expects rejection, and checks every public
+    query's result for hidden cards. `games.test.ts`: a full hand through
+    `act`, stale `expectedSeq`, wrong turn, `CHIPS_MISMATCH`, game end
+    writes results and ledger. `rooms.test.ts`: code uniqueness, lock,
+    kicked rejoin, ninth joiner spectates. `votes.test.ts`: confirmation
+    window, early pass, timeout rules, skip cancelled when the target acts.
+    `shuffle.test.ts`: 52 unique cards; a second `storeDeck` for the same hand
+    is ignored.
+
+### Verification Plan
+
+*   **Compilation/Build**: `pnpm check` (svelte-check, no errors) and
+    `pnpm build` (static build succeeds; JavaScript sent on first load at or
+    under 150 KB compressed, checked from the build output).
+*   **Unit Tests**: `pnpm test` runs Vitest for pure modules and `convex-test`
+    suites.
+*   **Static Analysis & Linting**: `pnpm lint` (ESLint including the import
+    boundary rules) and `pnpm format --check`.
+*   **Test Coverage Requirement**: 90% branch coverage for
+    `src/lib/{games,chips,votes}` and `src/convex`; enforced in Vitest config.
+*   **E2E/Integration**: No automated browser tests in v1 (Google sign-in
+    cannot be scripted without a test identity provider). Manual checklist in
+    `docs/operations.md` run before each release: sign-in checklist; a full
+    game on three phones (one Moto G52) covering create, join by link and by
+    typed code, ante hands, a raise with change, all-in with a side pot, a loan
+    and repayment, a skip vote and a kick vote, lock and unlock, refresh
+    mid-hand, idle end shortened to 2 minutes on the `dev` deployment.
+*   **Performance**: Goal 5 measured on a Moto G52 with Chrome remote DevTools
+    (frame times during a deal, a chip payment with change, and a royal-flush
+    takeover forced on `dev`); INP from the Performance panel.
+*   **Usage**: after the first real session, compare the Convex dashboard's
+    function calls and database I/O with the usage budget; if either is more
+    than 1.5 times the estimate, find the cause before the next session.
+
+--------------------------------------------------------------------------------
+
+<!-- Provenance: Indicates initial structural drafting via EGM. -->
+
 *Drafted with EGM*
