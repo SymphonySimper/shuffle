@@ -148,32 +148,13 @@ Each goal is a pass/fail criterion for v1.
 
 ## Open Questions
 
-These are carried from the brief and must be closed before the Detailed
-Implementation section is approved.
+Questions carried from the brief that the Technical Plan now answers (free-plan
+limits, shuffle randomness, auth library, Effect, lifecycle, betting rules,
+change-making, loan formulas, vote cooldowns) were removed from this list. The
+Technical Plan's proposed rules still need the author's approval.
 
-*   **Convex free-plan limits and billing.** Current function-call, database
-    bandwidth and storage limits, and whether the free plan can ever bill.
-    Needed for the usage budget (Goal 6).
-*   **Shuffle randomness.** Whether `crypto.getRandomValues` inside Convex
-    mutations is unpredictable to clients, or whether the shuffle must run in
-    a Convex action. Changes how a hand is dealt.
-*   **Auth library.** Convex Auth or Better Auth (via the Convex component),
-    and how either works with Svelte 5 without a React client.
-*   **Effect boundary.** Where Effect Schema sits relative to Convex's own
-    argument validators, and whether Effect runs cleanly inside Convex
-    mutations (no timers).
-*   **Game lifecycle and glossary.** Exact meaning of room, game, hand and
-    betting round; who starts a game and each hand; what happens to chips in
-    the pot when a game ends mid-hand; rejoin after kick.
-*   **Remaining betting rules.** Minimum raise; a player who cannot cover the
-    ante; ante plus blinds when both are on; showdown order.
-*   **Change-making.** The algorithm when the pot does not hold the right small
-    chips.
-*   **Loan formulas.** Interest rate and rounding, repayment share (of the
-    whole pot or of profit), the cap formula, and how results compare across
-    rooms with different starting stacks.
-*   **Vote cooldowns.** How long before a player can start another vote, and
-    before a failed vote against the same target can be repeated.
+*   **Connection tracking (D3).** How the server knows who is connected; see
+    the Technical Plan.
 *   **In-app browsers.** Which in-app browsers block Google sign-in, and how the
     "open in your browser" prompt detects them.
 *   **v1 art scope.** Whether the dealer is a fully animated sprite or a
