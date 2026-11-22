@@ -23,7 +23,13 @@ system, emotes and the in-game rules panel. The second game is a shedding card
 game inspired by Uno, in three modes (classic, harsh stacking, two-sided deck).
 It is designed for, but not built, in this document.
 
-Source: [concepts_brief.md](./concepts_brief.md), decisions 1 to 24.
+Source: [concepts_brief.md](../../concepts_brief.md), decisions 1 to 24. This
+design supersedes the brief on four points, confirmed by the author on
+2026-11-23: no Effect in v1 (brief decision 1); art drawn in code as SVG and
+CSS rather than painted (decision 5); loan repayment is half of the profit
+from a won pot, not half of the pot (decision 16); a game's net result is
+final stack minus starting stack minus remaining debt, also stored in
+starting-stack units (brief: "chips minus debt").
 
 ## The Problem
 
@@ -1077,7 +1083,7 @@ Convex or Cloudflare.
 
 ### Additional Resources
 
-*   [concepts_brief.md](./concepts_brief.md): brainstorm brief, Goldfish
+*   [concepts_brief.md](../../concepts_brief.md): brainstorm brief, Goldfish
     review findings and author decisions 1 to 24.
 *   [Convex runtimes](https://docs.convex.dev/functions/runtimes),
     [Convex limits](https://docs.convex.dev/production/state/limits),
