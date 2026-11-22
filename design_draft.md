@@ -15,7 +15,7 @@ public matchmaking and no real money. Chips, loans and leaderboards exist for
 banter.
 
 Version 1 ships one game, No-Limit Texas Hold'em for 2 to 8 players, on a dim,
-painted 2D bar table with an animated dealer. All game rules run on the server
+dim 2D bar table drawn in SVG, with an animated dealer. All game rules run on the server
 (Convex). The browser only draws what the server sends and sends back the
 player's chosen action. Version 1 also builds the pieces a second game will
 reuse: rooms and join codes, seats, voting, session restore, the effects
@@ -128,7 +128,8 @@ Each goal is a pass/fail criterion for v1.
     a code or link.
 *   **Guest accounts.** Every player signs in with Google.
 *   **Sign-in methods other than Google.**
-*   **3D rendering.** The table is 2D with painted perspective.
+*   **3D rendering.** The table is 2D, drawn in perspective.
+*   **Raster or painted art** in v1. All art is SVG and CSS drawn in code.
 *   **Copying art, names or branding** from Uno, Liar's Bar or Clash Royale.
     They are inspiration only.
 *   **The shedding game itself** in v1. Only its contract stub is in scope.
@@ -292,7 +293,7 @@ Sources: [Convex runtimes](https://docs.convex.dev/functions/runtimes), [Convex 
 ```text
  Phone browser (SvelteKit 3 SPA, Svelte 5, Tailwind)
  ┌──────────────────────────────────────────────────────────────┐
- │ Table UI: static painted layers + animated cards/chips/dealer │
+ │ Table UI: static SVG layers + animated cards/chips/dealer     │
  │ Animation queue  <- plays numbered events in order           │
  │ Staging tray (local only) -> sends one confirmed intent      │
  │ convex-svelte: useQuery(tableView), useQuery(mySeat)          │
@@ -592,7 +593,7 @@ jobs.
     sign-in and shows live data, so server rendering would give no benefit.
 *   **Hosting**: Cloudflare static assets (free, no request limit on static
     files). Vercel Hobby also works for static files; switching is a
-    deploy-target change only. The painted art is served from the same static
+    deploy-target change only. The SVG art is served from the same static
     host, not from Convex file storage, which has its own 1 GB egress limit.
 *   **Art source** (decided during drafting): all v1 art is drawn in code as
     SVG and CSS, committed in the repository. No raster art, no sprite sheets,
@@ -911,7 +912,7 @@ Plan.
     heat over a two-hour session, download size and art cost are much
     higher.
 *   **Reason for Rejection**: Rejected by author: performance on a Moto G52 is
-    the top priority. 2D with painted perspective was chosen.
+    the top priority. 2D drawn in perspective was chosen.
 
 #### Alternative I: Use an existing free poker site
 
