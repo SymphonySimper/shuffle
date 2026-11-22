@@ -1,7 +1,7 @@
 # shuffle: private multiplayer card games (v1: poker)
 
 *   **Author:** SymphonySimper
-*   **Status:** Draft
+*   **Status:** Proposed
 *   **Date:** 2026-11-23
 
 --------------------------------------------------------------------------------
