@@ -99,7 +99,7 @@ Each goal is a pass/fail criterion for v1.
     pot-share repayment and an earnings-based cap with a floor; chips that
     carry across hands within one game and reset in a new game.
 8.  **A table never stays stuck.** If a player stops responding, any
-    connected player can start a vote to skip or kick them, and the vote
+    seated player can start a vote to skip or kick them, and the vote
     resolves within 60 seconds. Players can sit out. A game with no game
     action for 2 hours ends automatically.
 9.  **Whimsy you can feel.** Every key moment has an animation in one of three
@@ -153,8 +153,6 @@ limits, shuffle randomness, auth library, Effect, lifecycle, betting rules,
 change-making, loan formulas, vote cooldowns) were removed from this list. The
 Technical Plan's proposed rules still need the author's approval.
 
-*   **Connection tracking (D3).** How the server knows who is connected; see
-    the Technical Plan.
 *   **In-app browsers.** Which in-app browsers block Google sign-in, and how the
     "open in your browser" prompt detects them.
 *   **v1 art scope.** Whether the dealer is a fully animated sprite or a
@@ -215,9 +213,10 @@ Technical Plan's proposed rules still need the author's approval.
 *   **Given**: Six players are seated; one closed the tab and it is their
     turn.
 *   **When**: A player taps the idle seat and starts "Skip turn" (or "Kick").
-*   **Then**: Every connected player except the target sees a banner with
-    Yes / No, a 60-second countdown and a live tally. The vote passes as soon
-    as yes votes are more than half of those eligible; at 60 seconds the side
+*   **Then**: Every seated player whose tab is open confirms automatically
+    within 10 seconds; those players, except the target, are the voters. They
+    see a banner with Yes / No, a 60-second countdown and a live tally. The
+    vote passes as soon as yes votes are more than half of the voters; at 60 seconds the side
     with more votes wins, but only with at least two yes votes and no tie. A
     passed skip checks if that is free and folds otherwise.
 
@@ -361,14 +360,14 @@ by a public query.
 | --- | --- | --- |
 | `users` | own row | Auth identity, display name, avatar URL, lifetime net (in starting-stack units) for the loan cap. |
 | `rooms` | members | Code, game type, settings, `lockedAt`, `creatorId`, `status` (`lobby`, `playing`, `closed`), `currentGameId`, `carryOverChip` (0 or 5). |
-| `roomMembers` | members | Room, user, seat number or none, seat state, `lastSeenAt`, `kickedUntil`. |
+| `roomMembers` | members | Room, user, seat number or none, seat state, `kickedUntil`. |
 | `games` | members (header only) | Room, `gameType`, `rulesVersion`, `schemaVersion`, settings snapshot, loan terms snapshot, status, `lastActionAt`, `handNo`. |
 | `gameSecrets` | **server-only** | Full engine state (deck order, all hole cards, burned cards). |
 | `decks` | **server-only** | Pre-shuffled deck for the next hand, keyed by game and hand number. |
 | `tableViews` | members | One small document per game: the public view (board, pots, stacks, bets, turn, seat states, debts) plus a ring buffer of the last 20 public events with sequence numbers. Target size about 2–3 KB. |
 | `seatViews` | the seat's owner only | One document per seat: hole cards, legal actions with amounts, the last 20 private events. |
 | `eventArchive` | **server-only** | Every event for the game, for disputes and future replays. Never read by live queries. |
-| `votes` | members | One active vote per room: type, target, caller, eligible voter list (frozen), yes/no lists, `expiresAt`, the turn number it targets, status. |
+| `votes` | members | One active vote per room: type, target, caller, confirmed list, `confirmUntil` (10 s after creation), eligible voter list (frozen when confirmation closes), yes/no lists, `expiresAt`, the turn number it targets, status. |
 | `emotes` | members | Short-lived rows (room, seat, emote id, time); deleted after 30 seconds by a scheduled cleanup. |
 | `ledger` | **server-only** | Append-only rows: lend, repay, interest accrual, pocket, write-off. Source of truth for debts and dealer earnings. |
 | `results` | own rows (for now) | Fixed per-player summary at game end, plus one row for the dealer. Raw and normalised (divided by starting stack). |
@@ -539,14 +538,20 @@ Proposed formulas (to be approved with this section). S is the starting stack
 
 *   **Types**: kick, skip turn, end game, lock room, unlock room. One active
     vote per room.
-*   **Who can call**: any seated player who is connected. In the lobby, lock
-    and unlock are direct actions for the room creator; if the creator has
-    left, they become votes.
-*   **Eligible voters**: seated players connected when the vote starts,
-    excluding the target. The list is frozen for the life of the vote. The
-    caller's vote counts as yes.
-*   **Passing early**: as soon as yes votes are more than half of the eligible
-    voters. Failing early: as soon as passing is impossible.
+*   **Who can call**: any seated player. In the lobby, lock and unlock are
+    direct actions for the room creator; if the creator has left, they become
+    votes.
+*   **Eligible voters** (D3, check at vote time): when a vote is created, every
+    open tab of a seated player receives it through the table view and
+    automatically calls `confirmPresence(voteId)`. Casting a vote also
+    confirms. The confirmation window closes after 10 seconds, or earlier once
+    every seated player except the target has confirmed. The eligible list is
+    then frozen: confirmed seated players, excluding the target. The caller's
+    vote counts as yes. Votes cast during the confirmation window count.
+*   **Passing early**: once the eligible list is frozen, as soon as yes votes
+    are more than half of the eligible voters. Failing early: as soon as
+    passing is impossible. Example: two players, one gone. The caller is the
+    only eligible voter, so the vote passes when the 10-second window closes.
 *   **At 60 seconds**: passes only if yes votes outnumber no votes and there
     are at least two yes votes. A tie fails.
 *   **Skip turn** targets one specific turn. If the target acts first, the vote
@@ -565,8 +570,11 @@ Proposed formulas (to be approved with this section). S is the starting stack
 
 ### Who counts as "connected"
 
-**Pending author decision D3** (see below). Needed for vote eligibility and the
-"disconnected" badge on seats.
+Decided in D3: there is no continuous presence tracking. "Connected" is
+checked only when a vote opens (see Voting). Seats do not show online or
+offline. Instead, the seat whose turn it is shows how long the table has been
+waiting ("waiting 4m 12s"), counted from `turnStartedAt` in the table view; the
+phone only formats this time for display.
 
 ### Idle auto-end
 
@@ -636,10 +644,10 @@ real session.
 | Table view re-runs (1,500 × 8 phones, about 3 KB each) | 12,000 | about 36 MB |
 | Seat view re-runs (about 3,000, about 1 KB each) | 3,000 | about 3 MB |
 | Shuffle actions and deck writes (60) | 120 | small |
-| Presence (depends on D3; worst option: 8 phones every 30 s) | up to 2,000 | about 2 MB |
+| Vote presence confirmations (D3: up to 8 per vote) | about 100 | small |
 | Votes, emotes, pokes (rate-limited) | about 1,000 | about 2 MB |
-| **Total per session** | **about 20,000** | **about 60 MB** |
-| **Five sessions a month** | **about 100,000 (10% of 1M)** | **about 300 MB (30% of 1 GB)** |
+| **Total per session** | **about 18,000** | **about 58 MB** |
+| **Five sessions a month** | **about 90,000 (9% of 1M)** | **about 290 MB (29% of 1 GB)** |
 
 This meets the 50% headroom goal only if the table view stays small and the
 event archive, presence, emotes and votes stay out of the documents that the
@@ -665,7 +673,7 @@ Decided in D2: no Effect in v1.
     returned to the client as `ConvexError({ code, message })`.
 *   Inside queries and mutations, nothing waits on a timer.
 
-### Decisions pending from the author
+### Author decisions
 
 #### D1. Sign-in library — decided: Option B, Convex Auth
 
@@ -750,7 +758,14 @@ Options as originally presented:
     *   Fails when: server logic grows (shedding game, more vote types) and
         hand-written error plumbing becomes repetitive.
 
-#### D3. How the server knows who is connected
+#### D3. How the server knows who is connected — decided: Option C, check at vote time
+
+Chosen by author on 2026-11-23. Accepted costs: a vote's result can be
+decided no earlier than 10 seconds after it opens (unless everyone confirms
+sooner), a phone that is slow to confirm loses its vote, and seats show time
+waited rather than online status.
+
+Options as presented:
 
 *   **Option A: Heartbeat.** Each open, visible tab calls a tiny `heartbeat`
     mutation every 30 seconds and when the tab becomes visible or hidden. A
