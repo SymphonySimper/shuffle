@@ -666,13 +666,19 @@ table view query reads. A `usage` counter tracks the month; at 80% of either
 limit, emotes stop being stored (they still show locally), and the dealer
 shows a warning.
 
-### Server code style and Effect
+### Server code style
 
-**Pending author decision D2** (see below): how Effect and Convex's own
-argument validators divide the work. Fixed regardless of the choice:
+Decided in D2: no Effect in v1.
 
+*   Public Convex functions check their arguments with Convex's `v`
+    validators. Intents are one tagged union validator per game (for
+    example `{ kind: "raise", to: number, chips: ChipCounts }`).
+*   Rule functions return a tagged union: `{ ok: true, state, events }` or
+    `{ ok: false, code, message }`. The Convex adapter turns an error result
+    into a thrown `ConvexError`, so nothing written earlier in the mutation is
+    kept.
 *   The rule modules (`engine-core`, `games/*`, `chips`, `votes`) import
-    nothing from Effect, Convex or Svelte. Enforced by a lint rule.
+    nothing from Convex or Svelte. Enforced by a lint rule.
 *   Every rule error has a code from one written list (`NOT_YOUR_TURN`,
     `BELOW_MIN_RAISE`, `STALE_STATE`, `ROOM_LOCKED`, `VOTE_COOLDOWN`, and so on),
     returned to the client as `ConvexError({ code, message })`.
@@ -727,7 +733,16 @@ Options as presented. All three use Google sign-in. All are free at this scale.
     *   Fails when: the free plan changes, or a needed feature needs a paid
         plan or a custom domain.
 
-#### D2. How Effect fits in Convex functions
+#### D2. How Effect fits in Convex functions — decided: remove Effect from v1
+
+Chosen by author on 2026-11-23, after review found no v1 requirement that
+needs Effect: Convex validators check argument shapes, the rules engine
+returns coded errors as a tagged union, and each mutation is one short
+synchronous step. This reverses brief decision 1 ("Effect on the server
+only"). Effect can be added later behind the same adapter layer without
+touching the rule modules.
+
+Options as originally presented:
 
 *   **Option A: Convex validators outside, Effect inside.** Each public
     function checks the outer shape with Convex's `v` validators (room ID and
