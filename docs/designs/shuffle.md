@@ -227,7 +227,10 @@ was decided during drafting: all v1 art is drawn in code (SVG and CSS).
     see a banner with Yes / No, a 60-second countdown and a live tally. The
     vote passes as soon as yes votes are more than half of the voters; at 60 seconds the side
     with more votes wins, but only with at least two yes votes and no tie. A
-    passed skip checks if that is free and folds otherwise.
+    friend whose phone missed the 10-second confirmation (for example, they
+    were in another app) can still vote when they come back, as long as the 60
+    seconds have not run out. A passed skip checks if that is free and folds
+    otherwise.
 
 ### CUJ 7: Lock the room
 
@@ -266,7 +269,7 @@ These replace the "(verify)" items from the brief.
 | SvelteKit version | SvelteKit 3.0 is stable (October 2026). Requires Node 22.17+, TypeScript 6, Svelte 5.57.1+, Vite 8. Config moved into Vite config; `$lib` became `#lib`; `$app/stores` removed in favour of `$app/state`. Remote functions are experimental. | Build on SvelteKit 3. Do not use experimental remote functions; Convex is the backend. |
 | Convex free plan | 1M function calls/month, 1 GB database I/O/month, 0.5 GB storage, 1 GB file storage, 1 GB egress, 20 GB-hours action compute. "Free has hard resource caps"; after limits, "new mutations that attempt to commit more insertions or updates may fail". Free plan has no overage pricing; Starter does. | Stay on Free, never Starter, never add a card. Budget below. A quota hit shows as failing writes, so the client must handle it (see Failure modes). |
 | Randomness in mutations | `Math.random()` in queries and mutations is a seeded generator so that functions are deterministic and can be retried. The docs do not say whether `crypto.getRandomValues` is also seeded there. Actions are not bound by determinism. | Shuffle in an internal action, never in a mutation. |
-| Auth with Svelte | Convex documents two Svelte paths, both community-maintained: Better Auth via `@convex-dev/better-auth` plus `@mmailaender/convex-better-auth-svelte` (needs a SvelteKit server route and `hooks.server.ts`; requires Convex 1.25+; guide targets SvelteKit 3), and Convex Auth via `@mmailaender/convex-auth-svelte` (Convex Auth itself is pre-1.0; a Google session-after-refresh bug was reported in the past). Hosted providers (Clerk, WorkOS, Auth0) have no Svelte wrapper. | Author decision D1 below. |
+| Auth with Svelte | Convex documents two Svelte paths, both community-maintained: Better Auth via `@convex-dev/better-auth` plus `@mmailaender/convex-better-auth-svelte` (needs a SvelteKit server route and `hooks.server.ts`; requires Convex 1.25+; guide targets SvelteKit 3), and Convex Auth via `@mmailaender/convex-auth-svelte`. Hosted providers (Clerk, WorkOS, Auth0) have no Svelte wrapper. **Update (npm registry, 2026-11-23):** `@convex-dev/auth` is at 2.1.0 (2.0.0 released 2026-11-12). 2.x installs as a Convex component, includes a Google sign-in method, and ships a framework-agnostic browser client (`@convex-dev/auth/browser`, `AuthClient` with an SPA mode). The community `@mmailaender/convex-auth-svelte` 0.1.4 only supports Convex Auth 0.0.x and SvelteKit 2, so it is not used. | Author decision D1 below. |
 | Document limits | 1 MiB per document; 16 MiB function arguments. | Not a constraint at this scale. |
 
 Sources: [Convex runtimes](https://docs.convex.dev/functions/runtimes), [Convex limits](https://docs.convex.dev/production/state/limits), [Convex pricing](https://www.convex.dev/pricing), [Convex Svelte auth](https://docs.convex.dev/client/svelte/authentication), [Better Auth SvelteKit guide](https://labs.convex.dev/better-auth/framework-guides/sveltekit), [SvelteKit 3 on Netlify changelog](https://www.netlify.com/changelog/2026-10-01-sveltekit-3/).
@@ -376,7 +379,7 @@ by a public query.
 | `tableViews` | members | One small document per game: the public view (board, pots, stacks, bets, turn, seat states, debts) plus a ring buffer of the last 20 public events with sequence numbers. Target size about 2–3 KB. |
 | `seatViews` | the seat's owner only | One document per seat: hole cards, legal actions with amounts, the last 20 private events. |
 | `eventArchive` | **server-only** | Every event for the game, for disputes and future replays. Never read by live queries. |
-| `votes` | members | One active vote per room: type, target, caller, confirmed list, `confirmUntil` (10 s after creation), eligible voter list (frozen when confirmation closes), yes/no lists, `expiresAt`, the turn number it targets, status. |
+| `votes` | members | One active vote per room: type, target, caller, confirmed list, `confirmUntil` (10 s after creation), eligible voter list (frozen when confirmation closes, then extended by late voters), yes/no lists, `expiresAt`, the turn number it targets, status. |
 | `emotes` | members | Short-lived rows (room, seat, emote id, time); deleted after 30 seconds by a scheduled cleanup. |
 | `ledger` | **server-only** | Append-only rows: lend, repay, interest accrual, pocket, write-off. Source of truth for debts and dealer earnings. |
 | `results` | own rows (for now) | Fixed per-player summary at game end, plus one row for the dealer. Raw and normalised (divided by starting stack). |
@@ -557,6 +560,13 @@ Proposed formulas (to be approved with this section). S is the starting stack
     every seated player except the target has confirmed. The eligible list is
     then frozen: confirmed seated players, excluding the target. The caller's
     vote counts as yes. Votes cast during the confirmation window count.
+*   **Late voters** (added 2026-11-23): any seated player other than the
+    target who casts a vote before the 60 seconds end is added to the
+    eligible list, even if their tab missed the confirmation window (for
+    example, a phone that froze the tab while its owner was in another app).
+    Early pass and early fail are re-checked against the enlarged list, so a
+    late voter can stop a vote from passing early only if they vote before
+    it has already passed.
 *   **Passing early**: once the eligible list is frozen, as soon as yes votes
     are more than half of the eligible voters. Failing early: as soon as
     passing is impossible. Example: two players, one gone. The caller is the
@@ -597,10 +607,10 @@ jobs.
 *   **App type**: a static single-page app (`@sveltejs/adapter-static` with
     a fallback page, `ssr = false`), following D1. Every page sits behind
     sign-in and shows live data, so server rendering would give no benefit.
-*   **Hosting**: Cloudflare static assets (free, no request limit on static
-    files). Vercel Hobby also works for static files; switching is a
-    deploy-target change only. The SVG art is served from the same static
-    host, not from Convex file storage, which has its own 1 GB egress limit.
+*   **Hosting** (author decision, 2026-11-23): Vercel Hobby plan (free,
+    non-commercial use), serving the static build with a rewrite so every
+    path (for example `/t/ABCDE`) returns the app. No Vercel functions are
+    used. The SVG art is served from the same static host, not from Convex file storage, which has its own 1 GB egress limit.
 *   **Art source** (decided during drafting): all v1 art is drawn in code as
     SVG and CSS, committed in the repository. No raster art, no sprite sheets,
     no art from Uno, Liar's Bar or Clash Royale. The look is a dim bar table:
@@ -718,8 +728,10 @@ Decided in D2: no Effect in v1.
 Chosen by author on 2026-11-23. Consequences: the site is a static
 single-page app (`adapter-static` with a fallback page, `ssr = false`); no
 SvelteKit server code. Google OAuth is handled by Convex Auth's HTTP actions.
-Because Convex Auth is pre-1.0 and its Svelte adapter is community-maintained,
-the first implementation step is a sign-in spike that must show: Google
+Convex Auth 2.x (2.1.0 at the time of writing) is used directly through its
+framework-agnostic browser client, wrapped in a small Svelte module of our
+own; no community adapter. Because 2.0 was released on 2026-11-12, the
+first implementation step is a sign-in spike that must show: Google
 sign-in on Android Chrome and iOS Safari, the session surviving a refresh and
 a phone restart, and sign-out. If the spike fails, return to this decision.
 Exact package versions are pinned.
@@ -745,8 +757,9 @@ Options as presented. All three use Google sign-in. All are free at this scale.
         actions handle the Google redirect). The site can be plain static
         files.
     *   Trade-offs: no SvelteKit server needed; static hosting with no request
-        limits. Convex Auth is still pre-1.0, and Convex's own Svelte guidance
-        now leads with Better Auth.
+        limits. (Presented at the time as pre-1.0; corrected later: version
+        2.x was released in November 2026.) Convex's own Svelte guidance leads
+        with Better Auth.
     *   Fails when: Convex Auth stops being maintained, or a Google session bug
         like the one reported in the past returns and the community adapter
         cannot work around it.
@@ -800,8 +813,12 @@ Options as originally presented:
 
 Chosen by author on 2026-11-23. Accepted costs: a vote's result can be
 decided no earlier than 10 seconds after it opens (unless everyone confirms
-sooner), a phone that is slow to confirm loses its vote, and seats show time
-waited rather than online status.
+sooner), and seats show time waited rather than online status. Amended on
+2026-11-23 (author): late voters count, so a phone that missed the
+confirmation window can still vote within the 60 seconds. This was chosen over
+visibility-change reports and a 30-second heartbeat; neither helps a tab that
+the phone has frozen in the background, and the heartbeat costs about 2,000
+calls per session.
 
 Options as presented:
 
@@ -877,8 +894,9 @@ Plan.
     plain static files. Hosted providers have no Svelte wrapper and may need a
     custom domain or paid features.
 *   **Reason for Rejection**: Rejected by author in D1: chose Convex Auth so the
-    site stays static. Accepted risk: Convex Auth is pre-1.0 and its Svelte
-    adapter is community-maintained; a sign-in spike runs first.
+    site stays static. Accepted risk: Convex Auth 2.0 is a new major version
+    (November 2026) and the Svelte wrapper is our own code; a sign-in spike
+    runs first.
 
 #### Alternative E: Effect on the server (D2 options A, B and C)
 
@@ -1027,6 +1045,7 @@ Plan.
 | A stranger | Guess codes | 30^5 (about 24 million) codes, few rooms open at once, join attempts rate-limited per user. A correct guess only lets them knock on a room the table can lock or kick them from. |
 | Anyone | Spam votes, emotes or pokes to burn quota | Rate limits per user (`@convex-dev/rate-limiter`) and vote cooldowns; emote rows deleted after 30 seconds; usage counter disables emote storage at 80% of quota. |
 | The project owner | Read hands from the Convex dashboard | Not prevented. Stated openly in the README and on the sign-in screen's "About" text. |
+| Anyone | Use the end-to-end test sign-in method on the real site | The test method is added to the auth configuration only when `E2E_TEST_AUTH` is `1`, which is set only on the `dev` deployment. `access.test.ts` checks that the production auth configuration contains only Google. |
 
 **Data kept.** Google display name, email and avatar URL (from sign-in),
 game settings, results and ledger rows, event archive. Nothing is shared with
@@ -1049,7 +1068,7 @@ on a real G52 and checked again before each release.
 ### Cost
 
 Goal 6 and the usage budget in the Technical Plan. Free plans only; no card on
-Convex or Cloudflare.
+Convex or Vercel.
 
 ### Failure modes
 
@@ -1075,8 +1094,7 @@ Convex or Cloudflare.
     Schema changes use the widen, migrate, narrow pattern.
 *   Avoid deploying `prod` while a game is running. The README's release
     checklist says to check the Convex dashboard for games in `playing`.
-*   Rollback: redeploy the previous frontend build from Cloudflare's version
-    history; for the backend, redeploy the previous commit with
+*   Rollback: promote the previous frontend deployment in Vercel; for the backend, redeploy the previous commit with
     `npx convex deploy`. Backward-compatible schema changes make this safe.
 
 --------------------------------------------------------------------------------
@@ -1132,7 +1150,7 @@ Convex or Cloudflare.
 ### Build order
 
 1.  **Sign-in spike** (gate for D1): scaffold, Convex Auth with Google,
-    deploy to Cloudflare, run the sign-in checklist on a real Android phone
+    deploy to Vercel, run the sign-in checklist on a real Android phone
     and an iPhone. Stop and revisit D1 if it fails.
 2.  **Pure rules**: engine contract, chip bank, Hold'em reducer, evaluator,
     side pots, loans, views, vote rules, shedding stub. Unit and property
@@ -1149,6 +1167,8 @@ Convex or Cloudflare.
     chip and suit sprites, effects layer with three tiers, quality probe.
 7.  **Performance pass** on a Moto G52 against Goal 5; fix until it passes.
 8.  **Emotes**: emote sprite, emote bar, bubbles, rate limits, cleanup.
+9.  **End-to-end tests** (lowest priority): Playwright tests against the
+    `dev` deployment using a test-only sign-in method.
 
 ### Target Files to Create/Modify
 
@@ -1161,16 +1181,18 @@ Convex or Cloudflare.
     scaffold time: `svelte` (5.57.1 or later), `@sveltejs/kit` (3.x),
     `@sveltejs/adapter-static`, `@sveltejs/vite-plugin-svelte` (7.x), `vite`
     (8.x), `typescript` (6.x), `tailwindcss` and `@tailwindcss/vite` (4.x),
-    `convex` (1.25 or later), `convex-svelte`, `@convex-dev/auth`,
-    `@auth/core` (Google provider for Convex Auth),
-    `@mmailaender/convex-auth-svelte`, `convex-helpers`,
+    `convex` (1.48 or later, required by Convex Auth 2.x), `convex-svelte`,
+    `@convex-dev/auth` (2.x), `convex-helpers`,
     `@convex-dev/rate-limiter`, `canvas-confetti`. Dev dependencies: `vitest`,
     `fast-check`, `convex-test`, `@edge-runtime/vm` (needed by `convex-test`),
     `svelte-check`, `eslint`, `typescript-eslint`, `eslint-plugin-svelte`,
-    `prettier`, `prettier-plugin-svelte`, `wrangler`. `"imports": { "#lib/*":
+    `prettier`, `prettier-plugin-svelte`, `@playwright/test`, `vercel`.
+    `"packageManager": "pnpm@<exact version>"` so Vercel and contributors use
+    pnpm. `"imports": { "#lib/*":
     "./src/lib/*" }` for the SvelteKit 3 alias. Scripts: `dev` (Vite and
     `convex dev` together), `build`, `check` (`svelte-check`), `lint`,
-    `format`, `test` (Vitest), `test:coverage`, `deploy:web` (`wrangler deploy`),
+    `format`, `test` (Vitest), `test:coverage`, `test:e2e` (Playwright),
+    `deploy:web` (`vercel deploy --prod`),
     `deploy:convex` (`convex deploy`). Node engine 22.17 or later.
 
 ##### 2. `pnpm-lock.yaml` (Create)
@@ -1215,12 +1237,13 @@ Convex or Cloudflare.
 *   **Type / Scope**: Formatting configuration.
 *   **Proposed Changes**: Prettier with the Svelte plugin; defaults otherwise.
 
-##### 8. `wrangler.jsonc` (Create)
+##### 8. `vercel.json` (Create)
 
-*   **Type / Scope**: Cloudflare static hosting configuration.
-*   **Proposed Changes**: Static assets from `build/`, `not_found_handling:
-    "single-page-application"` so `/t/ABCDE` serves the app. No Worker
-    script.
+*   **Type / Scope**: Vercel static hosting configuration.
+*   **Proposed Changes**: `installCommand: "pnpm install --frozen-lockfile"`,
+    `buildCommand: "pnpm build"`, `outputDirectory: "build"`, and a rewrite of
+    every path that is not a file to `/index.html` so `/t/ABCDE` serves the
+    app. Long cache headers for hashed assets under `/_app/immutable/`.
 
 ##### 9. `.env.example` (Create)
 
@@ -1228,13 +1251,14 @@ Convex or Cloudflare.
 *   **Proposed Changes**: `PUBLIC_CONVEX_URL=`. Comment listing the Convex
     environment variables set in the dashboard, never in files:
     `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `SITE_URL`, `JWT_PRIVATE_KEY`,
-    `JWKS`, `MIN_CLIENT_VERSION`.
+    `JWKS`, `MIN_CLIENT_VERSION`, and `E2E_TEST_AUTH` (set to `1` only on the
+    `dev` deployment).
 
 ##### 10. `.gitignore` (Create)
 
 *   **Type / Scope**: Git ignore rules.
 *   **Proposed Changes**: `node_modules`, `build`, `.svelte-kit`, `.env`,
-    `.env.local`, `coverage`, `.wrangler`. `src/convex/_generated` is
+    `.env.local`, `coverage`, `.vercel`, `playwright-report`, `test-results`. `src/convex/_generated` is
     committed (Convex's recommendation).
 
 ##### 11. `README.md` (Modify)
@@ -1251,7 +1275,8 @@ Convex or Cloudflare.
 
 *   **Type / Scope**: Operations guide.
 *   **Proposed Changes**: Setting up Google OAuth clients for `dev` and `prod`;
-    Convex environment variables; deploying to Cloudflare; reading usage on the
+    Convex environment variables; deploying to Vercel (project settings,
+    `PUBLIC_CONVEX_URL` per environment); reading usage on the
     Convex dashboard; what to do at 80% quota; how to raise
     `MIN_CLIENT_VERSION`; the Moto G52 performance measurement steps (Chrome
     remote DevTools, recording a deal, reading frame times and INP); the
@@ -1294,8 +1319,8 @@ Convex or Cloudflare.
 ##### 18. `src/routes/+layout.svelte` (Create)
 
 *   **Type / Scope**: Root layout.
-*   **Proposed Changes**: `setupConvex(PUBLIC_CONVEX_URL)`; Convex Auth setup
-    through `@mmailaender/convex-auth-svelte`; shows `InAppBrowserNotice`
+*   **Proposed Changes**: `setupConvex(PUBLIC_CONVEX_URL)`; starts the auth
+    client from `#lib/auth/authClient.svelte`; shows `InAppBrowserNotice`
     instead of the app when detected; shows `ReloadPrompt` on
     `CLIENT_OUTDATED`; shows `QuotaNotice` on quota errors; registers
     `window.onerror` and `unhandledrejection` to call `reportClientError`
@@ -1543,6 +1568,7 @@ Convex or Cloudflare.
 *   **Proposed Changes**: `canCall(type, caller, target, room, history, now)`
     (one active vote, caller cooldown 30 s, same type and target 3 min,
     creator lobby rule); `freezeEligible(seated, confirmed, target)`;
+    `addLateVoter(vote, voter)` (seated, not the target, before expiry);
     `outcome(vote, now)` returning `open | passed | failed` using early pass
     (yes > half of eligible after confirmation closes), early fail, and the
     timeout rule (yes > no and yes at least 2).
@@ -1552,7 +1578,8 @@ Convex or Cloudflare.
 ##### 48. `src/convex/convex.config.ts` (Create)
 
 *   **Type / Scope**: Convex components.
-*   **Proposed Changes**: Registers `@convex-dev/rate-limiter`.
+*   **Proposed Changes**: Registers the Convex Auth 2.x component
+    (`@convex-dev/auth/convex.config`) and `@convex-dev/rate-limiter`.
 
 ##### 49. `src/convex/schema.ts` (Create)
 
@@ -1569,14 +1596,16 @@ Convex or Cloudflare.
 ##### 50. `src/convex/auth.config.ts` (Create)
 
 *   **Type / Scope**: Convex Auth configuration.
-*   **Proposed Changes**: Provider domain from `CONVEX_SITE_URL`, per Convex
-    Auth's setup.
+*   **Proposed Changes**: Token issuer configuration from `CONVEX_SITE_URL`,
+    following the Convex Auth 2.x setup guide.
 
 ##### 51. `src/convex/auth.ts` (Create)
 
 *   **Type / Scope**: Convex Auth setup.
-*   **Proposed Changes**: `convexAuth({ providers: [Google] })`; profile
-    callback stores display name and avatar URL in `users`.
+*   **Proposed Changes**: Convex Auth 2.x setup with its Google method; when
+    `E2E_TEST_AUTH` is `1`, also its username-password method for test
+    players. A profile hook stores display name and avatar URL in `users`.
+    Exact setup calls follow the 2.x documentation at scaffold time.
 
 ##### 52. `src/convex/http.ts` (Create)
 
@@ -1669,7 +1698,8 @@ Convex or Cloudflare.
 *   **Type / Scope**: Vote functions.
 *   **Proposed Changes**: `call(roomId, type, target?)` (uses
     `votes/rules.canCall`; schedules `closeConfirmation` at +10 s and
-    `closeVote` at +60 s); `confirmPresence(voteId)`; `cast(voteId, yes)`;
+    `closeVote` at +60 s); `confirmPresence(voteId)`; `cast(voteId, yes)`
+    (adds a late voter to the eligible list when needed);
     internal `closeConfirmation` (freezes eligibility, checks early outcome),
     `closeVote` (idempotent); `applyOutcome` (kick, forced skip, end game via
     `settleGame`, lock or unlock with a `bouncers` event). Votes are shown to
@@ -1703,6 +1733,17 @@ Convex or Cloudflare.
 *   **Proposed Changes**: Generated by `convex dev`; committed.
 
 #### Client logic
+
+##### 66a. `src/lib/auth/authClient.svelte.ts` (Create)
+
+*   **Type / Scope**: Svelte binding for Convex Auth 2.x.
+*   **Proposed Changes**: Creates one `AuthClient` from
+    `@convex-dev/auth/browser` in `spa` mode with `defaultStorage`
+    (`localStorage`) and the deployment URL as the storage namespace; passes
+    its token getter to `convex-svelte`'s `setupAuth`; exposes reactive
+    `isLoading`, `isAuthenticated`, `signInWithGoogle()` (using the OAuth
+    client helper from `@convex-dev/auth`) and `signOut()`. About 100 lines;
+    replaces the community adapter.
 
 ##### 67. `src/lib/auth/inAppBrowser.ts` (Create)
 
@@ -1951,7 +1992,8 @@ All components draw from `displayedState`; none of them compute rules.
 *   **Type / Scope**: Scenario tests.
 *   **Proposed Changes**: Two players with one gone (passes at confirmation
     close); 7 seated with 3 gone; 1-0 at timeout fails; 2-1 passes; tie fails;
-    cooldowns; target excluded.
+    cooldowns; target excluded; a late voter after the confirmation window is
+    counted and can turn a 2-1 into a 2-2 tie that fails.
 
 ##### 102. `src/lib/shared/joinCode.test.ts` (Create)
 
@@ -1972,6 +2014,22 @@ All components draw from `displayedState`; none of them compute rules.
     `shuffle.test.ts`: 52 unique cards; a second `storeDeck` for the same hand
     is ignored.
 
+##### 104. `playwright.config.ts` (Create)
+
+*   **Type / Scope**: End-to-end test configuration (build step 9).
+*   **Proposed Changes**: Runs against `pnpm dev` pointed at the `dev` Convex
+    deployment; a Pixel-sized mobile viewport; one browser context per test
+    player so several players share a table.
+
+##### 105. `e2e/table.spec.ts` and `e2e/helpers.ts` (Create)
+
+*   **Type / Scope**: End-to-end tests.
+*   **Proposed Changes**: `helpers.ts` signs in test players through the
+    test-only method and creates rooms. `table.spec.ts`: three players create
+    and join by code, ready up, play an ante-only hand to showdown, pay with
+    change through the staging tray, take a loan, run a kick vote, reload one
+    player mid-hand and check the table comes back.
+
 ### Verification Plan
 
 *   **Compilation/Build**: `pnpm check` (svelte-check, no errors) and
@@ -1983,8 +2041,10 @@ All components draw from `displayedState`; none of them compute rules.
     boundary rules) and `pnpm format --check`.
 *   **Test Coverage Requirement**: 90% branch coverage for
     `src/lib/{games,chips,votes}` and `src/convex`; enforced in Vitest config.
-*   **E2E/Integration**: No automated browser tests in v1 (Google sign-in
-    cannot be scripted without a test identity provider). Manual checklist in
+*   **E2E/Integration**: `pnpm test:e2e` runs Playwright (build step 9, lowest
+    priority) against the `dev` deployment, signing in test players through
+    the test-only method. Real Google sign-in and phone behaviour are still
+    checked by hand. Manual checklist in
     `docs/operations.md` run before each release: sign-in checklist; a full
     game on three phones (one Moto G52) covering create, join by link and by
     typed code, ante hands, a raise with change, all-in with a side pot, a loan
