@@ -792,6 +792,185 @@ Options as presented:
     *   Fails when: a player's phone is slow to confirm and they lose their
         vote, or the group wants to see who is online before calling a vote.
 
+## Alternatives Considered
+
+Rejections are the author's unless marked otherwise. Options rejected in D1,
+D2 and D3 are summarised here; their full descriptions are in the Technical
+Plan.
+
+### Backend and platform
+
+#### Alternative A: Firebase (Firestore + Cloud Functions)
+
+*   **Pros**: Widely used; generous free reads; built-in Google sign-in.
+*   **Cons**: Keeping all rules on the server needs Cloud Functions, which
+    require the paid Blaze plan with a card attached. Clients talk to the
+    database directly, so hiding hole cards depends on per-player documents
+    and security rules rather than on server code.
+*   **Reason for Rejection**: Rejected by author: needs a paid plan for server
+    logic, which conflicts with the $0 / $5 ceiling, and makes hidden-card
+    privacy harder to get right.
+
+#### Alternative B: Cloudflare Durable Objects (one object per room)
+
+*   **Pros**: One long-lived object per room holds state in memory with
+    WebSockets; low latency; SQLite storage per object.
+*   **Cons**: Auth, the sync protocol, reconnection and session restore are all
+    hand-built. No reactive queries.
+*   **Reason for Rejection**: Rejected by author: preferred a managed reactive
+    backend where refresh and reconnect come from re-subscribing to queries.
+    (The brief noted that cost was not the deciding factor; Durable Objects
+    on the Workers free plan also cannot bill without a card.)
+
+#### Alternative C: Server-rendered SvelteKit
+
+*   **Pros**: Faster first paint for public pages.
+*   **Cons**: Every page is behind sign-in and shows live data, so server
+    rendering adds a server, auth cookie handling and hosting request limits
+    for no visible gain.
+*   **Reason for Rejection**: Rejected by author through D1 (Convex Auth
+    allows a static single-page app). Raised by reviewers in the brief.
+
+#### Alternative D: Better Auth or a hosted sign-in provider (D1 options A and C)
+
+*   **Pros**: Better Auth is actively developed and documented for SvelteKit
+    3. A hosted provider handles security updates.
+*   **Cons**: Better Auth needs a SvelteKit server route, so the site cannot be
+    plain static files. Hosted providers have no Svelte wrapper and may need a
+    custom domain or paid features.
+*   **Reason for Rejection**: Rejected by author in D1: chose Convex Auth so the
+    site stays static. Accepted risk: Convex Auth is pre-1.0 and its Svelte
+    adapter is community-maintained; a sign-in spike runs first.
+
+#### Alternative E: Effect on the server (D2 options A, B and C)
+
+*   **Pros**: Typed error channel, Effect Schema decoding, composition for
+    multi-step server logic.
+*   **Cons**: Duplicates Convex's argument validators; adds code to every
+    Convex function; one more style to learn. No v1 requirement needs it.
+*   **Reason for Rejection**: Rejected by author in D2: Convex validators plus
+    rule functions that return coded errors cover v1. Can be added later
+    behind the adapter layer.
+
+#### Alternative F: Continuous presence (D3 options A and B)
+
+*   **Pros**: Seats show live online or offline badges; votes open instantly
+    with a known voter list.
+*   **Cons**: Up to about 2,000 extra function calls per session for
+    heartbeats; the presence component adds subscription reads on top.
+    Background tabs on phones may look offline anyway.
+*   **Reason for Rejection**: Rejected by author in D3: chose to check presence
+    only when a vote opens, with no ongoing cost.
+
+#### Alternative G: Shuffle inside the mutation
+
+*   **Pros**: One step; no scheduled action; no separate `decks` table.
+*   **Cons**: Convex seeds `Math.random()` in mutations so functions can be
+    retried with the same result; the docs do not say whether
+    `crypto.getRandomValues` is seeded there. A predictable shuffle is the
+    worst possible bug in a card game.
+*   **Reason for Rejection**: Rejected during drafting on documented runtime
+    behaviour: the shuffle runs in an internal action with OS randomness.
+    Raised by reviewers in the brief.
+
+#### Alternative H: 3D rendering
+
+*   **Pros**: Closer to the look that inspired the project.
+*   **Cons**: A simple 3D scene can run on an Adreno 610, but battery drain,
+    heat over a two-hour session, download size and art cost are much
+    higher.
+*   **Reason for Rejection**: Rejected by author: performance on a Moto G52 is
+    the top priority. 2D with painted perspective was chosen.
+
+#### Alternative I: Use an existing free poker site
+
+*   **Pros**: PokerNow runs private Hold'em by link on phones, with a ledger
+    and rebuys, at no cost and no build time.
+*   **Cons**: No bar atmosphere, no house rules (real chips, house loans,
+    votes), no shedding-game modes, no ownership.
+*   **Reason for Rejection**: Rejected by author: the atmosphere and the
+    house rules are the reason for the project. Raised by the zoom-out
+    reviewer in the brief.
+
+### Access and accounts
+
+#### Alternative J: Guest accounts
+
+*   **Pros**: One less step for a friend joining for the first time.
+*   **Cons**: No stable identity for history, results, loan caps or kicks.
+*   **Reason for Rejection**: Rejected by author: every player signs in with
+    Google so history and results belong to a person.
+
+#### Alternative K: Allowlist or invite-only membership
+
+*   **Pros**: Strangers cannot sign in, guess codes or use free-tier quota.
+*   **Cons**: Someone has to maintain the list or the invites; friends of
+    friends cannot simply join.
+*   **Reason for Rejection**: Rejected by author: friends of friends should be
+    able to join by code or link; the table can kick anyone by vote and lock
+    the room. Raised by reviewers in the brief.
+
+#### Alternative L: In-site invites and a friends list in v1
+
+*   **Pros**: Invite someone already on the site without sharing a code.
+*   **Cons**: Needs a friends list or an online list, which costs build time
+    and either quota (online list) or a social graph (friends list); an
+    online list of strangers invites spam.
+*   **Reason for Rejection**: Rejected by author for v1 as too much work;
+    kept as a future improvement.
+
+### Table rules
+
+#### Alternative M: Host powers to kick, skip and end
+
+*   **Pros**: Instant, no vote needed.
+*   **Cons**: One person controls the table; if the host disconnects, nobody
+    can act.
+*   **Reason for Rejection**: Rejected by author: all in-game actions go
+    through votes; the creator only sets settings and the lock before the
+    game starts.
+
+#### Alternative N: Turn timer that checks or folds automatically
+
+*   **Pros**: The table never waits on an idle player.
+*   **Cons**: Acts for a player who did not choose it; a phone call or a slow
+    decision gets punished.
+*   **Reason for Rejection**: Rejected by author: the table waits; skip votes,
+    sit-out, away state and pokes handle idle players. Raised by the zoom-out
+    and design reviewers in the brief.
+
+#### Alternative O: Blinds by default
+
+*   **Pros**: Forces action every hand; standard Hold'em.
+*   **Cons**: Not how the group wants to play.
+*   **Reason for Rejection**: Rejected by author: ante 5 is the default;
+    blinds are a room option. Accepted risk: ante-only hands can feel flat.
+
+#### Alternative P: Chip values only, with denominations drawn for display
+
+*   **Pros**: No change-making or per-denomination pots in any code.
+*   **Cons**: The chip mix in a stack changes on its own between updates;
+    tossing a specific chip and getting change back loses its meaning.
+*   **Reason for Rejection**: Rejected by author: the rules engine uses plain
+    amounts, but a separate chip bank tracks real denominations so tossing a
+    25 and getting change back is real. Raised by the zoom-out reviewer in the
+    brief.
+
+#### Alternative Q: Rebuy counter instead of house loans
+
+*   **Pros**: Much simpler: a rebuy button and a count, labelled "debt".
+*   **Cons**: No interest, repayment or loan-shark dealer.
+*   **Reason for Rejection**: Rejected by author: house loans with interest,
+    pot-profit repayment, a capped amount and dealer earnings were kept.
+    Raised by the zoom-out reviewer in the brief.
+
+#### Alternative R: Player-to-player loans in v1
+
+*   **Pros**: More banter; lenders set terms.
+*   **Cons**: Needs negotiation UI, trust rules and more ledger cases.
+*   **Reason for Rejection**: Rejected by author for v1; kept as a future
+    improvement.
+
 --------------------------------------------------------------------------------
 
 *Drafted with EGM*
