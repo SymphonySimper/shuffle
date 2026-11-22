@@ -596,9 +596,13 @@ jobs.
 
 ### Client and rendering
 
-*   **App type**: depends on D1. Every page sits behind sign-in and shows live
-    data, so server rendering of pages gives no benefit. Pages render in the
-    browser; the only server code (if any) is what the auth library needs.
+*   **App type**: a static single-page app (`@sveltejs/adapter-static` with
+    a fallback page, `ssr = false`), following D1. Every page sits behind
+    sign-in and shows live data, so server rendering would give no benefit.
+*   **Hosting**: Cloudflare static assets (free, no request limit on static
+    files). Vercel Hobby also works for static files; switching is a
+    deploy-target change only. The painted art is served from the same static
+    host, not from Convex file storage, which has its own 1 GB egress limit.
 *   **Layers** (bottom to top):
     1.  Static: one painted table and room image (AVIF with WebP fallback),
         with lighting and shadows painted in. No CSS blur, blend modes or
@@ -676,9 +680,18 @@ argument validators divide the work. Fixed regardless of the choice:
 
 ### Decisions pending from the author
 
-#### D1. Sign-in library
+#### D1. Sign-in library — decided: Option B, Convex Auth
 
-All three use Google sign-in. All are free at this scale.
+Chosen by author on 2026-11-23. Consequences: the site is a static
+single-page app (`adapter-static` with a fallback page, `ssr = false`); no
+SvelteKit server code. Google OAuth is handled by Convex Auth's HTTP actions.
+Because Convex Auth is pre-1.0 and its Svelte adapter is community-maintained,
+the first implementation step is a sign-in spike that must show: Google
+sign-in on Android Chrome and iOS Safari, the session surviving a refresh and
+a phone restart, and sign-out. If the spike fails, return to this decision.
+Exact package versions are pinned.
+
+Options as presented. All three use Google sign-in. All are free at this scale.
 
 *   **Option A: Better Auth through the Convex component**
     (`@convex-dev/better-auth` + community `@mmailaender/convex-better-auth-svelte`).
