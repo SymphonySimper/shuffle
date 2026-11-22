@@ -151,12 +151,14 @@ Each goal is a pass/fail criterion for v1.
 Questions carried from the brief that the Technical Plan now answers (free-plan
 limits, shuffle randomness, auth library, Effect, lifecycle, betting rules,
 change-making, loan formulas, vote cooldowns) were removed from this list. The
-Technical Plan's proposed rules still need the author's approval.
+Technical Plan's proposed rules were approved with that section. Art source
+was decided during drafting: all v1 art is drawn in code (SVG and CSS).
 
-*   **In-app browsers.** Which in-app browsers block Google sign-in, and how the
-    "open in your browser" prompt detects them.
-*   **v1 art scope.** Whether the dealer is a fully animated sprite or a
-    painted still with a few poses, and whether emotes ship in v1.
+*   **In-app browser list.** The detection list starts with Instagram,
+    Facebook, Messenger, LINE, Snapchat and TikTok user-agent markers and is
+    extended from real failures. Which chat apps the group uses (for example
+    WhatsApp, which usually opens links in the default browser on Android) is
+    unconfirmed.
 
 ## Critical User Journeys (CUJs)
 
@@ -592,20 +594,47 @@ jobs.
     files). Vercel Hobby also works for static files; switching is a
     deploy-target change only. The painted art is served from the same static
     host, not from Convex file storage, which has its own 1 GB egress limit.
+*   **Art source** (decided during drafting): all v1 art is drawn in code as
+    SVG and CSS, committed in the repository. No raster art, no sprite sheets,
+    no art from Uno, Liar's Bar or Clash Royale. The look is a dim bar table:
+    dark wood and green felt in perspective, a warm lamp pool from a radial
+    gradient, a vignette, and slow smoke shapes. Art can be replaced later by
+    swapping the files in `static/art/` and the art components.
+*   **SVG performance rules** for the Adreno 610:
+    *   Large static scenes (room, table, lamp light, smoke shapes) are
+        standalone `.svg` files shown with `<img>` or as CSS backgrounds, so
+        the browser draws them once as images. They are not inline SVG in the
+        page.
+    *   No SVG filters (`feGaussianBlur`, `feDropShadow`), no CSS `filter:
+        blur`, no `backdrop-filter`, no `mix-blend-mode`, no animated
+        `box-shadow`. Softness comes from gradients drawn into the SVG.
+    *   Only `transform` and `opacity` are animated. No animated SVG path
+        data or SVG attributes.
+    *   Repeated small art (suits, chip faces, emotes) lives in SVG sprite
+        files with `<symbol>` and is drawn with `<use>`.
 *   **Layers** (bottom to top):
-    1.  Static: one painted table and room image (AVIF with WebP fallback),
-        with lighting and shadows painted in. No CSS blur, blend modes or
-        animated shadows.
-    2.  Ambient: a pre-blurred smoke image drifting slowly with `transform`,
-        and the dealer sprite. Paused when the tab is hidden.
-    3.  Interactive: cards, chips, seat pills, buttons. Cards come from one
-        sprite atlas. Card movement uses Svelte transitions (`crossfade`,
-        `animate:flip`); chip movement uses the Web Animations API with
-        `transform` and `opacity` only. Each chip stack is drawn as one
-        element showing a few chips and a count.
+    1.  Static: room and table SVG images, with the lamp pool and vignette
+        drawn in.
+    2.  Ambient: two or three soft smoke SVG images drifting with slow
+        `transform` animation, and the dealer. Paused when the tab is hidden
+        or on the low-effects setting.
+    3.  Interactive: cards, chips, seat pills, buttons. Cards are HTML
+        elements with the rank as text and the suit from the suit sprite; the
+        back is one SVG pattern. Card movement uses Svelte transitions
+        (`crossfade`, `animate:flip`); chip movement uses the Web Animations
+        API. Each chip stack is drawn as one element showing a few chips and a
+        count.
     4.  Effects: one shared `<canvas>`, created the first time it is needed,
-        for particle bursts (`canvas-confetti`). Takeovers are pre-rendered
-        sprite sequences or short videos played over the table.
+        for particle bursts (`canvas-confetti`). Takeovers are full-screen SVG
+        compositions (for example, a neon "ROYAL FLUSH" sign and spotlights)
+        animated with `transform` and `opacity`.
+*   **The dealer** is an inline SVG character split into groups (body, head,
+    each arm, each hand). Poses (idle, shuffle, deal, push chips, pocket chip,
+    shrug) are CSS keyframe animations that rotate and move these groups. A
+    shuffle shows card shapes riffling between the hands; a deal throws a
+    card element from the dealer to a seat.
+*   **Bouncers** are two SVG figures that slide in from the room's edges and
+    close a door shape when the room is locked, and slide out when unlocked.
 *   **Effects system**: listens to events, asks the game module for each
     event's tier (`flourish`, `moment`, `takeover`), and plays the matching
     effect. It knows nothing about poker. Takeovers are tap-to-skip. With
@@ -622,8 +651,10 @@ jobs.
     tally ("2 of 3 needed").
 *   **Rules panel**: a bottom sheet with the hand-ranking chart and
     `rulesSummary(settings)` text.
-*   **Join codes**: 5 characters from Crockford base32 (no 0, O, 1, I, L,
-    U), unique among open rooms, checked in the creating mutation with a retry
+*   **Join codes**: 5 characters from the 30-character alphabet
+    `23456789ABCDEFGHJKMNPQRSTVWXYZ` (Crockford base32 without 0 and 1, so no
+    0, O, 1, I, L or U; about 24 million codes). Typed input is upper-cased
+    and spaces and dashes are removed. Codes are unique among open rooms, checked in the creating mutation with a retry
     on collision. Join attempts are rate-limited per user.
 *   **In-app browsers**: detect common in-app browser user agents (Instagram,
     Facebook, LINE, others found in testing) and show "Open in your browser"
