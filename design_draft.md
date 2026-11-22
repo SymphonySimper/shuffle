@@ -266,8 +266,507 @@ Implementation section is approved.
 *   **Then**: A bottom sheet shows the hand-ranking chart and this room's
     settings. The table stays visible behind it, and they can still act.
 
-<!-- Next sections: Technical Plan, Alternatives Considered, Non-Functional
-Requirements, Detailed Implementation Plan. -->
+## Technical Plan (Architecture)
+
+### Facts checked while drafting (2026-11-23)
+
+These replace the "(verify)" items from the brief.
+
+| Question | Finding | Effect on the design |
+| --- | --- | --- |
+| SvelteKit version | SvelteKit 3.0 is stable (October 2026). Requires Node 22.17+, TypeScript 6, Svelte 5.57.1+, Vite 8. Config moved into Vite config; `$lib` became `#lib`; `$app/stores` removed in favour of `$app/state`. Remote functions are experimental. | Build on SvelteKit 3. Do not use experimental remote functions; Convex is the backend. |
+| Convex free plan | 1M function calls/month, 1 GB database I/O/month, 0.5 GB storage, 1 GB file storage, 1 GB egress, 20 GB-hours action compute. "Free has hard resource caps"; after limits, "new mutations that attempt to commit more insertions or updates may fail". Free plan has no overage pricing; Starter does. | Stay on Free, never Starter, never add a card. Budget below. A quota hit shows as failing writes, so the client must handle it (see Failure modes). |
+| Randomness in mutations | `Math.random()` in queries and mutations is a seeded generator so that functions are deterministic and can be retried. The docs do not say whether `crypto.getRandomValues` is also seeded there. Actions are not bound by determinism. | Shuffle in an internal action, never in a mutation. |
+| Auth with Svelte | Convex documents two Svelte paths, both community-maintained: Better Auth via `@convex-dev/better-auth` plus `@mmailaender/convex-better-auth-svelte` (needs a SvelteKit server route and `hooks.server.ts`; requires Convex 1.25+; guide targets SvelteKit 3), and Convex Auth via `@mmailaender/convex-auth-svelte` (Convex Auth itself is pre-1.0; a Google session-after-refresh bug was reported in the past). Hosted providers (Clerk, WorkOS, Auth0) have no Svelte wrapper. | Author decision D1 below. |
+| Document limits | 1 MiB per document; 16 MiB function arguments. | Not a constraint at this scale. |
+
+Sources: [Convex runtimes](https://docs.convex.dev/functions/runtimes), [Convex limits](https://docs.convex.dev/production/state/limits), [Convex pricing](https://www.convex.dev/pricing), [Convex Svelte auth](https://docs.convex.dev/client/svelte/authentication), [Better Auth SvelteKit guide](https://labs.convex.dev/better-auth/framework-guides/sveltekit), [SvelteKit 3 on Netlify changelog](https://www.netlify.com/changelog/2026-10-01-sveltekit-3/).
+
+### Glossary
+
+*   **Room**: a lobby with a join code, settings, a lock flag, a member list and
+    up to 8 seats. Lives until everyone leaves or its last game ends with
+    nobody starting another.
+*   **Game**: one continuous session in a room. Everyone starts with the
+    starting stack; chips and debts carry from hand to hand; it ends with a
+    result. A new game in the same room starts everyone fresh.
+*   **Hand**: one deal, from ante to showdown or until everyone but one folds.
+*   **Street** (betting round): preflop, flop, turn or river. The brief's word
+    "round" meant hand; this document uses "hand".
+*   **Seat states**: `empty`, `active` (dealt in), `sitting_out` (keeps chips,
+    not dealt in), `away` (set by a passed skip vote; like sitting out until
+    the player taps "I'm back"), `spectator` (in the room, no seat or joined
+    mid-hand; dealt in from the next hand).
+*   **Game action**: a state change in the poker rules: ready, check, call, bet,
+    raise, fold, all-in, borrow, sit out, return, and a vote result being
+    applied. Emotes, pokes and casting a vote are not game actions. Only game
+    actions reset the 2-hour idle timer.
+*   **The dealer (house)**: a built-in pseudo-player. Lends chips, collects
+    repayments, pockets leftover chips, keeps an earnings record. Cannot sign
+    in, sit, vote or be voted on.
+
+### Architecture overview
+
+```text
+ Phone browser (SvelteKit 3 SPA, Svelte 5, Tailwind)
+ ┌──────────────────────────────────────────────────────────────┐
+ │ Table UI: static painted layers + animated cards/chips/dealer │
+ │ Animation queue  <- plays numbered events in order           │
+ │ Staging tray (local only) -> sends one confirmed intent      │
+ │ convex-svelte: useQuery(tableView), useQuery(mySeat)          │
+ └───────────────▲──────────────────────────────┬───────────────┘
+                 │ live query results (WebSocket)│ mutations (intents)
+ ┌───────────────┴──────────────────────────────▼───────────────┐
+ │ Convex                                                        │
+ │  public functions (thin): auth check -> decode intent ->     │
+ │     load secret state -> engine.apply() -> write views/events │
+ │  internal action: shuffleDeck (OS randomness)                 │
+ │  scheduler: vote expiry, idle 2h check, next-hand start       │
+ │  tables: rooms, members, games, gameSecrets, tableViews,      │
+ │          seatViews, decks, votes, ledger, results, ...        │
+ └───────────────────────────────┬───────────────────────────────┘
+                                 │ imports (pure TypeScript only)
+ ┌───────────────────────────────▼───────────────────────────────┐
+ │ Shared pure modules (no Convex, no Svelte, no Effect)         │
+ │  engine-core: game-module contract, event & error types       │
+ │  games/holdem: rules reducer, hand evaluator, side pots,      │
+ │                loans, views                                   │
+ │  chips: chip bank (amount <-> denominations)                  │
+ │  votes: vote rules                                            │
+ │  games/shedding: type-only stub (classic mode)                │
+ └───────────────────────────────────────────────────────────────┘
+```
+
+The rule modules are plain TypeScript with no framework imports, enforced by a
+lint rule. Convex functions are thin adapters around them. The client imports
+only types and pure display helpers from them (for example, card names); it
+never runs a rule function.
+
+### Game-module contract
+
+Every game (Hold'em now, the shedding game later) implements one interface.
+Rooms, seats, votes, restore, the event transport, the effects system and the
+rules panel depend only on this interface.
+
+```text
+interface GameModule<State, Intent, Settings> {
+  id: "holdem" | "shedding"
+  rulesVersion: number
+  settingsSchema            // defaults, limits, shown on the create screen
+  rulesSummary(settings)    // text blocks for the rules panel
+  setup(settings, seats, deck) -> { state, events }
+  apply(state, actor, intent, deck?) -> { state, events } | RuleError
+  pendingActors(state) -> SeatId[]     // a set, not one seat
+  forcedAction(state, seat, "skip") -> Intent   // used by passed skip votes
+  viewFor(state, viewer: SeatId | "public") -> View   // only place hidden info is filtered
+  isOver(state) -> boolean
+  summarize(state) -> ResultRow[]      // fixed per-player summary for history
+  effectTier(event) -> "none" | "flourish" | "moment" | "takeover"
+}
+```
+
+`pendingActors` returns a set because the shedding game has moments where
+several players may act at once (calling "one card left", challenging a wild
+draw). `viewFor` takes a viewer so the two-sided-deck mode can show the back
+face of your cards to opponents. Cards are opaque small integers; each game's
+renderer draws them.
+
+### Data model (Convex tables)
+
+Split by who may read each table. Nothing in "server-only" is ever returned
+by a public query.
+
+| Table | Readable by clients? | Contents |
+| --- | --- | --- |
+| `users` | own row | Auth identity, display name, avatar URL, lifetime net (in starting-stack units) for the loan cap. |
+| `rooms` | members | Code, game type, settings, `lockedAt`, `creatorId`, `status` (`lobby`, `playing`, `closed`), `currentGameId`, `carryOverChip` (0 or 5). |
+| `roomMembers` | members | Room, user, seat number or none, seat state, `lastSeenAt`, `kickedUntil`. |
+| `games` | members (header only) | Room, `gameType`, `rulesVersion`, `schemaVersion`, settings snapshot, loan terms snapshot, status, `lastActionAt`, `handNo`. |
+| `gameSecrets` | **server-only** | Full engine state (deck order, all hole cards, burned cards). |
+| `decks` | **server-only** | Pre-shuffled deck for the next hand, keyed by game and hand number. |
+| `tableViews` | members | One small document per game: the public view (board, pots, stacks, bets, turn, seat states, debts) plus a ring buffer of the last 20 public events with sequence numbers. Target size about 2–3 KB. |
+| `seatViews` | the seat's owner only | One document per seat: hole cards, legal actions with amounts, the last 20 private events. |
+| `eventArchive` | **server-only** | Every event for the game, for disputes and future replays. Never read by live queries. |
+| `votes` | members | One active vote per room: type, target, caller, eligible voter list (frozen), yes/no lists, `expiresAt`, the turn number it targets, status. |
+| `emotes` | members | Short-lived rows (room, seat, emote id, time); deleted after 30 seconds by a scheduled cleanup. |
+| `ledger` | **server-only** | Append-only rows: lend, repay, interest accrual, pocket, write-off. Source of truth for debts and dealer earnings. |
+| `results` | own rows (for now) | Fixed per-player summary at game end, plus one row for the dealer. Raw and normalised (divided by starting stack). |
+| `usage` | **server-only** | Running counters of mutations and approximate bytes read, per day. |
+| `clientErrors` | **server-only** | Rate-limited error reports from browsers. |
+
+Every client-facing query takes the user from `ctx.auth`, never from an
+argument, and goes through one shared wrapper that checks room membership.
+
+### How one action flows
+
+1.  The player builds an intent locally (for example, tapping chips into the
+    staging tray). Nothing is sent yet.
+2.  They confirm. The client sends `act({ gameId, expectedSeq, intent })`, where
+    `expectedSeq` is the sequence number of the last event it has seen.
+3.  The `act` mutation: reads the user from auth; checks membership and seat;
+    rejects if `expectedSeq` is stale; decodes the intent; loads
+    `gameSecrets`; calls `holdem.apply`; on a rule error throws a typed
+    `ConvexError` with a code; otherwise writes the new secret state, the new
+    `tableViews` document, the `seatViews` documents that changed, the archive
+    events and `lastActionAt`. All in one transaction.
+4.  Convex re-runs the subscribed queries. Each phone receives the new table
+    view (with its newest events) and, if changed, its own seat view.
+5.  Each phone's animation queue plays events whose sequence numbers are newer
+    than the last one it played. If it is more than 20 events behind (or just
+    loaded), it skips animation and draws the current view. This is also how
+    session restore works.
+6.  The player's own gesture (chip toss) starts at tap time. If the server
+    rejects the action, the dealer pushes the chips back.
+
+### Shuffling
+
+At the end of each hand (and at game start), the `act` mutation schedules an
+internal action, `shuffleDeck(gameId, handNo + 1)`. The action builds a
+52-card deck with a Fisher-Yates shuffle using `crypto.getRandomValues` and
+rejection sampling (no modulo bias), then calls an internal mutation that
+stores it in `decks` only if no deck exists yet for that hand (so a retried
+action cannot replace a deck). The next hand's start reads and deletes it. The
+shuffle runs during the showdown animation, so it adds no visible wait. If the
+deck is not ready when the hand should start, the hand waits for it.
+
+The rules engine never generates randomness; the deck is an input. Tests pass
+fixed decks.
+
+### Hand lifecycle
+
+```text
+room: lobby ──(all seated players Ready, at least 2)──> playing ──> closed
+                       ^                                   │
+                       └──── new game (any seated player) ─┘ (after a game ends)
+
+game: dealing -> preflop -> flop -> turn -> river -> showdown -> between_hands
+          ^                                                         │
+          └────────── next hand (scheduled, after 6 s) ─────────────┘
+      any state ──(end-game vote passes, or 2 h idle)──> ended
+```
+
+*   **Starting a game**: every seated player taps Ready; when at least 2 are
+    seated and all of them are Ready, the dealer shuffles and deals. Anyone who
+    has not tapped Ready can be removed from their seat by a kick vote.
+*   **Next hand**: starts automatically 6 seconds after the previous hand
+    ends, if at least 2 seats are `active` with chips. A full-screen takeover
+    on one phone does not delay the server.
+*   **Not enough players**: the game stays in `between_hands` until two
+    players can play (someone returns or borrows).
+*   **Game ends mid-hand** (vote or idle timer): the hand is cancelled and
+    each player gets back exactly what they put into it. Then the game ends.
+*   **Game end**: one `settleGame` function, used by every way a game ends,
+    writes the result rows and ledger write-offs in one transaction.
+*   **Mid-game joiners** become spectators and are dealt in from the next hand
+    if a seat is free. A ninth person spectates.
+*   **Leaving**: a player who closes the tab keeps their seat and chips. A
+    player who taps Leave is folded from the current hand, and their stack and
+    debt are frozen into the game result.
+*   **Kick**: folds the player's current hand (chips already in the pot stay
+    there), removes them from the seat, freezes their result, and bars them
+    from rejoining this room until the game ends.
+*   **Two tabs, one account**: both tabs show the same seat. Either can act;
+    `expectedSeq` stops a double action.
+
+### Poker rules (v1)
+
+*   **Forced bets**: ante 5 from every active player each hand (default). With
+    blinds enabled (default 5 and 10), the ante is still taken first, then the
+    two players after the button post blinds. Heads-up with blinds, the button
+    posts the small blind.
+*   **Button**: moves one occupied, active seat clockwise each hand.
+*   **First to act**: ante only, the first active player left of the button on
+    every street. With blinds, preflop starts left of the big blind; later
+    streets left of the button.
+*   **Minimum bet**: the larger of the ante and the smallest chip (5 with
+    defaults); the big blind when blinds are on.
+*   **Minimum raise**: the size of the previous bet or raise on this street.
+    An all-in for less does not reopen betting for players who have already
+    acted.
+*   **Cannot cover the ante**: the player is all-in for what they have, and a
+    side pot forms.
+*   **Side pots**: computed from each player's total contribution, as a pure
+    function, tested by property tests.
+*   **Showdown**: every hand still in is revealed automatically and ranked by
+    the server. If everyone else folded, the winner's cards stay hidden unless
+    they tap Show during the between-hands pause.
+*   **Odd chips**: a pot split that leaves less than one smallest chip per
+    winner keeps the remainder in the middle for the next hand's pot. At game
+    end, the remainder becomes the room's `carryOverChip` for the next game's
+    first pot; if the room closes instead, the dealer pockets it.
+*   **Hand evaluator**: written in-house in pure TypeScript (best 5 of 7 by
+    checking all 21 combinations), returning rank and the five cards used, so
+    the showdown can highlight them. Tested against known fixtures including
+    the A-2-3-4-5 straight and a board that plays for everyone.
+
+### Chips (the chip bank)
+
+The rules engine works only in amounts (whole numbers, all multiples of the
+smallest chip). A separate pure module, the chip bank, decides which physical
+chips move. It works like a real dealer's tray:
+
+*   Each player's stack is stored as counts per denomination. The pot is stored
+    as counts too, so the right chips slide to the winner.
+*   **Paying**: the player's tossed chips go to the pot. If they overpaid, the
+    dealer gives change from the tray.
+*   **The dealer's tray** holds unlimited chips of every denomination and only
+    ever swaps chips for others of equal value, so it never creates or
+    destroys value. This removes the "pot cannot make change" problem.
+*   **Choosing chips** for one-tap buttons, change and payouts: use the
+    largest denominations first. With the default set (5, 10, 25, 50) this
+    always gives the fewest chips. Custom denominations at room creation must
+    each be a multiple of the smallest one, so an exact answer always exists.
+*   **Staging tray rules** (client display, server-checked): if the tossed
+    value is less than the call, the tray says how much more is needed. If it
+    equals the call, Call. If it is more, two buttons: "Call X (Y change)" and
+    "Raise to Z" (disabled with a reason if Z is below the minimum raise).
+*   Every chip move is an event (`toss`, `change`, `payout`, `breakChip`) so
+    each phone animates the same chips.
+*   Property test: the value of all stacks plus all pots stays constant
+    within a hand, apart from loans and pocketing, which are ledger entries.
+
+### House loans and the dealer's earnings
+
+Proposed formulas (to be approved with this section). S is the starting stack
+(360 by default).
+
+*   **When**: only between hands, only when the player's stack is 0. Borrowing
+    is an explicit tap that shows the amount, the interest and the cap. A
+    broke player who does not borrow sits out.
+*   **Amount**: the player chooses any multiple of 5 up to their remaining cap.
+*   **Cap on total debt**: `S/2 + max(0, lifetimeNet) × S/4`, at most `2 × S`,
+    where `lifetimeNet` is the player's net result in all earlier games, in
+    starting-stack units. New and losing players get `S/2` (180 by default).
+    The cap is read once at game start and stored in the game, so the rules
+    engine never reads history.
+*   **Interest**: 2% of the current debt each hand the player is dealt into,
+    rounded up to 5. Total interest on one loan stops growing at the size of
+    the loan.
+*   **Repayment**: half of the player's profit from each pot they win (the
+    amount won minus what they put in), rounded down to 5, up to the debt.
+    Taken before the payout animation; the win animation shows the dealer's
+    cut.
+*   **At game end**: the net result is `final stack − S − remaining debt`.
+    Unpaid debt is written off as the dealer's loss.
+*   **Dealer's earnings for a game**: repayments collected − amounts lent +
+    pocketed chips. Equivalent to interest collected − loans never repaid +
+    pocketed chips.
+*   All of this is recorded as ledger rows; the debt shown on a seat is a
+    cached total.
+
+### Voting
+
+*   **Types**: kick, skip turn, end game, lock room, unlock room. One active
+    vote per room.
+*   **Who can call**: any seated player who is connected. In the lobby, lock
+    and unlock are direct actions for the room creator; if the creator has
+    left, they become votes.
+*   **Eligible voters**: seated players connected when the vote starts,
+    excluding the target. The list is frozen for the life of the vote. The
+    caller's vote counts as yes.
+*   **Passing early**: as soon as yes votes are more than half of the eligible
+    voters. Failing early: as soon as passing is impossible.
+*   **At 60 seconds**: passes only if yes votes outnumber no votes and there
+    are at least two yes votes. A tie fails.
+*   **Skip turn** targets one specific turn. If the target acts first, the vote
+    is cancelled. When it passes, the target checks if that is free and
+    otherwise folds, and their seat becomes `away` so the table does not have
+    to vote again every turn.
+*   **Cooldowns** (proposed): a player cannot call another vote for 30 seconds
+    after their last vote ends. A failed vote of the same type against the same
+    target cannot be repeated for 3 minutes.
+*   **Timing**: when a vote is created, the same mutation schedules
+    `closeVote` at `expiresAt`. `closeVote` does nothing if the vote already
+    closed early.
+*   **Poke**: plays a sound and vibration on the target's phone if their tab is
+    open (even in the background), and flashes the tab title. It cannot reach
+    a closed tab. Rate-limited to once per 20 seconds per target.
+
+### Who counts as "connected"
+
+**Pending author decision D3** (see below). Needed for vote eligibility and the
+"disconnected" badge on seats.
+
+### Idle auto-end
+
+Each game has one scheduled check at `lastActionAt + 2 h`. When it runs, it
+either ends the game (if no game action happened since) or schedules itself
+again for the new `lastActionAt + 2 h`. Actions do not cancel and recreate
+jobs.
+
+### Client and rendering
+
+*   **App type**: depends on D1. Every page sits behind sign-in and shows live
+    data, so server rendering of pages gives no benefit. Pages render in the
+    browser; the only server code (if any) is what the auth library needs.
+*   **Layers** (bottom to top):
+    1.  Static: one painted table and room image (AVIF with WebP fallback),
+        with lighting and shadows painted in. No CSS blur, blend modes or
+        animated shadows.
+    2.  Ambient: a pre-blurred smoke image drifting slowly with `transform`,
+        and the dealer sprite. Paused when the tab is hidden.
+    3.  Interactive: cards, chips, seat pills, buttons. Cards come from one
+        sprite atlas. Card movement uses Svelte transitions (`crossfade`,
+        `animate:flip`); chip movement uses the Web Animations API with
+        `transform` and `opacity` only. Each chip stack is drawn as one
+        element showing a few chips and a count.
+    4.  Effects: one shared `<canvas>`, created the first time it is needed,
+        for particle bursts (`canvas-confetti`). Takeovers are pre-rendered
+        sprite sequences or short videos played over the table.
+*   **Effects system**: listens to events, asks the game module for each
+    event's tier (`flourish`, `moment`, `takeover`), and plays the matching
+    effect. It knows nothing about poker. Takeovers are tap-to-skip. With
+    `prefers-reduced-motion`, or on the low-effects setting, moments become
+    flourishes and takeovers become moments.
+*   **Quality tiers**: on start-up the client measures frame times for a short
+    idle animation; if the 95th percentile is above 16.7 ms, it switches to
+    low effects (no ambient smoke, fewer particles).
+*   **Phone layout** (portrait first): your own seat fixed at the bottom with
+    large cards and the action bar; opponents as compact pills around the oval
+    (avatar, stack number, one status icon, debt badge); tap a pill for
+    details. Stack totals are always numbers; chip art is decoration.
+*   **Vote banner**: a non-blocking bar with Yes / No, a countdown and a live
+    tally ("2 of 3 needed").
+*   **Rules panel**: a bottom sheet with the hand-ranking chart and
+    `rulesSummary(settings)` text.
+*   **Join codes**: 5 characters from Crockford base32 (no 0, O, 1, I, L,
+    U), unique among open rooms, checked in the creating mutation with a retry
+    on collision. Join attempts are rate-limited per user.
+*   **In-app browsers**: detect common in-app browser user agents (Instagram,
+    Facebook, LINE, others found in testing) and show "Open in your browser"
+    with an Android intent link for Chrome, before showing Google sign-in.
+*   **New versions**: the client sends its build version with each mutation; if
+    the server is newer than the client supports, it rejects with
+    `CLIENT_OUTDATED` and the client shows "New version, tap to reload".
+
+### Usage budget (Goal 6)
+
+Estimate for one 2-hour session with 8 players, about 60 hands, about 25
+mutations per hand. To be re-measured from the Convex dashboard after the first
+real session.
+
+| Item | Function calls | Database I/O |
+| --- | --- | --- |
+| Game mutations (about 1,500, each reading about 5 KB and writing about 6 KB) | 1,500 | about 17 MB |
+| Table view re-runs (1,500 × 8 phones, about 3 KB each) | 12,000 | about 36 MB |
+| Seat view re-runs (about 3,000, about 1 KB each) | 3,000 | about 3 MB |
+| Shuffle actions and deck writes (60) | 120 | small |
+| Presence (depends on D3; worst option: 8 phones every 30 s) | up to 2,000 | about 2 MB |
+| Votes, emotes, pokes (rate-limited) | about 1,000 | about 2 MB |
+| **Total per session** | **about 20,000** | **about 60 MB** |
+| **Five sessions a month** | **about 100,000 (10% of 1M)** | **about 300 MB (30% of 1 GB)** |
+
+This meets the 50% headroom goal only if the table view stays small and the
+event archive, presence, emotes and votes stay out of the documents that the
+table view query reads. A `usage` counter tracks the month; at 80% of either
+limit, emotes stop being stored (they still show locally), and the dealer
+shows a warning.
+
+### Server code style and Effect
+
+**Pending author decision D2** (see below): how Effect and Convex's own
+argument validators divide the work. Fixed regardless of the choice:
+
+*   The rule modules (`engine-core`, `games/*`, `chips`, `votes`) import
+    nothing from Effect, Convex or Svelte. Enforced by a lint rule.
+*   Every rule error has a code from one written list (`NOT_YOUR_TURN`,
+    `BELOW_MIN_RAISE`, `STALE_STATE`, `ROOM_LOCKED`, `VOTE_COOLDOWN`, and so on),
+    returned to the client as `ConvexError({ code, message })`.
+*   Inside queries and mutations, nothing waits on a timer.
+
+### Decisions pending from the author
+
+#### D1. Sign-in library
+
+All three use Google sign-in. All are free at this scale.
+
+*   **Option A: Better Auth through the Convex component**
+    (`@convex-dev/better-auth` + community `@mmailaender/convex-better-auth-svelte`).
+    *   How it works: Better Auth stores users and sessions in Convex tables. A
+        SvelteKit server route (`/api/auth/[...all]`) and `hooks.server.ts`
+        pass auth requests and the session token between the browser and
+        Convex.
+    *   Trade-offs: actively developed; documented for SvelteKit 3. Needs a
+        SvelteKit server, so the site must be hosted on Vercel or Cloudflare
+        Workers rather than as plain static files; every page load and auth
+        call uses the host's free request quota.
+    *   Fails when: the community Svelte adapter falls behind a Better Auth or
+        SvelteKit release, or the free host's request limits are reached
+        (unlikely at this scale).
+*   **Option B: Convex Auth** (`@convex-dev/auth` + community
+    `@mmailaender/convex-auth-svelte`).
+    *   How it works: the auth library runs entirely inside Convex (HTTP
+        actions handle the Google redirect). The site can be plain static
+        files.
+    *   Trade-offs: no SvelteKit server needed; static hosting with no request
+        limits. Convex Auth is still pre-1.0, and Convex's own Svelte guidance
+        now leads with Better Auth.
+    *   Fails when: Convex Auth stops being maintained, or a Google session bug
+        like the one reported in the past returns and the community adapter
+        cannot work around it.
+*   **Option C: A hosted provider** (Clerk, WorkOS AuthKit or Auth0) through
+    `convex-svelte`'s low-level `setupAuth()`.
+    *   How it works: the provider hosts sign-in and issues tokens; Convex
+        checks them.
+    *   Trade-offs: the provider handles security updates. No Svelte wrapper,
+        so the token glue is written by hand. Some providers need a domain you
+        own for production, and some features are paid.
+    *   Fails when: the free plan changes, or a needed feature needs a paid
+        plan or a custom domain.
+
+#### D2. How Effect fits in Convex functions
+
+*   **Option A: Convex validators outside, Effect inside.** Each public
+    function checks the outer shape with Convex's `v` validators (room ID and
+    a tagged union of intents), then runs an Effect program synchronously
+    (`Effect.runSync`) that decodes the details with Effect Schema, calls the
+    rules, and maps typed errors to `ConvexError`.
+    *   Trade-offs: keeps Convex's generated client types; two schema layers
+        to keep in step (outer shape and details).
+    *   Fails when: the two schema layers drift and Convex accepts an intent
+        that Effect then rejects with a confusing error.
+*   **Option B: Effect Schema as the only schema, through `confect`** (a
+    community library that turns Effect Schema into Convex validators and
+    wraps functions in Effect).
+    *   Trade-offs: one schema per intent; Effect throughout the server code.
+        Depends on a third-party library whose maturity is unknown.
+    *   Fails when: `confect` lags behind Convex or Effect releases, blocking
+        upgrades.
+*   **Option C: Effect Schema only, no Effect runtime.** Use
+    `Schema.decodeUnknownSync` for intent decoding and plain TypeScript for
+    the rest.
+    *   Trade-offs: smallest bundle and simplest code; keeps typed decoding.
+        Gives up Effect's typed error channel and composition, which was part
+        of the reason for choosing Effect.
+    *   Fails when: server logic grows (shedding game, more vote types) and
+        hand-written error plumbing becomes repetitive.
+
+#### D3. How the server knows who is connected
+
+*   **Option A: Heartbeat.** Each open, visible tab calls a tiny `heartbeat`
+    mutation every 30 seconds and when the tab becomes visible or hidden. A
+    player counts as connected if their last heartbeat was within 45 seconds.
+    No query subscribes to heartbeats; vote eligibility and seat badges read
+    them when needed, and the table view's badge is updated only when someone
+    crosses the 45-second line.
+    *   Trade-offs: always-current "disconnected" badges; up to about 2,000
+        extra function calls per session.
+    *   Fails when: phones throttle background timers so heavily that a player
+        with the tab open in the background shows as disconnected.
+*   **Option B: Convex presence component** (`@convex-dev/presence`).
+    *   Trade-offs: maintained code for heartbeats and online lists; clients
+        subscribe to presence lists, which adds query re-runs and I/O on top of
+        the heartbeats.
+    *   Fails when: its subscription costs push the session over the usage
+        budget, or its model (rooms and users) does not match seats.
+*   **Option C: Check only when needed.** No continuous presence. When a vote
+    starts, every open tab automatically confirms within 10 seconds, and only
+    confirmed players are eligible. The idle seat's badge shows "waiting
+    4m 12s" from the turn start time instead of a connection state.
+    *   Trade-offs: no idle cost. Votes take up to 10 extra seconds to open,
+        and seats cannot show whether someone is actually connected.
+    *   Fails when: a player's phone is slow to confirm and they lose their
+        vote, or the group wants to see who is online before calling a vote.
 
 --------------------------------------------------------------------------------
 
