@@ -23,7 +23,8 @@ system, emotes and the in-game rules panel. The second game is a shedding card
 game inspired by Uno, in three modes (classic, harsh stacking, two-sided deck).
 It is designed for, but not built, in this document.
 
-Source: [concepts_brief.md](../../concepts_brief.md), decisions 1 to 24. This
+Source: the brainstorm brief (`concepts_brief.md`, removed from the tree in
+favour of this document; see git history at commit `46d9fcb`). This
 design supersedes the brief on four points, confirmed by the author on
 2026-11-23: no Effect in v1 (brief decision 1); art drawn in code as SVG and
 CSS rather than painted (decision 5); loan repayment is half of the profit
@@ -269,7 +270,7 @@ These replace the "(verify)" items from the brief.
 | SvelteKit version | SvelteKit 3.0 is stable (October 2026). Requires Node 22.17+, TypeScript 6, Svelte 5.57.1+, Vite 8. Config moved into Vite config; `$lib` became `#lib`; `$app/stores` removed in favour of `$app/state`. Remote functions are experimental. | Build on SvelteKit 3. Do not use experimental remote functions; Convex is the backend. |
 | Convex free plan | 1M function calls/month, 1 GB database I/O/month, 0.5 GB storage, 1 GB file storage, 1 GB egress, 20 GB-hours action compute. "Free has hard resource caps"; after limits, "new mutations that attempt to commit more insertions or updates may fail". Free plan has no overage pricing; Starter does. | Stay on Free, never Starter, never add a card. Budget below. A quota hit shows as failing writes, so the client must handle it (see Failure modes). |
 | Randomness in mutations | `Math.random()` in queries and mutations is a seeded generator so that functions are deterministic and can be retried. The docs do not say whether `crypto.getRandomValues` is also seeded there. Actions are not bound by determinism. | Shuffle in an internal action, never in a mutation. |
-| Auth with Svelte | Convex documents two Svelte paths, both community-maintained: Better Auth via `@convex-dev/better-auth` plus `@mmailaender/convex-better-auth-svelte` (needs a SvelteKit server route and `hooks.server.ts`; requires Convex 1.25+; guide targets SvelteKit 3), and Convex Auth via `@mmailaender/convex-auth-svelte`. Hosted providers (Clerk, WorkOS, Auth0) have no Svelte wrapper. **Update (npm registry, 2026-11-23):** `@convex-dev/auth` is at 2.1.0 (2.0.0 released 2026-11-12). 2.x installs as a Convex component, includes a Google sign-in method, and ships a framework-agnostic browser client (`@convex-dev/auth/browser`, `AuthClient` with an SPA mode). The community `@mmailaender/convex-auth-svelte` 0.1.4 only supports Convex Auth 0.0.x and SvelteKit 2, so it is not used. | Author decision D1 below. |
+| Auth with Svelte | `@convex-dev/auth` is at 2.1.0 (2.0.0 released 2026-11-12; npm registry). 2.x installs as a Convex component, includes a Google sign-in method, needs `convex` 1.48+, and ships a framework-agnostic browser client (`@convex-dev/auth/browser`, `AuthClient` with an SPA mode). `convex-svelte` exposes `setupAuth()` for any provider. Community Svelte adapters exist but target Convex Auth 0.0.x and SvelteKit 2. | Author decision D1 below: Convex Auth 2.x with our own small Svelte wrapper. |
 | Document limits | 1 MiB per document; 16 MiB function arguments. | Not a constraint at this scale. |
 
 Sources: [Convex runtimes](https://docs.convex.dev/functions/runtimes), [Convex limits](https://docs.convex.dev/production/state/limits), [Convex pricing](https://www.convex.dev/pricing), [Convex Svelte auth](https://docs.convex.dev/client/svelte/authentication), [Better Auth SvelteKit guide](https://labs.convex.dev/better-auth/framework-guides/sveltekit), [SvelteKit 3 on Netlify changelog](https://www.netlify.com/changelog/2026-10-01-sveltekit-3/).
@@ -736,42 +737,8 @@ sign-in on Android Chrome and iOS Safari, the session surviving a refresh and
 a phone restart, and sign-out. If the spike fails, return to this decision.
 Exact package versions are pinned.
 
-Options as presented. All three use Google sign-in. All are free at this scale.
-
-*   **Option A: Better Auth through the Convex component**
-    (`@convex-dev/better-auth` + community `@mmailaender/convex-better-auth-svelte`).
-    *   How it works: Better Auth stores users and sessions in Convex tables. A
-        SvelteKit server route (`/api/auth/[...all]`) and `hooks.server.ts`
-        pass auth requests and the session token between the browser and
-        Convex.
-    *   Trade-offs: actively developed; documented for SvelteKit 3. Needs a
-        SvelteKit server, so the site must be hosted on Vercel or Cloudflare
-        Workers rather than as plain static files; every page load and auth
-        call uses the host's free request quota.
-    *   Fails when: the community Svelte adapter falls behind a Better Auth or
-        SvelteKit release, or the free host's request limits are reached
-        (unlikely at this scale).
-*   **Option B: Convex Auth** (`@convex-dev/auth` + community
-    `@mmailaender/convex-auth-svelte`).
-    *   How it works: the auth library runs entirely inside Convex (HTTP
-        actions handle the Google redirect). The site can be plain static
-        files.
-    *   Trade-offs: no SvelteKit server needed; static hosting with no request
-        limits. (Presented at the time as pre-1.0; corrected later: version
-        2.x was released in November 2026.) Convex's own Svelte guidance leads
-        with Better Auth.
-    *   Fails when: Convex Auth stops being maintained, or a Google session bug
-        like the one reported in the past returns and the community adapter
-        cannot work around it.
-*   **Option C: A hosted provider** (Clerk, WorkOS AuthKit or Auth0) through
-    `convex-svelte`'s low-level `setupAuth()`.
-    *   How it works: the provider hosts sign-in and issues tokens; Convex
-        checks them.
-    *   Trade-offs: the provider handles security updates. No Svelte wrapper,
-        so the token glue is written by hand. Some providers need a domain you
-        own for production, and some features are paid.
-    *   Fails when: the free plan changes, or a needed feature needs a paid
-        plan or a custom domain.
+The rejected options (Better Auth, a hosted provider) are summarised in
+Alternatives Considered, Alternative D.
 
 #### D2. How Effect fits in Convex functions — decided: remove Effect from v1
 
@@ -782,32 +749,8 @@ synchronous step. This reverses brief decision 1 ("Effect on the server
 only"). Effect can be added later behind the same adapter layer without
 touching the rule modules.
 
-Options as originally presented:
-
-*   **Option A: Convex validators outside, Effect inside.** Each public
-    function checks the outer shape with Convex's `v` validators (room ID and
-    a tagged union of intents), then runs an Effect program synchronously
-    (`Effect.runSync`) that decodes the details with Effect Schema, calls the
-    rules, and maps typed errors to `ConvexError`.
-    *   Trade-offs: keeps Convex's generated client types; two schema layers
-        to keep in step (outer shape and details).
-    *   Fails when: the two schema layers drift and Convex accepts an intent
-        that Effect then rejects with a confusing error.
-*   **Option B: Effect Schema as the only schema, through `confect`** (a
-    community library that turns Effect Schema into Convex validators and
-    wraps functions in Effect).
-    *   Trade-offs: one schema per intent; Effect throughout the server code.
-        Depends on a third-party library whose maturity is unknown.
-    *   Fails when: `confect` lags behind Convex or Effect releases, blocking
-        upgrades.
-*   **Option C: Effect Schema only, no Effect runtime.** Use
-    `Schema.decodeUnknownSync` for intent decoding and plain TypeScript for
-    the rest.
-    *   Trade-offs: smallest bundle and simplest code; keeps typed decoding.
-        Gives up Effect's typed error channel and composition, which was part
-        of the reason for choosing Effect.
-    *   Fails when: server logic grows (shedding game, more vote types) and
-        hand-written error plumbing becomes repetitive.
+The rejected options (Effect inside Convex functions, `confect`, Effect
+Schema only) are summarised in Alternatives Considered, Alternative E.
 
 #### D3. How the server knows who is connected — decided: Option C, check at vote time
 
@@ -820,38 +763,13 @@ visibility-change reports and a 30-second heartbeat; neither helps a tab that
 the phone has frozen in the background, and the heartbeat costs about 2,000
 calls per session.
 
-Options as presented:
-
-*   **Option A: Heartbeat.** Each open, visible tab calls a tiny `heartbeat`
-    mutation every 30 seconds and when the tab becomes visible or hidden. A
-    player counts as connected if their last heartbeat was within 45 seconds.
-    No query subscribes to heartbeats; vote eligibility and seat badges read
-    them when needed, and the table view's badge is updated only when someone
-    crosses the 45-second line.
-    *   Trade-offs: always-current "disconnected" badges; up to about 2,000
-        extra function calls per session.
-    *   Fails when: phones throttle background timers so heavily that a player
-        with the tab open in the background shows as disconnected.
-*   **Option B: Convex presence component** (`@convex-dev/presence`).
-    *   Trade-offs: maintained code for heartbeats and online lists; clients
-        subscribe to presence lists, which adds query re-runs and I/O on top of
-        the heartbeats.
-    *   Fails when: its subscription costs push the session over the usage
-        budget, or its model (rooms and users) does not match seats.
-*   **Option C: Check only when needed.** No continuous presence. When a vote
-    starts, every open tab automatically confirms within 10 seconds, and only
-    confirmed players are eligible. The idle seat's badge shows "waiting
-    4m 12s" from the turn start time instead of a connection state.
-    *   Trade-offs: no idle cost. Votes take up to 10 extra seconds to open,
-        and seats cannot show whether someone is actually connected.
-    *   Fails when: a player's phone is slow to confirm and they lose their
-        vote, or the group wants to see who is online before calling a vote.
+The rejected options (continuous heartbeat, presence component) are
+summarised in Alternatives Considered, Alternative F.
 
 ## Alternatives Considered
 
-Rejections are the author's unless marked otherwise. Options rejected in D1,
-D2 and D3 are summarised here; their full descriptions are in the Technical
-Plan.
+Rejections are the author's unless marked otherwise. This section is the
+only place rejected options are described.
 
 ### Backend and platform
 
@@ -1101,7 +1019,7 @@ Convex or Vercel.
 
 ### Additional Resources
 
-*   [concepts_brief.md](../../concepts_brief.md): brainstorm brief, Goldfish
+*   Brainstorm brief `concepts_brief.md` (git history, commit `46d9fcb`): Goldfish
     review findings and author decisions 1 to 24.
 *   [Convex runtimes](https://docs.convex.dev/functions/runtimes),
     [Convex limits](https://docs.convex.dev/production/state/limits),
@@ -1139,7 +1057,11 @@ Convex or Vercel.
     Convex SvelteKit guides recommend.
 *   Pure modules live under `src/lib/{engine-core,games,chips,votes,shared}`.
     Convex code imports them with relative paths (not the `#lib` alias) so the
-    Convex bundler needs no alias setup. Svelte code uses `#lib`.
+    Convex bundler needs no alias setup. Svelte code uses `#lib`, always with
+    the file name and extension (`#lib/chips/bank.ts`), because SvelteKit 3's
+    `#lib` uses Node subpath imports and does not resolve directory imports.
+*   Public environment variables (`PUBLIC_CONVEX_URL`) are declared in
+    `src/env.ts`, SvelteKit 3's explicit environment variable file.
 *   Cards are integers 0 to 51: `suit * 13 + (rank - 2)`, suits in the order
     clubs, diamonds, hearts, spades; ranks 2 to 14 (ace high).
 *   Amounts are integers in chip units (1 = 1 chip value, so a 5 chip is 5).
