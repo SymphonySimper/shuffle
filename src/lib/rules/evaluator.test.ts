@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { cardName, parseCards } from './cards';
+import { bestHand, compareScores } from './evaluator';
+
+const cat = (s: string) => bestHand(parseCards(s)).category;
+const cmp = (a: string, b: string) =>
+	Math.sign(compareScores(bestHand(parseCards(a)).score, bestHand(parseCards(b)).score));
+
+describe('bestHand', () => {
+	it.each([
+		['Ah Kh Qh Jh Th 2c 3d', 'royalFlush'],
+		['9h 8h 7h 6h 5h Ac Ad', 'straightFlush'],
+		['As Ac Ad Ah Kh 2c 3d', 'fourOfAKind'],
+		['As Ac Ad Kh Kc 2c 3d', 'fullHouse'],
+		['Kc Tc 8c 7c 5c 2h 3d', 'flush'],
+		['Th 9c 8d 7s 6h 2c 2d', 'straight'],
+		['Ah 2c 3d 4s 5h Kc Qd', 'straight'],
+		['As Ac Ad Kh Qc 2c 7d', 'threeOfAKind'],
+		['As Ac Kd Kh 7c 2c 3d', 'twoPair'],
+		['As Ac Kd Jh 7c 2c 3d', 'pair'],
+		['Ah Kc Qd 9s 7h 2c 3d', 'highCard']
+	])('%s is %s', (cards, category) => {
+		expect(cat(cards)).toBe(category);
+	});
+
+	it('returns the five cards used', () => {
+		const v = bestHand(parseCards('Ah 2c 3d 4s 5h Kc Qd'));
+		expect(v.cards.map(cardName).sort()).toEqual(['2c', '3d', '4s', '5h', 'Ah'].sort());
+	});
+
+	it('ranks the wheel below a six-high straight', () => {
+		expect(cmp('Ah 2c 3d 4s 5h', '2c 3d 4s 5h 6d')).toBe(-1);
+	});
+
+	it('uses kickers', () => {
+		expect(cmp('As Ac Kd 9h 7c', 'Ad Ah Kc 8h 7d')).toBe(1);
+		expect(cmp('As Ac Kd 9h 7c', 'Ad Ah Kc 9d 7d')).toBe(0);
+	});
+
+	it('board plays for both players', () => {
+		const board = 'Ah Kh Qh Jh Th';
+		expect(cmp(`2c 3d ${board}`, `4c 5d ${board}`)).toBe(0);
+	});
+
+	it('full house compares trips first', () => {
+		expect(cmp('3s 3c 3d 2h 2c', '2s 2c 2d Ah Ac')).toBe(1);
+	});
+
+	it('rejects wrong card counts', () => {
+		expect(() => bestHand(parseCards('Ah Kh Qh Jh'))).toThrow();
+	});
+});

@@ -1,0 +1,7 @@
+src/convex/_generated
+pnpm-lock.yaml
+build
+.svelte-kit
+coverage
+review
+docs

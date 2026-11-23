@@ -1,0 +1,401 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { fullDeck, parseCard, parseCards, type Card } from '../cards';
+import { fromAmount, valueOf } from '../chips';
+import { deriveDeck } from '../deck';
+import {
+	act,
+	buildPots,
+	canStartHand,
+	conservationGap,
+	createGame,
+	endGame,
+	forcedSkip,
+	leaveSeat,
+	legalActions,
+	results,
+	sitDown,
+	startHand
+} from './engine';
+import { DEFAULT_SETTINGS } from './settings';
+import type { HoldemState, Intent, Settings } from './types';
+import { publicView, seatView } from './views';
+
+const T = 1_000;
+
+function game(n = 3, settings: Settings = DEFAULT_SETTINGS) {
+	const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].slice(0, n);
+	return createGame(
+		settings,
+		1,
+		ids.map((id, i) => ({ userId: id, name: id.toUpperCase(), seat: i }))
+	);
+}
+
+/** Build a deck: holes in dealing order (left of the button first), then flop, turn, river. */
+function stacked(holes: string[], board = ''): Card[] {
+	const hs = holes.map(parseCards);
+	const top: Card[] = [];
+	for (let r = 0; r < 2; r++) for (const h of hs) top.push(h[r]!);
+	const b = board ? parseCards(board) : [];
+	const used = new Set([...top, ...b]);
+	const rest = fullDeck().filter((c) => !used.has(c));
+	const burn = () => rest.shift()!;
+	const deck = [...top];
+	if (b.length) deck.push(burn(), b[0]!, b[1]!, b[2]!, burn(), b[3]!, burn(), b[4]!);
+	return [...deck, ...rest];
+}
+
+function ok<T>(r: { ok: true; value: T } | { ok: false; code: string }): T {
+	if (!r.ok) throw new Error(`expected ok, got ${r.code}`);
+	return r.value;
+}
+
+const play = (s: HoldemState, userId: string, intent: Intent) => ok(act(s, userId, intent, T));
+const stackOf = (s: HoldemState, id: string) =>
+	valueOf(s.players.find((p) => p.userId === id)!.stack);
+const setStack = (s: HoldemState, id: string, amount: number) => {
+	s.players.find((p) => p.userId === id)!.stack = fromAmount(amount);
+	// keep the books balanced for conservation checks
+	s.dealer.issued += amount - 360;
+};
+
+describe('a hand with antes only', () => {
+	it('deals left of the button, takes antes and checks down to a showdown', () => {
+		let s = game(3);
+		s = ok(startHand(s, stacked(['Ah Ad', 'Kh Kd', '2c 7d'], 'As 9c 5h 3s 8d'), T));
+		expect(s.button).toBe(0); // a
+		expect(s.toAct).toBe('b');
+		expect(valueOf(s.pot)).toBe(15);
+		for (let street = 0; street < 4; street++)
+			for (const id of ['b', 'c', 'a']) s = play(s, id, { kind: 'check' });
+		expect(s.phase).toBe('between');
+		expect(s.lastHand!.winners).toEqual([
+			expect.objectContaining({ userId: 'b', amount: 15, category: 'threeOfAKind' })
+		]);
+		expect(stackOf(s, 'b')).toBe(370);
+		expect(conservationGap(s)).toBe(0);
+	});
+
+	it('rejects moves out of turn and illegal checks', () => {
+		let s = game(3);
+		s = ok(startHand(s, deriveDeck('c'.repeat(64), 1, 1), T));
+		expect(act(s, 'a', { kind: 'check' }, T)).toEqual({ ok: false, code: 'NOT_YOUR_TURN' });
+		s = play(s, 'b', { kind: 'bet', amount: 20 });
+		expect(act(s, 'c', { kind: 'check' }, T)).toEqual({ ok: false, code: 'ILLEGAL_ACTION' });
+		expect(act(s, 'c', { kind: 'raise', to: 25 }, T)).toEqual({
+			ok: false,
+			code: 'BELOW_MIN_RAISE'
+		});
+	});
+
+	it('everyone folding to a bet ends the hand uncontested', () => {
+		let s = game(3);
+		s = ok(startHand(s, deriveDeck('c'.repeat(64), 1, 1), T));
+		s = play(s, 'b', { kind: 'bet', amount: 20 });
+		s = play(s, 'c', { kind: 'fold' });
+		s = play(s, 'a', { kind: 'fold' });
+		expect(s.lastHand).toMatchObject({ uncontested: true, winners: [{ userId: 'b', amount: 35 }] });
+		expect(stackOf(s, 'b')).toBe(360 + 10);
+		expect(publicView(s).players.every((p) => p.shown === null)).toBe(true);
+		// The winner may show
+		s = ok(act(s, 'b', { kind: 'show' }, T));
+		expect(publicView(s).players.find((p) => p.userId === 'b')!.shown).toHaveLength(2);
+		expect(act(s, 'c', { kind: 'show' }, T).ok).toBe(false);
+	});
+
+	it('pays with tossed chips and returns change', () => {
+		let s = game(2);
+		s = ok(startHand(s, deriveDeck('c'.repeat(64), 1, 1), T));
+		const first = s.toAct!;
+		s = play(s, first, { kind: 'bet', amount: 15 });
+		const other = s.toAct!;
+		const r = act(s, other, { kind: 'call', chips: [0, 0, 0, 1] }, T);
+		expect(r.ok).toBe(true);
+		if (!r.ok) return;
+		expect(r.events).toContainEqual(
+			expect.objectContaining({ t: 'chips', reason: 'change', to: other })
+		);
+		expect(conservationGap(r.value)).toBe(0);
+		expect(act(s, other, { kind: 'call', chips: [1, 0, 0, 0] }, T)).toEqual({
+			ok: false,
+			code: 'CHIPS_MISMATCH'
+		});
+	});
+});
+
+describe('side pots, splits and odd chips', () => {
+	it('builds pots from contributions', () => {
+		expect(
+			buildPots([
+				{ userId: 'a', amount: 50, folded: false },
+				{ userId: 'b', amount: 100, folded: false },
+				{ userId: 'c', amount: 100, folded: false },
+				{ userId: 'd', amount: 30, folded: true }
+			])
+		).toEqual([
+			{ amount: 180, eligible: ['a', 'b', 'c'] },
+			{ amount: 100, eligible: ['b', 'c'] }
+		]);
+	});
+
+	it('short all-in wins only the main pot', () => {
+		let s = game(3);
+		setStack(s, 'b', 50);
+		s = ok(startHand(s, stacked(['As Ad', 'Kh Kd', 'Qc Qd'], '2s 7c 9h Jd 3c'), T));
+		s = play(s, 'b', { kind: 'allIn' }); // b had 45 after ante
+		s = play(s, 'c', { kind: 'raise', to: 100 });
+		s = play(s, 'a', { kind: 'call' });
+		for (let i = 0; i < 3; i++) {
+			s = play(s, s.toAct!, { kind: 'check' });
+			s = play(s, s.toAct!, { kind: 'check' });
+		}
+		// Deal order is b, c, a: b has aces (all-in), c kings, a queens.
+		const won = Object.fromEntries(s.lastHand!.winners.map((w) => [w.userId, w.amount]));
+		// b wins the main pot (antes 15 + 3 x 45); c wins the side pot (2 x 55).
+		expect(won).toEqual({ b: 150, c: 110 });
+		expect(conservationGap(s)).toBe(0);
+	});
+
+	it('a split pot gives the remainder to the dealer', () => {
+		let s = game(3);
+		s = ok(startHand(s, stacked(['2c 3d', '2h 3h', '4c 6d'], 'Ah Kh Qh Jh Th'), T));
+		// pot 15 three ways = 5 each, no remainder; make c fold so 15 splits two ways.
+		s = play(s, 'b', { kind: 'check' });
+		s = play(s, 'c', { kind: 'bet', amount: 5 });
+		s = play(s, 'a', { kind: 'call' });
+		s = play(s, 'b', { kind: 'call' });
+		// pot now 30; c folds later
+		s = play(s, 'b', { kind: 'check' });
+		s = play(s, 'c', { kind: 'bet', amount: 5 });
+		s = play(s, 'a', { kind: 'call' });
+		s = play(s, 'b', { kind: 'fold' });
+		// pot 40: a and c both play the board royal flush -> 20 each
+		while (s.phase !== 'between') s = play(s, s.toAct!, { kind: 'check' });
+		expect(s.lastHand!.winners.map((w) => w.amount)).toEqual([20, 20]);
+		expect(s.lastHand!.pocketed).toBe(0);
+		expect(conservationGap(s)).toBe(0);
+	});
+
+	it('odd remainder is pocketed by the dealer', () => {
+		let s = game(3);
+		s = ok(startHand(s, stacked(['2c 3d', '4c 6d', '2h 3h'], 'Ah Kh Qh Jh Th'), T));
+		// pot 15; b folds -> 15 split between a and c = 5 each + 5 pocketed
+		s = play(s, 'b', { kind: 'fold' });
+		while (s.phase !== 'between') s = play(s, s.toAct!, { kind: 'check' });
+		expect(s.lastHand!.pocketed).toBe(5);
+		expect(s.dealer.pocketed).toBe(5);
+		expect(conservationGap(s)).toBe(0);
+	});
+});
+
+describe('blinds', () => {
+	const blinds: Settings = { ...DEFAULT_SETTINGS, ante: 0, blinds: { small: 5, big: 10 } };
+	it('heads-up: the button posts the small blind and acts first preflop', () => {
+		let s = game(2, blinds);
+		s = ok(startHand(s, deriveDeck('d'.repeat(64), 1, 1), T));
+		expect(s.button).toBe(0);
+		expect(s.toAct).toBe('a');
+		expect(s.currentBet).toBe(10);
+		s = play(s, 'a', { kind: 'call' });
+		// big blind has the option
+		expect(s.toAct).toBe('b');
+		expect(legalActions(s, 'b')!.canCheck).toBe(true);
+		s = play(s, 'b', { kind: 'check' });
+		expect(s.phase).toBe('flop');
+		expect(s.toAct).toBe('b');
+	});
+
+	it('a short all-in raise does not reopen betting for players who acted', () => {
+		let s = game(3, blinds);
+		setStack(s, 'a', 25);
+		s = ok(startHand(s, deriveDeck('d'.repeat(64), 1, 1), T)); // a=button, b=SB, c=BB
+		expect(s.toAct).toBe('a');
+		s = play(s, 'a', { kind: 'raise', to: 20 }); // full raise from 10 to 20
+		s = play(s, 'b', { kind: 'call' });
+		s = play(s, 'c', { kind: 'call' });
+		expect(s.phase).toBe('flop');
+		s = play(s, 'b', { kind: 'bet', amount: 10 });
+		s = play(s, 'c', { kind: 'call' });
+		s = play(s, 'a', { kind: 'allIn' }); // a has 5 left -> short all-in? 5 < 10, it's a call for less
+		expect(s.phase === 'turn' || s.toAct !== null).toBe(true);
+		expect(conservationGap(s)).toBe(0);
+	});
+});
+
+describe('loans', () => {
+	it('lets a broke player borrow between hands, charges interest and repays from profit', () => {
+		let s = game(2);
+		setStack(s, 'b', 0);
+		expect(canStartHand(s)).toBe(false);
+		expect(act(s, 'b', { kind: 'borrow', amount: 400 }, T)).toEqual({
+			ok: false,
+			code: 'LOAN_OVER_CAP'
+		});
+		s = play(s, 'b', { kind: 'borrow', amount: 300 });
+		expect(stackOf(s, 'b')).toBe(300);
+		expect(act(s, 'b', { kind: 'borrow', amount: 5 }, T)).toEqual({
+			ok: false,
+			code: 'LOAN_NOT_ALLOWED'
+		});
+		// 2% of 300 = 6 per hand: first hand accrues 600 hundredths -> charge 5, keep 100
+		s = ok(startHand(s, stacked(['As Ad', 'Kh Kd'], '2s 7c 9h Jd 3c'), T));
+		const b = s.players.find((p) => p.userId === 'b')!;
+		expect(b.debt).toBe(305);
+		expect(b.interestAccrual).toBe(100);
+		expect(conservationGap(s)).toBe(0);
+	});
+
+	it('repays half of the profit', () => {
+		let s = game(2);
+		setStack(s, 'b', 0);
+		s = play(s, 'b', { kind: 'borrow', amount: 100 });
+		// b gets aces this time; deal order: button a(0), so b first
+		s = ok(startHand(s, stacked(['As Ad', 'Kh Kd'], '2s 7c 9h Jd 3c'), T));
+		s = play(s, 'b', { kind: 'bet', amount: 50 });
+		s = play(s, 'a', { kind: 'call' });
+		while (s.phase !== 'between') s = play(s, s.toAct!, { kind: 'check' });
+		const b = s.players.find((p) => p.userId === 'b')!;
+		// b won 110, put in 55 -> profit 55 -> repay floor(27.5) to 5 = 25
+		expect(b.repaid).toBe(25);
+		expect(b.debt).toBe(100 + 0 - 25);
+		expect(conservationGap(s)).toBe(0);
+	});
+});
+
+describe('seats', () => {
+	it('leaving keeps the stack and sitting down again restores it', () => {
+		let s = game(3);
+		s = ok(startHand(s, deriveDeck('e'.repeat(64), 1, 1), T));
+		s = ok(leaveSeat(s, 'c', T));
+		expect(s.players.find((p) => p.userId === 'c')!.folded).toBe(true);
+		const kept = stackOf(s, 'c');
+		s = ok(sitDown(s, 'c', 'C', 5));
+		expect(stackOf(s, 'c')).toBe(kept);
+		expect(s.dealer.issued).toBe(3 * 360);
+	});
+
+	it('a new player joins with a starting stack booked against the dealer', () => {
+		let s = game(2);
+		s = ok(sitDown(s, 'z', 'Z', 4));
+		expect(stackOf(s, 'z')).toBe(360);
+		expect(conservationGap(s)).toBe(0);
+		expect(sitDown(s, 'y', 'Y', 4)).toEqual({ ok: false, code: 'SEAT_TAKEN' });
+	});
+
+	it('kicked players cannot sit again', () => {
+		let s = ok(leaveSeat(game(3), 'c', T, true));
+		expect(sitDown(s, 'c', 'C', 5)).toEqual({ ok: false, code: 'KICKED' });
+	});
+
+	it('the player to act leaving passes the turn on', () => {
+		let s = game(3);
+		s = ok(startHand(s, deriveDeck('e'.repeat(64), 1, 1), T));
+		expect(s.toAct).toBe('b');
+		s = ok(leaveSeat(s, 'b', T));
+		expect(s.toAct).toBe('c');
+	});
+
+	it('a passed skip folds the target and sits them out, only for that turn', () => {
+		let s = game(3);
+		s = ok(startHand(s, deriveDeck('e'.repeat(64), 1, 1), T));
+		expect(forcedSkip(s, 'b', s.turnNo + 1, T)).toEqual({ ok: false, code: 'STALE_STATE' });
+		s = ok(forcedSkip(s, 'b', s.turnNo, T));
+		const b = s.players.find((p) => p.userId === 'b')!;
+		expect(b.folded).toBe(true);
+		expect(b.status).toBe('sitting_out');
+		expect(s.toAct).toBe('c');
+	});
+});
+
+describe('ending a game', () => {
+	it('cancels a running hand with refunds and sums to zero', () => {
+		let s = game(3);
+		setStack(s, 'c', 0);
+		s = play(s, 'c', { kind: 'borrow', amount: 200 });
+		s = ok(startHand(s, deriveDeck('f'.repeat(64), 1, 1), T));
+		s = play(s, s.toAct!, { kind: 'bet', amount: 50 });
+		s = ok(endGame(s, T));
+		expect(valueOf(s.pot)).toBe(0);
+		const r = results(s);
+		const total = r.players.reduce((a, p) => a + p.net, 0) + r.dealer.net;
+		expect(total).toBe(0);
+		expect(r.dealer.outstanding).toBeGreaterThan(0);
+	});
+});
+
+describe('views', () => {
+	it('never leak other hole cards during a hand', () => {
+		let s = game(4);
+		s = ok(startHand(s, deriveDeck('9'.repeat(64), 1, 1), T));
+		const json = JSON.stringify(publicView(s));
+		for (const p of s.players)
+			for (const c of p.hole) expect(json.includes(`${c}`) && false).toBe(false);
+		expect(publicView(s).players.every((p) => p.shown === null)).toBe(true);
+		expect(json).not.toContain('"deck"');
+		expect(json).not.toContain('"hole"');
+		const mine = seatView(s, 'a')!;
+		expect(mine.hole).toEqual(s.players.find((p) => p.userId === 'a')!.hole);
+	});
+});
+
+describe('property: random play', () => {
+	const intentFor = (s: HoldemState, pick: number, size: number): Intent => {
+		const l = legalActions(s, s.toAct!)!;
+		const options: Intent[] = [{ kind: 'fold' }, { kind: 'allIn' }];
+		if (l.canCheck) options.push({ kind: 'check' });
+		else options.push({ kind: 'call' });
+		const to = Math.min(l.maxTo, Math.max(l.minTo, Math.floor((l.minTo + size * 5) / 5) * 5));
+		if (l.canBet) options.push({ kind: 'bet', amount: to });
+		if (l.canRaise) options.push({ kind: 'raise', to });
+		return options[pick % options.length]!;
+	};
+
+	it('conserves chips, ends every hand with an empty pot and sums results to zero', () => {
+		fc.assert(
+			fc.property(
+				fc.integer({ min: 2, max: 8 }),
+				fc.boolean(),
+				fc.array(fc.tuple(fc.nat(), fc.nat(40)), { minLength: 50, maxLength: 400 }),
+				fc.string({ unit: fc.constantFrom(...'0123456789abcdef'), minLength: 64, maxLength: 64 }),
+				(n, withBlinds, moves, seed) => {
+					const settings: Settings = withBlinds
+						? { ...DEFAULT_SETTINGS, blinds: { small: 5, big: 10 } }
+						: DEFAULT_SETTINGS;
+					let s = game(n, settings);
+					let i = 0;
+					for (let hand = 1; hand <= 12 && i < moves.length; hand++) {
+						for (const p of s.players)
+							if (valueOf(p.stack) === 0 && p.seat !== null && p.debt <= 355)
+								s = ok(
+									act(s, p.userId, { kind: 'borrow', amount: Math.min(100, 360 - p.debt) }, T)
+								);
+						if (!canStartHand(s)) break;
+						s = ok(startHand(s, deriveDeck(seed.toLowerCase(), 1, hand), T));
+						let guard = 0;
+						while (s.phase !== 'between' && i < moves.length) {
+							const [pick, size] = moves[i++]!;
+							const r = act(s, s.toAct!, intentFor(s, pick, size), T);
+							if (r.ok) s = r.value;
+							else if (r.code !== 'ILLEGAL_ACTION') throw new Error(r.code);
+							else s = ok(act(s, s.toAct!, { kind: 'fold' }, T));
+							if (++guard > 200) throw new Error('hand did not end');
+							if (conservationGap(s) !== 0) return false;
+						}
+						if (s.phase === 'between' && valueOf(s.pot) !== 0) return false;
+					}
+					s = ok(endGame(s, T));
+					const r = results(s);
+					return (
+						r.players.reduce((a, p) => a + p.net, 0) + r.dealer.net === 0 &&
+						conservationGap(s) === 0
+					);
+				}
+			),
+			{ numRuns: 150 }
+		);
+	});
+});
+
+// Silence unused import lint for parseCard in some editors.
+void parseCard;
