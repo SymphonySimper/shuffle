@@ -17,5 +17,5 @@ Decisions this mockup settles:
   Tapping or flicking a chip throws it onto the felt; Raise shows the staged
   total.
 - All-in: the all-in player's avatar burns (fire animation still to polish).
-- Production bakes textures and chip sprites into images; animate only
-  transform and opacity (see the performance notes in docs/designs).
+- Production bakes textures and chip sprites into images and animates only
+  transform and opacity, so it stays smooth on a Moto G52.
