@@ -4,7 +4,7 @@
 	import { call } from '#lib/client/call.svelte.ts';
 	import { toast } from '#lib/client/toast.svelte.ts';
 	import { MAX_SEATS, startingStack, type Settings } from '#lib/rules/client.ts';
-	import Dealer from './Dealer.svelte';
+	import Avatar from './table/Avatar.svelte';
 
 	interface Member {
 		userId: string;
@@ -30,7 +30,7 @@
 		seedReady: boolean;
 		members: Member[];
 		me: { userId: string; seat: number | null; ready: boolean; isCreator: boolean };
-		onrules: () => void;
+		onrules: (tab?: 'hands' | 'rules') => void;
 	} = $props();
 
 	const bySeat = $derived(new Map(members.filter((m) => m.seat !== null).map((m) => [m.seat!, m])));
@@ -50,41 +50,54 @@
 	}
 </script>
 
-<div class="flex flex-col items-center gap-4">
-	<Dealer pose={seedReady ? 'shuffle' : 'idle'} size={110} />
-	<button class="panel flex flex-col items-center px-6 py-3" onclick={share}>
-		<span class="text-xs text-ink/60">Table code · tap to share</span>
-		<span class="font-mono text-4xl tracking-[0.3em] text-lamp">{code}</span>
-	</button>
-	<p class="text-sm text-ink/60">
-		{startingStack(settings)} chips each · {settings.blinds
-			? `blinds ${settings.blinds.small}/${settings.blinds.big}`
-			: `ante ${settings.ante}`}{locked ? ' · door locked' : ''}
-	</p>
-
-	<div class="grid w-full grid-cols-4 gap-2">
+<div class="lobby">
+	<div class="table">
+		<div class="rail"></div>
+		<div class="felt">
+			<button class="code" onclick={share}>
+				<small>TABLE CODE</small>
+				<b>{code}</b>
+				<span>
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2.4"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					>
+						<path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5" />
+					</svg>
+					share
+				</span>
+			</button>
+			<p class="info">
+				{startingStack(settings)} chips · {settings.blinds
+					? `blinds ${settings.blinds.small}/${settings.blinds.big}`
+					: `ante ${settings.ante}`}{locked ? ' · 🔒' : ''}
+			</p>
+		</div>
 		{#each { length: MAX_SEATS } as _, seat (seat)}
 			{@const m = bySeat.get(seat)}
+			{@const a = Math.PI / 2 + (seat / MAX_SEATS) * Math.PI * 2}
 			<button
-				class="flex aspect-square flex-col items-center justify-center rounded-2xl border text-xs"
-				class:border-lamp={m?.userId === me.userId}
-				class:border-brass={!!m && m.userId !== me.userId}
-				class:border-ink={!m}
-				class:opacity-60={!m}
+				class="seat"
+				class:mine={m?.userId === me.userId}
+				class:empty={!m}
+				style:left="{50 + Math.cos(a) * 47}%"
+				style:top="{50 + Math.sin(a) * 45}%"
 				disabled={!!m}
 				onclick={() => call(api.rooms.takeSeat, { roomId, seat })}
+				aria-label={m ? m.name : `Sit in seat ${seat + 1}`}
 			>
 				{#if m}
-					{#if m.avatar}<img
-							src={m.avatar}
-							alt=""
-							class="size-8 rounded-full"
-							referrerpolicy="no-referrer"
-						/>{:else}<span class="text-lg">🙂</span>{/if}
-					<span class="max-w-full truncate px-1">{m.name}</span>
-					<span class={m.ready ? 'text-lamp' : 'text-ink/40'}>{m.ready ? 'Ready' : '…'}</span>
+					<span class="av" class:ready={m.ready}>
+						<Avatar name={m.name} userId={m.userId} photo={m.avatar} size={50} />
+						{#if m.ready}<i>✓</i>{/if}
+					</span>
+					<span class="nm">{m.name}</span>
 				{:else}
-					<span class="text-ink/50">Sit</span>
+					<span class="plus">+</span>
 				{/if}
 			</button>
 		{/each}
@@ -92,13 +105,14 @@
 
 	{#if me.seat !== null}
 		<button
-			class={me.ready ? 'btn-ghost w-full' : 'btn-brass w-full py-3 text-lg'}
+			class="ready"
+			class:on={me.ready}
 			disabled={!seedReady}
 			onclick={() => call(api.rooms.setReady, { roomId, ready: !me.ready })}
 		>
-			{!seedReady ? 'The dealer is unwrapping a fresh deck…' : me.ready ? 'Not ready' : "I'm ready"}
+			{!seedReady ? 'SHUFFLING…' : me.ready ? 'READY ✓' : "I'M READY"}
 		</button>
-		<p class="text-xs text-ink/50">
+		<p class="status">
 			{seated.length < 2
 				? 'Need at least two players.'
 				: notReady > 0
@@ -106,27 +120,23 @@
 					: 'Dealing…'}
 		</p>
 	{:else}
-		<p class="text-sm text-ink/60">Pick a seat to play, or just watch.</p>
+		<p class="status big">Tap a seat to play, or just watch.</p>
 	{/if}
 
-	<div class="flex flex-wrap justify-center gap-2">
-		<button class="btn-ghost text-sm" onclick={onrules}>Rules</button>
+	<div class="tools">
+		<button onclick={() => onrules('hands')}>Hands</button>
+		<button onclick={() => onrules('rules')}>Rules</button>
 		{#if me.isCreator}
-			<button
-				class="btn-ghost text-sm"
-				onclick={() => call(api.rooms.setLock, { roomId, locked: !locked })}
-			>
-				{locked ? 'Unlock door' : 'Lock door'}
+			<button onclick={() => call(api.rooms.setLock, { roomId, locked: !locked })}>
+				{locked ? 'Unlock' : 'Lock door'}
 			</button>
 		{/if}
 		{#if me.seat !== null}
-			<button class="btn-ghost text-sm" onclick={() => call(api.rooms.standUp, { roomId })}>
-				Stand up
-			</button>
+			<button onclick={() => call(api.rooms.standUp, { roomId })}>Stand up</button>
 		{/if}
 	</div>
 	{#if members.some((m) => m.seat === null)}
-		<p class="text-xs text-ink/50">
+		<p class="status">
 			Watching: {members
 				.filter((m) => m.seat === null)
 				.map((m) => m.name)
@@ -134,3 +144,193 @@
 		</p>
 	{/if}
 </div>
+
+<style>
+	.lobby {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 14px;
+		padding: 8px 0 16px;
+	}
+	.table {
+		position: relative;
+		width: 100%;
+		max-width: 400px;
+		height: 440px;
+		margin: 20px 0 10px;
+	}
+	.rail {
+		position: absolute;
+		inset: 30px 46px;
+		border-radius: 999px;
+		background:
+			linear-gradient(180deg, rgba(255, 226, 180, 0.22), rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.35)),
+			url(/art/wood.webp) center / 300px 300px;
+		box-shadow:
+			0 24px 50px rgba(0, 0, 0, 0.6),
+			0 0 0 2px #12040a,
+			inset 0 3px 0 rgba(255, 217, 138, 0.5);
+	}
+	.felt {
+		position: absolute;
+		inset: 52px 68px;
+		border-radius: 999px;
+		background: url(/art/felt.webp) center / 100% 100%;
+		box-shadow:
+			inset 0 0 0 2px #0a2a1a,
+			inset 0 0 30px rgba(0, 0, 0, 0.6);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+	}
+	.code {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 8px 18px 10px;
+		border-radius: 16px;
+		background: rgba(22, 8, 24, 0.85);
+		border: 2px solid #ffcf4a;
+		color: #ffcf4a;
+		box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+	}
+	.code small {
+		font: 800 10px var(--font-body);
+		letter-spacing: 1.5px;
+		color: rgba(255, 255, 255, 0.65);
+	}
+	.code b {
+		font: 34px/1.1 var(--font-chunky);
+		letter-spacing: 6px;
+		margin-right: -6px;
+	}
+	.code span {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		font: 800 11px var(--font-body);
+		color: rgba(255, 255, 255, 0.75);
+	}
+	.code svg {
+		width: 13px;
+		height: 13px;
+	}
+	.info {
+		margin: 0;
+		font: 800 12px var(--font-body);
+		color: rgba(255, 246, 230, 0.85);
+	}
+	.seat {
+		position: absolute;
+		transform: translate(-50%, -50%);
+		width: 84px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+		background: none;
+		border: 0;
+		padding: 0;
+		color: #fff;
+	}
+	.av {
+		position: relative;
+	}
+	.av.ready :global(.avatar) {
+		box-shadow:
+			0 0 0 3px #3fd68a,
+			0 6px 14px rgba(0, 0, 0, 0.4);
+	}
+	.av i {
+		position: absolute;
+		right: -7px;
+		bottom: -5px;
+		width: 22px;
+		height: 22px;
+		border-radius: 50%;
+		background: #159a5a;
+		border: 2px solid #fff;
+		display: grid;
+		place-items: center;
+		font: 12px var(--font-chunky);
+		font-style: normal;
+	}
+	.mine .av :global(.avatar) {
+		border-color: #ffcf4a;
+	}
+	.nm {
+		max-width: 84px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		padding: 2px 8px;
+		border-radius: 9px;
+		background: rgba(22, 8, 24, 0.9);
+		font: 800 12px var(--font-body);
+	}
+	.plus {
+		width: 50px;
+		height: 50px;
+		border-radius: 26%;
+		border: 2.5px dashed rgba(255, 255, 255, 0.55);
+		background: rgba(0, 0, 0, 0.25);
+		display: grid;
+		place-items: center;
+		font: 28px var(--font-chunky);
+		color: rgba(255, 255, 255, 0.8);
+	}
+	.empty:active .plus {
+		transform: scale(0.94);
+	}
+	.ready {
+		width: 100%;
+		height: 60px;
+		border-radius: 18px;
+		border: 0;
+		font: 22px var(--font-chunky);
+		letter-spacing: 0.5px;
+		color: #3a1d00;
+		background: linear-gradient(#ffe066, #ffb21e);
+		box-shadow:
+			0 5px 0 #a8650a,
+			inset 0 3px 0 rgba(255, 255, 255, 0.5);
+	}
+	.ready.on {
+		color: #fff;
+		background: linear-gradient(#3fd68a, #159a5a);
+		box-shadow:
+			0 5px 0 #0c5a33,
+			inset 0 3px 0 rgba(255, 255, 255, 0.35);
+	}
+	.ready:disabled {
+		opacity: 0.6;
+	}
+	.status {
+		margin: 0;
+		font: 800 13px var(--font-body);
+		color: rgba(255, 246, 230, 0.75);
+		text-align: center;
+	}
+	.status.big {
+		font-size: 15px;
+	}
+	.tools {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 8px;
+	}
+	.tools button {
+		padding: 9px 16px;
+		border-radius: 14px;
+		font: 15px var(--font-chunky);
+		letter-spacing: 0.3px;
+		color: #fff;
+		background: rgba(22, 8, 24, 0.8);
+		border: 1.5px solid rgba(255, 255, 255, 0.16);
+		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+	}
+</style>

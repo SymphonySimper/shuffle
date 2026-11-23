@@ -44,6 +44,11 @@
 	const avatars = $derived(new Map((r?.members ?? []).map((m) => [m.userId as string, m.avatar])));
 	const names = $derived(new Map((r?.members ?? []).map((m) => [m.userId as string, m.name])));
 	let showRules = $state(false);
+	let rulesTab = $state<'hands' | 'rules'>('hands');
+	const openRules = (tab: 'hands' | 'rules' = 'rules') => {
+		rulesTab = tab;
+		showRules = true;
+	};
 	let showMenu = $state(false);
 	let menuTarget = $state<string | null>(null);
 	let showCode = $state(false);
@@ -94,96 +99,121 @@
 	<p class="p-8 text-center text-ink/60">Finding the table…</p>
 {:else}
 	<div class="lounge flex h-dvh flex-col">
-		<header class="top">
-			<a href="/" class="ib" aria-label="Back">
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="#fff"
-					stroke-width="2.6"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				>
-					<path d="M15 5l-7 7 7 7" />
-				</svg>
-			</a>
-			<div class="mid">
-				{#if r.room.vote?.status === 'open'}
-					<VoteBar
-						roomId={r.room._id}
-						vote={r.room.vote as Vote}
-						me={r.me.userId}
-						{names}
-						{avatars}
-					/>
-				{/if}
-			</div>
-			{#if r.room.vote?.status !== 'open'}
-				<button class="ib" aria-label="Share the room code" onclick={() => (showCode = !showCode)}>
+		<div class="col">
+			<header class="top">
+				<a href="/" class="ib" aria-label="Back">
 					<svg
 						viewBox="0 0 24 24"
 						fill="none"
-						stroke="#ffcf4a"
-						stroke-width="2.4"
+						stroke="#fff"
+						stroke-width="2.6"
 						stroke-linecap="round"
 						stroke-linejoin="round"
 					>
-						<path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5" />
+						<path d="M15 5l-7 7 7 7" />
+					</svg>
+				</a>
+				<div class="mid">
+					{#if r.room.vote?.status === 'open'}
+						<VoteBar
+							roomId={r.room._id}
+							vote={r.room.vote as Vote}
+							me={r.me.userId}
+							{names}
+							{avatars}
+						/>
+					{/if}
+				</div>
+				<button class="ib" aria-label="Hand rankings" onclick={() => openRules('hands')}>
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="#fff"
+						stroke-width="2.2"
+						stroke-linejoin="round"
+					>
+						<rect x="3" y="6" width="10" height="14" rx="2" transform="rotate(-10 8 13)" /><rect
+							x="10"
+							y="4"
+							width="10"
+							height="14"
+							rx="2"
+							transform="rotate(8 15 11)"
+							fill="#2a0e33"
+						/><path d="M15 9.5l1.6 2-1.6 2-1.6-2z" fill="#ff8a96" stroke="none" />
 					</svg>
 				</button>
-			{/if}
-			<button class="ib" aria-label="Menu" onclick={() => openMenu()}>
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="#fff"
-					stroke-width="2.4"
-					stroke-linecap="round"
-				>
-					<path d="M5 7h14M5 12h14M5 17h14" />
-				</svg>
-			</button>
-			{#if showCode}
-				<button
-					class="code"
-					onclick={() => (
-						navigator.clipboard?.writeText(`${location.origin}/t/${r.room.code}`),
-						(showCode = false)
-					)}
-				>
-					<b>{r.room.code}</b><span>tap to copy the link</span>
+				{#if r.room.vote?.status !== 'open'}
+					<button
+						class="ib"
+						aria-label="Share the room code"
+						onclick={() => (showCode = !showCode)}
+					>
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="#ffcf4a"
+							stroke-width="2.4"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						>
+							<path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5" />
+						</svg>
+					</button>
+				{/if}
+				<button class="ib" aria-label="Menu" onclick={() => openMenu()}>
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="#fff"
+						stroke-width="2.4"
+						stroke-linecap="round"
+					>
+						<path d="M5 7h14M5 12h14M5 17h14" />
+					</svg>
 				</button>
-			{/if}
-		</header>
+				{#if showCode}
+					<button
+						class="code"
+						onclick={() => (
+							navigator.clipboard?.writeText(`${location.origin}/t/${r.room.code}`),
+							(showCode = false)
+						)}
+					>
+						<b>{r.room.code}</b><span>tap to copy the link</span>
+					</button>
+				{/if}
+			</header>
 
-		{#if r.room.status === 'playing' && view && table.data}
-			<Table
-				roomId={r.room._id}
-				gameId={table.data.gameId}
-				{view}
-				commits={table.data.commits}
-				seat={seatView}
-				meId={r.me.userId}
-				{avatars}
-				onseat={(id) => openMenu(id)}
-			/>
-		{:else}
-			<main
-				class="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-4"
-			>
-				<Lobby
+			{#if r.room.status === 'playing' && view && table.data}
+				<Table
 					roomId={r.room._id}
-					code={r.room.code}
-					settings={r.room.settings}
-					locked={r.room.locked}
-					seedReady={r.room.seedReady}
-					members={r.members}
-					me={r.me}
-					onrules={() => (showRules = true)}
+					gameId={table.data.gameId}
+					{view}
+					commits={table.data.commits}
+					seat={seatView}
+					meId={r.me.userId}
+					{avatars}
+					onseat={(id) => openMenu(id)}
 				/>
-				{#if view?.phase === 'ended'}<Results {view} />{/if}
-			</main>
-		{/if}
+			{:else}
+				<main
+					class="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-4"
+				>
+					<Lobby
+						roomId={r.room._id}
+						code={r.room.code}
+						settings={r.room.settings}
+						locked={r.room.locked}
+						seedReady={r.room.seedReady}
+						members={r.members}
+						me={r.me}
+						onrules={(t) => openRules(t)}
+					/>
+					{#if view?.phase === 'ended'}<Results {view} />{/if}
+				</main>
+			{/if}
+		</div>
 	</div>
 	{#if showMenu}
 		<TableMenu
@@ -196,14 +226,27 @@
 			canBorrow={seatView?.loan.canBorrow ?? false}
 			target={menuTarget}
 			onclose={() => (showMenu = false)}
-			onrules={() => (showRules = true)}
+			onrules={() => openRules('rules')}
 		/>
 	{/if}
-	{#if showRules}<RulesSheet settings={r.room.settings} onclose={() => (showRules = false)} />{/if}
+	{#if showRules}<RulesSheet
+			settings={r.room.settings}
+			tab={rulesTab}
+			onclose={() => (showRules = false)}
+		/>{/if}
 	{#if bouncerKey}<Bouncers locked={r.room.locked} key={bouncerKey} />{/if}
 {/if}
 
 <style>
+	.col {
+		flex: 1;
+		min-height: 0;
+		width: 100%;
+		max-width: 480px;
+		margin: 0 auto;
+		display: flex;
+		flex-direction: column;
+	}
 	.top {
 		position: relative;
 		z-index: 20;

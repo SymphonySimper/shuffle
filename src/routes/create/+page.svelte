@@ -11,7 +11,7 @@
 		type Chips,
 		type Settings
 	} from '#lib/rules/client.ts';
-	import Chip from '#lib/ui/Chip.svelte';
+	import TrayChip from '#lib/ui/kit/TrayChip.svelte';
 
 	let counts = $state<Chips>([...DEFAULT_SETTINGS.startingChips] as Chips);
 	let ante = $state(DEFAULT_SETTINGS.ante);
@@ -40,89 +40,269 @@
 		Math.min(max, Math.max(min, n + d));
 </script>
 
-<main class="mx-auto flex min-h-dvh max-w-md flex-col gap-5 px-5 py-8">
-	<a href="/" class="text-sm text-ink/60">← Back</a>
-	<h1 class="font-display text-3xl text-lamp">New poker table</h1>
+<main class="lounge min-h-dvh">
+	<div class="col">
+		<header>
+			<a href="/" class="ib" aria-label="Back">
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="#fff"
+					stroke-width="2.6"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<path d="M15 5l-7 7 7 7" />
+				</svg>
+			</a>
+			<h1>NEW TABLE</h1>
+		</header>
 
-	<section class="panel flex flex-col gap-3">
-		<h2 class="font-semibold">
-			Starting chips <span class="text-ink/60">({startingStack(settings)} each)</span>
-		</h2>
-		{#each DENOMS as d, i (d)}
-			<div class="flex items-center justify-between">
-				<div class="flex items-center gap-3">
-					<Chip denom={d} size={30} /> <span>× {counts[i]}</span>
+		<section>
+			<div class="head">
+				<h2>Starting chips</h2>
+				<b>{startingStack(settings)} each</b>
+			</div>
+			{#each DENOMS as d, i (d)}
+				<div class="line">
+					<TrayChip {d} size={40} />
+					<span class="x">× {counts[i]}</span>
+					<div class="step">
+						<button
+							aria-label="Fewer {d}s"
+							onclick={() => (counts[i] = step(counts[i]!, -1, 0, 40))}
+						>
+							−
+						</button>
+						<button aria-label="More {d}s" onclick={() => (counts[i] = step(counts[i]!, 1, 0, 40))}>
+							+
+						</button>
+					</div>
 				</div>
-				<div class="flex gap-2">
-					<button class="btn-ghost px-3" onclick={() => (counts[i] = step(counts[i]!, -1, 0, 40))}>
-						−
-					</button>
-					<button class="btn-ghost px-3" onclick={() => (counts[i] = step(counts[i]!, 1, 0, 40))}>
-						+
-					</button>
+			{/each}
+		</section>
+
+		<section>
+			<div class="line">
+				<span class="lbl">Ante<small>Everyone puts this in each hand</small></span>
+				<div class="step">
+					<button aria-label="Lower ante" onclick={() => (ante = step(ante, -5, 0, 50))}>−</button>
+					<span class="num">{ante}</span>
+					<button aria-label="Raise ante" onclick={() => (ante = step(ante, 5, 0, 50))}>+</button>
 				</div>
 			</div>
-		{/each}
-	</section>
-
-	<section class="panel flex flex-col gap-3">
-		<div class="flex items-center justify-between">
-			<span>Ante</span>
-			<div class="flex items-center gap-2">
-				<button class="btn-ghost px-3" onclick={() => (ante = step(ante, -5, 0, 50))}>−</button>
-				<span class="w-8 text-center">{ante}</span>
-				<button class="btn-ghost px-3" onclick={() => (ante = step(ante, 5, 0, 50))}>+</button>
-			</div>
-		</div>
-		<label class="flex items-center justify-between">
-			<span>Blinds</span>
-			<input type="checkbox" bind:checked={useBlinds} class="size-6 accent-brass" />
-		</label>
-		{#if useBlinds}
-			<div class="flex items-center justify-between text-sm">
-				<span>Small {small} / Big {big}</span>
-				<div class="flex gap-2">
-					<button
-						class="btn-ghost px-3"
-						onclick={() => {
-							small = step(small, -5, 5, 50);
-							big = Math.max(big, small);
-						}}
-					>
-						−
-					</button>
-					<button
-						class="btn-ghost px-3"
-						onclick={() => {
-							small = step(small, 5, 5, 50);
-							big = Math.max(small * 2, big);
-						}}
-					>
-						+
-					</button>
+			<label class="line">
+				<span class="lbl">Blinds<small>Two players post a forced bet instead</small></span>
+				<input type="checkbox" class="switch" bind:checked={useBlinds} />
+			</label>
+			{#if useBlinds}
+				<div class="line">
+					<span class="lbl">Small {small} · Big {big}</span>
+					<div class="step">
+						<button
+							aria-label="Smaller blinds"
+							onclick={() => {
+								small = step(small, -5, 5, 50);
+								big = Math.max(big, small);
+							}}
+						>
+							−
+						</button>
+						<button
+							aria-label="Bigger blinds"
+							onclick={() => {
+								small = step(small, 5, 5, 50);
+								big = Math.max(small * 2, big);
+							}}
+						>
+							+
+						</button>
+					</div>
 				</div>
+			{/if}
+			<label class="line">
+				<span class="lbl">Lock the door<small>Only people already in can join</small></span>
+				<input type="checkbox" class="switch" bind:checked={locked} />
+			</label>
+		</section>
+
+		{#if summary}
+			<div class="summary">
+				{#each summary.lines as line, i (i)}<p>{line}</p>{/each}
 			</div>
 		{/if}
-		<label class="flex items-center justify-between">
-			<span>
-				Lock the door now <span class="block text-xs text-ink/50">
-					Only people already in can join
-				</span>
-			</span>
-			<input type="checkbox" bind:checked={locked} class="size-6 accent-brass" />
-		</label>
-	</section>
 
-	{#if summary}
-		<section class="text-sm text-ink/70">
-			{#each summary.lines as line, i (i)}<p>{line}</p>{/each}
-		</section>
-	{/if}
-
-	<button class="btn-brass py-3 text-lg" disabled={!!problem || busy} onclick={create}>
-		{busy ? 'Setting up…' : 'Open the table'}
-	</button>
-	{#if problem}<p class="text-center text-sm text-cherry">
-			{problem === 'NO_FORCED_BET' ? 'Pick an ante or blinds.' : 'Check the settings.'}
-		</p>{/if}
+		<button class="open" disabled={!!problem || busy} onclick={create}>
+			{busy ? 'SETTING UP…' : 'OPEN THE TABLE'}
+		</button>
+		{#if problem}<p class="err">
+				{problem === 'NO_FORCED_BET' ? 'Pick an ante or blinds.' : 'Check the settings.'}
+			</p>{/if}
+	</div>
 </main>
+
+<style>
+	.col {
+		position: relative;
+		z-index: 1;
+		max-width: 420px;
+		margin: 0 auto;
+		padding: 14px 16px 28px;
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+	}
+	header {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+	h1 {
+		margin: 0;
+		font: 30px var(--font-chunky);
+		color: #ffcf4a;
+		letter-spacing: 1px;
+		text-shadow: 0 3px 0 #a8650a;
+	}
+	.ib {
+		width: 40px;
+		height: 40px;
+		border-radius: 13px;
+		background: rgba(22, 8, 24, 0.8);
+		border: 1.5px solid rgba(255, 255, 255, 0.16);
+		display: grid;
+		place-items: center;
+		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+	}
+	.ib svg {
+		width: 20px;
+		height: 20px;
+	}
+	section {
+		padding: 6px 14px;
+		border-radius: 20px;
+		background: rgba(24, 8, 30, 0.88);
+		border: 1.5px solid rgba(255, 255, 255, 0.12);
+	}
+	.head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		padding: 8px 0 4px;
+	}
+	h2 {
+		margin: 0;
+		font: 18px var(--font-chunky);
+		color: #fff;
+	}
+	.head b {
+		font: 18px var(--font-chunky);
+		color: #ffcf4a;
+	}
+	.line {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 10px 0;
+		border-top: 1px solid rgba(255, 255, 255, 0.06);
+	}
+	.head + .line,
+	section > .line:first-child {
+		border-top: 0;
+	}
+	.x {
+		font: 22px var(--font-chunky);
+		color: #fff;
+	}
+	.lbl {
+		flex: 1;
+		font: 17px var(--font-chunky);
+		color: #fff;
+	}
+	.lbl small {
+		display: block;
+		font: 700 12px var(--font-body);
+		color: rgba(255, 255, 255, 0.55);
+	}
+	.step {
+		margin-left: auto;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.step button {
+		width: 42px;
+		height: 42px;
+		border-radius: 50%;
+		font: 24px/1 var(--font-chunky);
+		color: #fff;
+		background: rgba(255, 255, 255, 0.08);
+		border: 1.5px solid rgba(255, 255, 255, 0.18);
+	}
+	.step button:active {
+		transform: scale(0.92);
+	}
+	.num {
+		min-width: 30px;
+		text-align: center;
+		font: 22px var(--font-chunky);
+		color: #ffcf4a;
+	}
+	.switch {
+		appearance: none;
+		width: 54px;
+		height: 32px;
+		border-radius: 999px;
+		background: rgba(255, 255, 255, 0.15);
+		position: relative;
+		transition: background 0.2s;
+		flex: none;
+	}
+	.switch::after {
+		content: '';
+		position: absolute;
+		left: 3px;
+		top: 3px;
+		width: 26px;
+		height: 26px;
+		border-radius: 50%;
+		background: #fff;
+		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+		transition: transform 0.2s;
+	}
+	.switch:checked {
+		background: #3fd68a;
+	}
+	.switch:checked::after {
+		transform: translateX(22px);
+	}
+	.summary {
+		padding: 0 6px;
+	}
+	.summary p {
+		margin: 2px 0;
+		font: 700 13px var(--font-body);
+		color: rgba(255, 246, 230, 0.75);
+	}
+	.open {
+		height: 64px;
+		border-radius: 20px;
+		border: 0;
+		font: 24px var(--font-chunky);
+		letter-spacing: 1px;
+		color: #3a1d00;
+		background: linear-gradient(#ffe066, #ffb21e);
+		box-shadow:
+			0 6px 0 #a8650a,
+			inset 0 3px 0 rgba(255, 255, 255, 0.5);
+	}
+	.open:disabled {
+		opacity: 0.5;
+	}
+	.err {
+		margin: 0;
+		text-align: center;
+		color: #ff8a96;
+		font: 700 14px var(--font-body);
+	}
+</style>

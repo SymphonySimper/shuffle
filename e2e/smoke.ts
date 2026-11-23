@@ -50,7 +50,7 @@ try {
 	const alice = await player('Alice');
 	await alice.goto(BASE);
 	await devLogin(alice, 'Alice');
-	await alice.getByRole('link', { name: 'New poker table' }).click();
+	await alice.getByRole('link', { name: 'NEW TABLE' }).click();
 	await alice.getByRole('button', { name: 'Open the table' }).click();
 	await alice.waitForURL(/\/t\/[A-Z0-9]{5}$/);
 	const code = alice.url().split('/').pop()!;
@@ -62,7 +62,7 @@ try {
 		const p = await player(name);
 		await p.goto(`${BASE}/t/${code}`);
 		await devLogin(p, name);
-		await p.getByRole('button', { name: 'Sit', exact: true }).first().click();
+		await p.getByRole('button', { name: /^Sit in seat/ }).first().click();
 		others.push(p);
 		step(`${name} joined and sat down`);
 	}

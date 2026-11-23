@@ -201,6 +201,9 @@
 					onclick={() => go({ kind: 'call', chips: chipsIf() })}
 				>
 					CALL {legal.toCall}
+					{#if tray?.kind === 'callOrRaise' && tray.change > 0}<small>
+							{tray.change} BACK
+						</small>{/if}
 				</button>
 			{:else if legal.canCheck}
 				<button class="btn call" disabled={busy} onclick={() => (onclear(), go({ kind: 'check' }))}>
@@ -356,8 +359,15 @@
 		letter-spacing: 0.4px;
 		color: #fff;
 		display: flex;
+		flex-direction: column;
 		align-items: center;
 		justify-content: center;
+		gap: 2px;
+	}
+	.btn small {
+		font: 800 11px var(--font-body);
+		letter-spacing: 0.5px;
+		opacity: 0.85;
 	}
 	.btn:disabled {
 		filter: grayscale(0.5);

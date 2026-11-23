@@ -33,7 +33,7 @@
 
 html,
 body {
-	background: #120c09;
+	background: #1e0830;
 	color: var(--color-ink);
 	-webkit-tap-highlight-color: transparent;
 	overscroll-behavior: none;
@@ -46,19 +46,19 @@ input {
 }
 
 @utility btn {
-	@apply rounded-full px-5 py-2.5 font-semibold transition-transform active:scale-95 disabled:opacity-40 disabled:active:scale-100;
+	@apply rounded-2xl px-5 py-2.5 font-display tracking-wide transition-transform active:scale-95 disabled:opacity-40 disabled:active:scale-100;
 }
 @utility btn-brass {
-	@apply btn bg-brass text-smoke shadow-[0_2px_0_#8a6a1c];
+	@apply btn bg-linear-to-b from-[#ffe066] to-[#ffb21e] text-[#3a1d00] shadow-[0_4px_0_#a8650a,inset_0_3px_0_rgba(255,255,255,0.5)];
 }
 @utility btn-ghost {
-	@apply btn border border-ink/25 bg-black/30 text-ink;
+	@apply btn border-[1.5px] border-white/16 bg-[rgba(22,8,24,0.8)] text-white shadow-[0_3px_0_rgba(0,0,0,0.4)];
 }
 @utility btn-red {
-	@apply btn bg-cherry text-ink shadow-[0_2px_0_#7d2520];
+	@apply btn bg-linear-to-b from-[#ff5a6a] to-[#d0213a] text-white shadow-[0_4px_0_#7d1020];
 }
 @utility panel {
-	@apply rounded-2xl border border-brass/25 bg-smoke/90 p-4 shadow-xl;
+	@apply rounded-[18px] border-[1.5px] border-white/12 bg-[rgba(24,8,30,0.9)] p-4 shadow-[0_8px_24px_rgba(0,0,0,0.35)];
 }
 
 @media (prefers-reduced-motion: reduce) {
