@@ -87,7 +87,30 @@ export function createAuth(convex: ConvexClient, url: string) {
 			sessionStorage.setItem(STATE_KEY, flowState);
 			location.href = redirect;
 		},
-		signOut: () => client.signOut()
+		signOut: () => client.signOut(),
+		/** Dev builds against a local backend only (the server refuses otherwise). */
+		devLoginEnabled: import.meta.env.DEV && /^https?:\/\/(127\.0\.0\.1|localhost)/.test(url),
+		async devSignIn(name: string) {
+			state.error = null;
+			const username =
+				name
+					.trim()
+					.toLowerCase()
+					.replace(/[^a-z0-9_]/g, '')
+					.slice(0, 20) || 'player';
+			const creds = { username, password: `dev-only-${username}-pw` };
+			const signIn = await convex.mutation(api.auth.signInWithUsernamePassword, creds);
+			const r =
+				signIn.status === 'complete'
+					? signIn
+					: await convex.mutation(api.auth.signUpWithUsernamePassword, creds);
+			if (r.status !== 'complete' || !r.tokens) {
+				state.error = 'Dev sign-in failed. Is DEV_LOGIN=1 set on the local backend?';
+				return;
+			}
+			await client.setSession(r.tokens);
+			await convex.mutation(api.users.setDevName, { name: name.trim() || username });
+		}
 	};
 }
 

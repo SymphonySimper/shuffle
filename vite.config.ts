@@ -1,6 +1,6 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite';
-import adapter from '@sveltejs/adapter-static';
+import adapter from '@sveltejs/adapter-vercel';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
@@ -12,8 +12,9 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			// Static single-page app: every route renders in the browser.
-			adapter: adapter({ fallback: 'index.html' })
+			// Vercel: prerendered pages are static; room pages get a tiny function that
+			// returns the app shell (all rendering still happens in the browser).
+			adapter: adapter()
 		})
 	],
 	test: {

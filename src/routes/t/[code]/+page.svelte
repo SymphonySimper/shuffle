@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { useQuery } from 'convex-svelte';
+	import { useAuth, useQuery } from 'convex-svelte';
 	import { getContext, untrack } from 'svelte';
 	import { api } from '#convex/_generated/api.js';
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import type { Auth } from '#lib/client/auth.svelte.ts';
+	import DevLogin from '#lib/ui/DevLogin.svelte';
 	import { call } from '#lib/client/call.svelte.ts';
 	import { quality, setLowEffects } from '#lib/client/quality.svelte.ts';
 	import { normalizeCode, type PublicView, type SeatView, type Vote } from '#lib/rules/client.ts';
@@ -17,12 +18,14 @@
 	import VoteBanner from '#lib/ui/VoteBanner.svelte';
 
 	const auth = getContext<Auth>('auth');
+	// Convex's view of auth: true only once the backend has accepted the token.
+	const convexAuth = useAuth();
 	const code = $derived(normalizeCode(page.params.code ?? ''));
 	let roomId = $state<Id<'rooms'> | null>(null);
 	let joinError = $state<string | null>(null);
 
 	$effect(() => {
-		if (!auth.isAuthenticated || roomId) return;
+		if (!convexAuth.isAuthenticated || roomId) return;
 		untrack(async () => {
 			const r = await call(api.rooms.join, { code });
 			if (r) roomId = r.roomId;
@@ -62,7 +65,7 @@
 	}
 </script>
 
-{#if auth.isLoading}
+{#if auth.isLoading || (auth.isAuthenticated && convexAuth.isLoading)}
 	<p class="p-8 text-center text-ink/60">Shuffling…</p>
 {:else if !auth.isAuthenticated}
 	<main
@@ -74,6 +77,7 @@
 			Sign in with Google to sit down
 		</button>
 		{#if auth.error}<p class="text-cherry">{auth.error}</p>{/if}
+		<DevLogin {auth} />
 	</main>
 {:else if joinError || room.data?.error}
 	<main class="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
@@ -154,7 +158,7 @@
 				</p>
 			{/if}
 		{:else}
-			<main class="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-4">
+			<main class="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pt-20 pb-4">
 				<Lobby
 					roomId={r.room._id}
 					code={r.room.code}

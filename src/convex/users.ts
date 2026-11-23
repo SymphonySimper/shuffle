@@ -1,7 +1,8 @@
 import { vGoogleProfile } from '@convex-dev/auth/methods/google/server';
 import { v } from 'convex/values';
 import { internalMutation } from './_generated/server';
-import { userQuery } from './model/fn';
+import { userMutation, userQuery } from './model/fn';
+import { fail } from './model/util';
 
 const vGoogleMethod = v.object({ name: v.literal('google'), profile: vGoogleProfile });
 
@@ -51,3 +52,37 @@ const me_ = userQuery({}, async (ctx, userId) => {
 	return { userId, name: user.name, avatar: user.avatar ?? null, rooms };
 });
 export const me = me_.pub;
+
+/** Dev sign-in works only on a local backend (loopback URL) with DEV_LOGIN=1. */
+export function devLoginAllowed(): boolean {
+	const url = process.env.CONVEX_CLOUD_URL ?? '';
+	return (
+		process.env.DEV_LOGIN === '1' && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(url)
+	);
+}
+
+const vDevMethod = v.object({ name: v.literal('usernamePassword'), profile: v.object({}) });
+
+export const createDevUser = internalMutation({
+	args: { method: vDevMethod },
+	handler: async (ctx) => {
+		if (!devLoginAllowed()) throw new Error('Dev sign-in is disabled on this deployment');
+		return await ctx.db.insert('users', { name: 'Dev player', lifetimeNet: 0, joinAttempts: [] });
+	}
+});
+
+export const onDevSignIn = internalMutation({
+	args: { method: vDevMethod, userId: v.id('users') },
+	handler: async () => {
+		if (!devLoginAllowed()) throw new Error('Dev sign-in is disabled on this deployment');
+		return null;
+	}
+});
+
+/** Dev sign-in has no profile, so the client sets the display name right after. */
+const setDevName_ = userMutation({ name: v.string() }, async (ctx, userId, { name }) => {
+	if (!devLoginAllowed()) fail('NOT_ALLOWED');
+	await ctx.db.patch(userId, { name: name.slice(0, 24) });
+	return null;
+});
+export const setDevName = setDevName_.pub;

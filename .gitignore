@@ -26,3 +26,6 @@ vite.config.ts.timestamp-*
 review/
 *_report.md
 coverage
+
+# Headless test screenshots
+e2e/shots/

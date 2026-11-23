@@ -119,12 +119,12 @@ Two constraints shape the solution:
 
 | Part | Choice |
 | --- | --- |
-| App | SvelteKit 3.4, Svelte 5.59 (runes), Vite 8, TypeScript 6.0, Tailwind CSS 4.3, static single-page app (`adapter-static`, `ssr = false`) |
-| Hosting | Vercel Hobby, static files with an SPA rewrite |
+| App | SvelteKit 3.4, Svelte 5.59 (runes), Vite 8, TypeScript 6.0, Tailwind CSS 4.3; every page renders in the browser (`ssr = false`) |
+| Hosting | Vercel Hobby via `@sveltejs/adapter-vercel`: home and create pages are prerendered static files; room pages are served by a small function that returns the app shell |
 | Backend | Convex 1.51 (queries, mutations, actions, scheduler, crons); `convex-svelte` 0.15 |
 | Sign-in | Convex Auth 2.1 (core component `auth` + `authGoogle` component), wrapped by our own Svelte module around `@convex-dev/auth/browser` `AuthClient` (SPA mode) |
 | Randomness | `@noble/hashes` (HMAC-SHA-256) for deriving decks from a secret seed |
-| Tests | Vitest 5, fast-check 4, convex-test |
+| Tests | Vitest 5, fast-check 4, convex-test; a headless Chromium smoke test (`playwright-core`) against a local stack |
 | Package manager | pnpm |
 
 ### Glossary
@@ -342,6 +342,12 @@ than 2 hours, in case a scheduled job was lost.
 4.  Allowed redirect origins come from the `SITE_ORIGINS` environment variable
     on each Convex deployment.
 
+**Dev sign-in (local only).** Convex Auth's username-password method is
+installed for local development and the headless test. Its user callbacks
+refuse to run unless the deployment's `CONVEX_CLOUD_URL` is a loopback address
+and `DEV_LOGIN=1` is set, and the form only appears in dev builds pointed at a
+local backend. On a cloud deployment signing up or in through it fails.
+
 ### Usage budget
 
 Per two-hour 8-player session (about 60 hands, about 25 commits per hand):
@@ -369,7 +375,7 @@ until the monthly reset.
 | A8 | No usage counter | It could see about 17% of usage; the dashboard is the source |
 | A9 | No rules-version auto-end | Don't deploy during a game; a hotfix should not cost stacks |
 | A10 | Passed skip folds and sits out; Leave keeps your stack | One rule, no automatic actions, no leave-and-rejoin reset |
-| A11 | End-to-end tests deferred; if added, against a local backend only | No test sign-in method on any deployed backend |
+| A11 | End-to-end tests run only against a local backend, using a dev sign-in that refuses to work elsewhere | No test sign-in method usable on any deployed backend |
 | A12 | No poke in v1 | Frozen background tabs make it unreachable |
 | A13 | Inactive rooms deleted after 7 days | One constant |
 
@@ -403,6 +409,7 @@ until the monthly reset.
 | Player with devtools | Read hands or the deck | Secrets live in `games` and `roomSecrets`, never returned; views are built by one filter; leak tests |
 | Player with devtools | Illegal or out-of-turn moves | Server checks seat, turn, `turnNo` and rules |
 | Player | Impersonate another user | Identity only from the auth token |
+| Anyone | Use the dev sign-in on the real site | Refused unless the backend URL is loopback and `DEV_LOGIN=1` |
 | Player | Predict the shuffle | Secret per-room seed from `node:crypto`; HMAC-derived decks |
 | Stranger with a code | Disrupt | Kick vote, lock, rate-limited joins |
 | Anyone | Burn quota | Rate limits on joins, emotes, votes and error reports |

@@ -1,14 +1,16 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { useQuery } from 'convex-svelte';
+	import { useAuth, useQuery } from 'convex-svelte';
 	import { getContext } from 'svelte';
 	import { api } from '#convex/_generated/api.js';
 	import type { Auth } from '#lib/client/auth.svelte.ts';
+	import DevLogin from '#lib/ui/DevLogin.svelte';
 	import { CODE_LENGTH, isValidCode, normalizeCode } from '#lib/rules/client.ts';
 	import Dealer from '#lib/ui/Dealer.svelte';
 
 	const auth = getContext<Auth>('auth');
-	const me = useQuery(api.users.me, () => (auth.isAuthenticated ? {} : 'skip'));
+	const convexAuth = useAuth();
+	const me = useQuery(api.users.me, () => (convexAuth.isAuthenticated ? {} : 'skip'));
 	let code = $state('');
 	const clean = $derived(normalizeCode(code));
 
@@ -35,6 +37,7 @@
 			Sign in with Google
 		</button>
 		{#if auth.error}<p class="text-cherry">{auth.error}</p>{/if}
+		<DevLogin {auth} />
 		<p class="text-center text-xs text-ink/50">
 			Heads up: whoever runs this site can see the database, cards included. Play nice.
 		</p>

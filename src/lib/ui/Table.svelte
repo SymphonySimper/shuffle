@@ -273,7 +273,7 @@
 		</div>
 
 		<!-- board -->
-		<div class="absolute left-1/2 flex -translate-x-1/2 gap-1" style:top="44%">
+		<div class="absolute left-1/2 flex -translate-x-1/2 gap-1" style:top="35%">
 			{#each view.board as c (c)}
 				<div in:fly={{ y: -20, duration: quality.low ? 0 : 300 }}>
 					<Card card={c} size="md" glow={winnerBest.has(c)} />
@@ -351,7 +351,7 @@
 		{#if banner}
 			{#key banner.id}
 				<div
-					class="pointer-events-none absolute inset-x-6 top-[28%] z-30 text-center"
+					class="pointer-events-none absolute inset-x-6 top-[47%] z-30 text-center"
 					in:scale={{ start: 0.6, duration: 250 }}
 					out:fly={{ y: -20, duration: 300 }}
 				>

@@ -7,6 +7,7 @@
 	import { chromeIntentUrl, detectInAppBrowser, isAndroid } from '#lib/client/inAppBrowser.ts';
 	import { outdated } from '#lib/client/call.svelte.ts';
 	import { toasts } from '#lib/client/toast.svelte.ts';
+	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -31,6 +32,7 @@
 
 <svelte:head>
 	<title>shuffle</title>
+	<link rel="icon" href={favicon} />
 	<meta name="theme-color" content="#120c09" />
 </svelte:head>
 
