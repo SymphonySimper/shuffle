@@ -62,7 +62,10 @@ try {
 		const p = await player(name);
 		await p.goto(`${BASE}/t/${code}`);
 		await devLogin(p, name);
-		await p.getByRole('button', { name: /^Sit in seat/ }).first().click();
+		await p
+			.getByRole('button', { name: /^Sit in seat/ })
+			.first()
+			.click();
 		others.push(p);
 		step(`${name} joined and sat down`);
 	}
