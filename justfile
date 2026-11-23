@@ -47,6 +47,15 @@ e2e base="http://localhost:5173":
 # Everything that should pass before a release
 ci: check test build
 
-# Deploy the Convex backend to production
+# Push .env.prod to the Convex production deployment, then deploy the backend
 deploy-convex:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [ -f .env.prod ] || { echo "Missing .env.prod; copy the template in .env.example"; exit 1; }
+    if grep -qE '^[[:space:]]*DEV_LOGIN=' .env.prod; then echo "Refusing: DEV_LOGIN must never be set in production"; exit 1; fi
+    key="$(grep -E '^[[:space:]]*CONVEX_DEPLOY_KEY=' .env.prod | tail -1 | cut -d= -f2-)"
+    key="${key%\"}"; key="${key#\"}"; key="${key%\'}"; key="${key#\'}"
+    export CONVEX_DEPLOY_KEY="$key"
+    [ -n "$CONVEX_DEPLOY_KEY" ] || { echo "CONVEX_DEPLOY_KEY is empty in .env.prod"; exit 1; }
+    grep -vE '^[[:space:]]*(#|$|CONVEX_DEPLOY_KEY=)' .env.prod | pnpm exec convex env set --force
     pnpm exec convex deploy

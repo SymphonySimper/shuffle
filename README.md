@@ -47,25 +47,24 @@ test plays three phone-sized players through a hand and saves screenshots to
 
 ## First-time setup
 
-1. **Convex**: `pnpm exec convex dev` and create a project. This makes a `dev`
-   deployment and writes `PUBLIC_CONVEX_URL` to `.env.local`. Create the
-   production deployment from the Convex dashboard. Stay on the Free plan; do
-   not add a card.
-2. **Google OAuth** (Google Cloud Console → APIs & Services → Credentials →
-   OAuth client ID, type "Web application"). Add one client per deployment.
-   Authorized redirect URI: `<deployment site URL>/oauth/google/callback`,
-   where the site URL is the `.convex.site` address shown in the Convex
-   dashboard.
-3. **Convex environment variables** on each deployment:
-   ```sh
-   pnpm exec convex env set AUTH_GOOGLE_CLIENT_ID ...
-   pnpm exec convex env set AUTH_GOOGLE_CLIENT_SECRET ...
-   pnpm exec convex env set SITE_ORIGINS http://localhost:5173            # dev
-   pnpm exec convex env set SITE_ORIGINS https://your-app.vercel.app --prod
-   ```
+1. **Convex**: create a project in the Convex dashboard (region: Europe,
+   Ireland). Stay on the Free plan; do not add a card. From the Production
+   deployment's settings, note the `.convex.cloud` URL, the `.convex.site` URL
+   and a production deploy key. Local development needs none of this
+   (`just dev-local`).
+2. **Google OAuth** (Google Cloud Console → Google Auth Platform): an External
+   app, published to production; it asks only for `openid email profile`, so
+   no review or user cap applies. Branding needs a homepage, the `/privacy`
+   page and the site's domain under authorized domains. Create a "Web
+   application" client with the redirect URI
+   `https://<prod>.convex.site/oauth/google/callback`.
+3. **`.env.prod`** (git-ignored): fill in the template from `.env.example`,
+   then `just deploy-convex`. It pushes the variables to the production
+   deployment and deploys. Rerun it after rotating a secret.
 4. **Vercel**: import the repository; Vercel detects SvelteKit and pnpm.
-   Set `PUBLIC_CONVEX_URL` to the prod deployment URL for Production. Never set
-   `DEV_LOGIN` on a cloud Convex deployment (it is refused there anyway).
+   Before the first build, set `PUBLIC_CONVEX_URL` to the production
+   `.convex.cloud` URL. Add the custom domain. Never set `DEV_LOGIN` on a cloud
+   Convex deployment (it is refused there anyway).
 
 ## Release checklist
 
