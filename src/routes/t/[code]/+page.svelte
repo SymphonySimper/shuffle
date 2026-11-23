@@ -73,7 +73,11 @@
 	>
 		<p class="text-ink/70">You've been invited to table</p>
 		<p class="font-mono text-4xl tracking-[0.3em] text-lamp">{code}</p>
-		<button class="btn-brass w-full py-3 text-lg" onclick={() => auth.signInWithGoogle()}>
+		<button
+			class="btn-brass w-full py-3 text-lg"
+			disabled={auth.starting}
+			onclick={() => auth.signInWithGoogle()}
+		>
 			Sign in with Google to sit down
 		</button>
 		{#if auth.error}<p class="text-cherry">{auth.error}</p>{/if}

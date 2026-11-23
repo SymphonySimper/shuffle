@@ -33,8 +33,12 @@
 	{#if auth.isLoading}
 		<p class="text-ink/60">Shuffling…</p>
 	{:else if !auth.isAuthenticated}
-		<button class="btn-brass w-full py-3 text-lg" onclick={() => auth.signInWithGoogle()}>
-			Sign in with Google
+		<button
+			class="btn-brass w-full py-3 text-lg"
+			disabled={auth.starting}
+			onclick={() => auth.signInWithGoogle()}
+		>
+			{auth.starting ? 'Off to Google…' : 'Sign in with Google'}
 		</button>
 		{#if auth.error}<p class="text-cherry">{auth.error}</p>{/if}
 		<DevLogin {auth} />

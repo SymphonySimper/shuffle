@@ -12,7 +12,12 @@ const ERROR_PARAM = 'convexAuthError';
 const STATE_KEY = 'shuffle:oauthState';
 
 export function createAuth(convex: ConvexClient, url: string) {
-	const state = $state({ isLoading: true, isAuthenticated: false, error: null as string | null });
+	const state = $state({
+		isLoading: true,
+		isAuthenticated: false,
+		starting: false,
+		error: null as string | null
+	});
 	const client = new AuthClient({
 		mode: 'spa',
 		storage: defaultStorage(),
@@ -30,6 +35,10 @@ export function createAuth(convex: ConvexClient, url: string) {
 		state.isAuthenticated = snap.isAuthenticated;
 	};
 	client.subscribe(sync);
+	// Going back from Google restores this page from the back-forward cache.
+	addEventListener('pageshow', (e) => {
+		if (e.persisted) state.starting = false;
+	});
 
 	async function redeemCallback() {
 		const params = new URL(location.href).searchParams;
@@ -53,7 +62,7 @@ export function createAuth(convex: ConvexClient, url: string) {
 				state: flowState
 			});
 			if (result.status === 'complete' && result.tokens) await client.setSession(result.tokens);
-			else state.error = 'That sign-in link expired. Try again.';
+			else state.error = "Sign-in didn't finish. Try again.";
 		});
 	}
 
@@ -77,15 +86,28 @@ export function createAuth(convex: ConvexClient, url: string) {
 		get error() {
 			return state.error;
 		},
+		/** True from the click until the browser leaves for Google. */
+		get starting() {
+			return state.starting;
+		},
 		ready,
 		fetchAccessToken: client.fetchAccessToken,
+		/** A second flow would overwrite the first one's state, so only one may start. */
 		async signInWithGoogle() {
+			if (state.starting) return;
+			state.starting = true;
 			state.error = null;
-			const { redirect, state: flowState } = await convex.mutation(api.auth.startSignInWithGoogle, {
-				redirectTo: location.href
-			});
-			sessionStorage.setItem(STATE_KEY, flowState);
-			location.href = redirect;
+			try {
+				const { redirect, state: flowState } = await convex.mutation(
+					api.auth.startSignInWithGoogle,
+					{ redirectTo: location.href }
+				);
+				sessionStorage.setItem(STATE_KEY, flowState);
+				location.href = redirect;
+			} catch {
+				state.starting = false;
+				state.error = 'Could not reach Google. Try again.';
+			}
 		},
 		signOut: () => client.signOut(),
 		/** Dev builds against a local backend only (the server refuses otherwise). */
