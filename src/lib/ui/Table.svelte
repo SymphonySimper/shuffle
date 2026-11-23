@@ -153,6 +153,8 @@
 
 	// ---- your cards: hold to peek -----------------------------------------------------
 	let peeking = $state(false);
+	/** Screen position of your cards, for the dim's clear pool. */
+	let peekAt = $state<Pt>([0, 0]);
 	const [myX, myY] = project(...MY_CARDS);
 
 	// ---- chips you throw onto the felt ------------------------------------------------
@@ -583,8 +585,6 @@
 				</div>
 			</div>
 
-			<div class="privacy" class:on={peeking}></div>
-
 			<!-- flat overlay -->
 			<div class="overlay">
 				{#each bets as b (b.userId)}
@@ -661,6 +661,7 @@
 						style:top="{myY - 60}px"
 						onpointerdown={(e) => {
 							(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+							peekAt = toScreen([myX - 20, myY - 40]);
 							peeking = true;
 							play('peek', { volume: 0.35 });
 						}}
@@ -689,6 +690,8 @@
 		/>
 	{/if}
 </div>
+
+<div class="privacy" class:on={peeking} style:--px="{peekAt[0]}px" style:--py="{peekAt[1]}px"></div>
 
 <div class="flights">
 	{#each flights as f (f.id)}
@@ -796,17 +799,25 @@
 			0 0 26px rgba(255, 170, 40, 0.45),
 			0 3px 0 rgba(90, 50, 0, 0.5);
 	}
+	/* Peeking lifts the cards, then flips them; letting go flips them back while
+	   still lifted, then lowers them, so they never swing through the felt. */
 	.mine {
 		position: absolute;
 		transform-style: preserve-3d;
-		transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+		transition: transform 0.2s ease-out 0.22s;
 	}
 	.mine .c {
 		position: absolute;
 		width: 62px;
 		height: 87px;
 		transform-style: preserve-3d;
-		transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+		transition: transform 0.24s ease-in-out;
+	}
+	.mine.peek {
+		transition: transform 0.18s ease-out;
+	}
+	.peek .c {
+		transition-delay: 0.1s;
 	}
 	.mine .side {
 		position: absolute;
@@ -823,7 +834,7 @@
 		transform: translate(4px, -42px) rotateZ(6deg);
 	}
 	.mine.peek {
-		transform: translateZ(26px) rotateX(-30deg);
+		transform: translateZ(48px) rotateX(-30deg);
 	}
 	.peek .c1 {
 		transform: translate(-62px, -50px) rotateZ(-5deg) rotateY(180deg);
@@ -840,16 +851,18 @@
 	.shown .c2 {
 		transform: translate(4px, -42px) rotateZ(6deg) rotateY(180deg);
 	}
+	/* covers the whole screen, with a clear pool around your cards */
 	.privacy {
-		position: absolute;
+		position: fixed;
 		inset: 0;
+		z-index: 55;
 		pointer-events: none;
 		opacity: 0;
 		transition: opacity 0.2s;
 		background: radial-gradient(
-			ellipse 58% 26% at 40% 70%,
-			transparent 45%,
-			rgba(8, 3, 12, 0.62) 100%
+			circle 190px at var(--px) var(--py),
+			transparent 40%,
+			rgba(8, 3, 12, 0.72) 100%
 		);
 	}
 	.privacy.on {
@@ -961,6 +974,8 @@
 	}
 	.peekzone {
 		position: absolute;
+		outline: none;
+		-webkit-tap-highlight-color: transparent;
 		width: 132px;
 		height: 120px;
 		touch-action: none;
