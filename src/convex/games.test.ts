@@ -1,0 +1,216 @@
+/// <reference types="vite/client" />
+import { convexTest } from 'convex-test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { internal } from './_generated/api';
+import type { Id } from './_generated/dataModel';
+import schema from './schema';
+import { DEFAULT_SETTINGS } from '../lib/rules/holdem/settings';
+
+const modules = import.meta.glob(['./**/*.*s', '!./**/*.test.*s']);
+const build = { clientBuild: 1 };
+const SEED = 'ab'.repeat(32);
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+async function setup(n = 3) {
+	const t = convexTest(schema, modules);
+	const users: Id<'users'>[] = [];
+	for (let i = 0; i < n; i++)
+		users.push(await t.mutation(internal.users.createForTest, { name: `P${i}` }));
+	const { roomId, code } = await t.mutation(internal.rooms.createAsUser, {
+		asUser: users[0]!,
+		settings: { ...DEFAULT_SETTINGS, startingChips: [...DEFAULT_SETTINGS.startingChips] },
+		locked: false,
+		...build
+	});
+	await t.mutation(internal.rooms.storeSeed, { roomId, seed: SEED });
+	for (let i = 1; i < n; i++) {
+		await t.mutation(internal.rooms.joinAsUser, { asUser: users[i]!, code, ...build });
+		await t.mutation(internal.rooms.takeSeatAsUser, {
+			asUser: users[i]!,
+			roomId,
+			seat: i,
+			...build
+		});
+	}
+	return { t, users, roomId, code };
+}
+
+async function startGame(n = 3) {
+	const s = await setup(n);
+	for (const u of s.users)
+		await s.t.mutation(internal.rooms.setReadyAsUser, {
+			asUser: u,
+			roomId: s.roomId,
+			ready: true,
+			...build
+		});
+	return s;
+}
+
+describe('rooms', () => {
+	it('starts a game when everyone seated is ready', async () => {
+		const { t, users, roomId } = await startGame(3);
+		const room = await t.query(internal.rooms.getAsUser, { asUser: users[0]!, roomId });
+		expect(room?.room?.status).toBe('playing');
+		const tv = await t.query(internal.games.tableViewAsUser, { asUser: users[1]!, roomId });
+		expect(tv?.view.handNo).toBe(1);
+		expect(tv?.view.potValue).toBe(15);
+	});
+
+	it('a locked room turns away newcomers but lets members back in', async () => {
+		const { t, users, roomId, code } = await setup(2);
+		await t.run(async (ctx) => ctx.db.patch(roomId, { locked: true }));
+		const stranger = await t.mutation(internal.users.createForTest, { name: 'X' });
+		await expect(
+			t.mutation(internal.rooms.joinAsUser, { asUser: stranger, code, ...build })
+		).rejects.toThrow(/ROOM_LOCKED/);
+		await expect(
+			t.mutation(internal.rooms.joinAsUser, {
+				asUser: users[1]!,
+				code: code.toLowerCase(),
+				...build
+			})
+		).resolves.toMatchObject({ roomId });
+	});
+
+	it('rejects outdated clients', async () => {
+		const { t, users, roomId } = await setup(2);
+		vi.stubEnv('MIN_CLIENT_BUILD', '5');
+		await expect(
+			t.mutation(internal.rooms.setReadyAsUser, {
+				asUser: users[0]!,
+				roomId,
+				ready: true,
+				clientBuild: 1
+			})
+		).rejects.toThrow(/CLIENT_OUTDATED/);
+		vi.unstubAllEnvs();
+	});
+});
+
+describe('hidden information', () => {
+	it('public view has no hole cards; each seat view has only its own', async () => {
+		const { t, users, roomId } = await startGame(3);
+		const secret = await t.run(async (ctx) => {
+			const room = await ctx.db.get(roomId);
+			return (await ctx.db.get(room!.currentGameId!))!.state;
+		});
+		const tv = await t.query(internal.games.tableViewAsUser, { asUser: users[0]!, roomId });
+		const json = JSON.stringify(tv);
+		expect(json).not.toContain('"hole"');
+		expect(json).not.toContain('"deck"');
+		expect(json).not.toContain(SEED);
+		for (const u of users) {
+			const mine = await t.query(internal.games.mySeatAsUser, { asUser: u, roomId });
+			const p = secret.players.find((x: { userId: string }) => x.userId === u);
+			expect(mine?.view.hole).toEqual(p.hole);
+			for (const other of secret.players.filter((x: { userId: string }) => x.userId !== u))
+				for (const c of other.hole) expect(mine!.view.hole).not.toContain(c);
+		}
+	});
+
+	it('non-members cannot read the table', async () => {
+		const { t, roomId } = await startGame(2);
+		const stranger = await t.mutation(internal.users.createForTest, { name: 'X' });
+		expect(await t.query(internal.games.tableViewAsUser, { asUser: stranger, roomId })).toBeNull();
+		expect(await t.query(internal.games.mySeatAsUser, { asUser: stranger, roomId })).toBeNull();
+		const room = await t.query(internal.rooms.getAsUser, { asUser: stranger, roomId });
+		expect(room).toMatchObject({ error: 'NOT_A_MEMBER' });
+	});
+});
+
+describe('acting', () => {
+	it('checks the turn number and turn order', async () => {
+		const { t, users, roomId } = await startGame(3);
+		const tv = (await t.query(internal.games.tableViewAsUser, { asUser: users[0]!, roomId }))!;
+		const toAct = tv.view.toAct as Id<'users'>;
+		const other = users.find((u) => u !== toAct)!;
+		await expect(
+			t.mutation(internal.games.actAsUser, {
+				asUser: toAct,
+				roomId,
+				turnNo: tv.view.turnNo - 1,
+				intent: { kind: 'check' },
+				...build
+			})
+		).rejects.toThrow(/STALE_STATE/);
+		await expect(
+			t.mutation(internal.games.actAsUser, {
+				asUser: other,
+				roomId,
+				turnNo: tv.view.turnNo,
+				intent: { kind: 'check' },
+				...build
+			})
+		).rejects.toThrow(/NOT_YOUR_TURN/);
+		await t.mutation(internal.games.actAsUser, {
+			asUser: toAct,
+			roomId,
+			turnNo: tv.view.turnNo,
+			intent: { kind: 'bet', amount: 20 },
+			...build
+		});
+		const after = (await t.query(internal.games.tableViewAsUser, { asUser: users[0]!, roomId }))!;
+		expect(after.view.potValue).toBe(35);
+		expect(after.commits.at(-1)!.events).toContainEqual(
+			expect.objectContaining({ t: 'act', kind: 'bet', amount: 20 })
+		);
+	});
+});
+
+describe('votes and game end', () => {
+	it('a kick vote removes the player for the rest of the game', async () => {
+		const { t, users, roomId } = await startGame(3);
+		const [a, b, c] = users as [Id<'users'>, Id<'users'>, Id<'users'>];
+		await t.mutation(internal.votes.callAsUser, {
+			asUser: a,
+			roomId,
+			type: 'kick',
+			target: c,
+			...build
+		});
+		await t.mutation(internal.votes.castAsUser, { asUser: b, roomId, yes: true, ...build });
+		const room = (await t.query(internal.rooms.getAsUser, { asUser: a, roomId }))!;
+		expect(room.room!.vote!.status).toBe('passed');
+		expect(room.members!.find((m) => m.userId === c)!.seat).toBeNull();
+		await expect(
+			t.mutation(internal.rooms.takeSeatAsUser, { asUser: c, roomId, seat: 6, ...build })
+		).rejects.toThrow(/KICKED/);
+	});
+
+	it('an end vote stores results that sum to zero and returns to the lobby', async () => {
+		const { t, users, roomId } = await startGame(3);
+		const [a, b, c] = users as [Id<'users'>, Id<'users'>, Id<'users'>];
+		await t.mutation(internal.votes.callAsUser, {
+			asUser: a,
+			roomId,
+			type: 'end',
+			target: null,
+			...build
+		});
+		await t.mutation(internal.votes.castAsUser, { asUser: b, roomId, yes: true, ...build });
+		const room = (await t.query(internal.rooms.getAsUser, { asUser: c, roomId }))!;
+		expect(room.room!.status).toBe('lobby');
+		const rows = await t.run(async (ctx) => ctx.db.query('results').collect());
+		expect(rows).toHaveLength(4);
+		expect(rows.reduce((sum, r) => sum + r.net, 0)).toBe(0);
+	});
+
+	it('a lone yes vote fails at 60 seconds', async () => {
+		const { t, users, roomId } = await startGame(3);
+		await t.mutation(internal.votes.callAsUser, {
+			asUser: users[0]!,
+			roomId,
+			type: 'end',
+			target: null,
+			...build
+		});
+		vi.advanceTimersByTime(61_000);
+		await t.finishInProgressScheduledFunctions();
+		const room = (await t.query(internal.rooms.getAsUser, { asUser: users[0]!, roomId }))!;
+		expect(room.room!.vote!.status).toBe('failed');
+		expect(room.room!.status).toBe('playing');
+	});
+});
