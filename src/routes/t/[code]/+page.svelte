@@ -197,9 +197,7 @@
 					onseat={(id) => openMenu(id)}
 				/>
 			{:else}
-				<main
-					class="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-4"
-				>
+				<main class="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4">
 					<Lobby
 						roomId={r.room._id}
 						code={r.room.code}

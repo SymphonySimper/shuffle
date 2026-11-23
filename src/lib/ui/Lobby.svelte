@@ -103,26 +103,6 @@
 		{/each}
 	</div>
 
-	{#if me.seat !== null}
-		<button
-			class="ready"
-			class:on={me.ready}
-			disabled={!seedReady}
-			onclick={() => call(api.rooms.setReady, { roomId, ready: !me.ready })}
-		>
-			{!seedReady ? 'SHUFFLING…' : me.ready ? 'READY ✓' : "I'M READY"}
-		</button>
-		<p class="status">
-			{seated.length < 2
-				? 'Need at least two players.'
-				: notReady > 0
-					? `Waiting on ${notReady} to get ready.`
-					: 'Dealing…'}
-		</p>
-	{:else}
-		<p class="status big">Tap a seat to play, or just watch.</p>
-	{/if}
-
 	<div class="tools">
 		<button onclick={() => onrules('hands')}>Hands</button>
 		<button onclick={() => onrules('rules')}>Rules</button>
@@ -143,15 +123,49 @@
 				.join(', ')}
 		</p>
 	{/if}
+	<div class="bottom">
+		{#if me.seat !== null}
+			<button
+				class="ready"
+				class:on={me.ready}
+				disabled={!seedReady}
+				onclick={() => call(api.rooms.setReady, { roomId, ready: !me.ready })}
+			>
+				{!seedReady ? 'SHUFFLING…' : me.ready ? 'READY ✓' : "I'M READY"}
+			</button>
+			<p class="status">
+				{seated.length < 2
+					? 'Need at least two players.'
+					: notReady > 0
+						? `Waiting on ${notReady} to get ready.`
+						: 'Dealing…'}
+			</p>
+		{:else}
+			<p class="status big">Tap a seat to play, or just watch.</p>
+		{/if}
+	</div>
 </div>
 
 <style>
 	.lobby {
+		flex: 1 0 auto;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		gap: 14px;
-		padding: 8px 0 16px;
+		padding: 8px 0 0;
+	}
+	.bottom {
+		position: sticky;
+		bottom: 0;
+		margin-top: auto;
+		align-self: stretch;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 8px;
+		padding: 14px 0 calc(12px + env(safe-area-inset-bottom));
+		background: linear-gradient(180deg, rgba(30, 8, 48, 0), rgba(30, 8, 48, 0.92) 26px);
 	}
 	.table {
 		position: relative;

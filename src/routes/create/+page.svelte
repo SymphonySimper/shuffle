@@ -132,12 +132,14 @@
 			</div>
 		{/if}
 
-		<button class="open" disabled={!!problem || busy} onclick={create}>
-			{busy ? 'SETTING UP…' : 'OPEN THE TABLE'}
-		</button>
-		{#if problem}<p class="err">
-				{problem === 'NO_FORCED_BET' ? 'Pick an ante or blinds.' : 'Check the settings.'}
-			</p>{/if}
+		<div class="bottom">
+			{#if problem}<p class="err">
+					{problem === 'NO_FORCED_BET' ? 'Pick an ante or blinds.' : 'Check the settings.'}
+				</p>{/if}
+			<button class="open" disabled={!!problem || busy} onclick={create}>
+				{busy ? 'SETTING UP…' : 'OPEN THE TABLE'}
+			</button>
+		</div>
 	</div>
 </main>
 
@@ -146,8 +148,9 @@
 		position: relative;
 		z-index: 1;
 		max-width: 420px;
+		min-height: 100dvh;
 		margin: 0 auto;
-		padding: 14px 16px 28px;
+		padding: 14px 16px 0;
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
@@ -283,6 +286,16 @@
 		margin: 2px 0;
 		font: 700 13px var(--font-body);
 		color: rgba(255, 246, 230, 0.75);
+	}
+	.bottom {
+		position: sticky;
+		bottom: 0;
+		margin-top: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 14px 0 calc(12px + env(safe-area-inset-bottom));
+		background: linear-gradient(180deg, rgba(30, 8, 48, 0), rgba(30, 8, 48, 0.92) 26px);
 	}
 	.open {
 		height: 64px;
