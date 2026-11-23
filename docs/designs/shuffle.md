@@ -1232,6 +1232,12 @@ Convex or Vercel.
 *   **Type / Scope**: Ambient types.
 *   **Proposed Changes**: `__APP_VERSION__` declaration.
 
+##### 16a. `src/env.ts` (Create)
+
+*   **Type / Scope**: SvelteKit 3 environment variable declarations.
+*   **Proposed Changes**: Declares `PUBLIC_CONVEX_URL` as a public variable
+    resolved at build time, so a missing value fails the build.
+
 ##### 17. `src/routes/+layout.ts` (Create)
 
 *   **Type / Scope**: Route options.
