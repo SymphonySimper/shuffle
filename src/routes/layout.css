@@ -45,6 +45,26 @@ input {
 	touch-action: manipulation;
 }
 
+/* thin, themed scrollbars everywhere (sheets, lobby, long pages) */
+html {
+	color-scheme: dark;
+}
+* {
+	scrollbar-width: thin;
+	scrollbar-color: rgba(255, 207, 74, 0.45) transparent;
+}
+::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
+}
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+::-webkit-scrollbar-thumb {
+	background: rgba(255, 207, 74, 0.45);
+	border-radius: 3px;
+}
+
 @utility btn {
 	@apply rounded-2xl px-5 py-2.5 font-display tracking-wide transition-transform active:scale-95 disabled:opacity-40 disabled:active:scale-100;
 }
