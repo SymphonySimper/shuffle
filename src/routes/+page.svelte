@@ -381,7 +381,20 @@
 		align-items: center;
 		gap: 10px;
 		padding: 14px 0 calc(6px + env(safe-area-inset-bottom));
+		isolation: isolate;
+	}
+	/* the fade spans the whole screen width, not just the centred column */
+	.bottom::before {
+		content: '';
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 50%;
+		width: 100vw;
+		transform: translateX(-50%);
 		background: linear-gradient(180deg, rgba(30, 8, 48, 0), rgba(30, 8, 48, 0.92) 26px);
+		z-index: -1;
+		pointer-events: none;
 	}
 	.privacy {
 		font: 700 12px var(--font-body);

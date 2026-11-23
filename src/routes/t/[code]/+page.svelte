@@ -197,18 +197,21 @@
 					onseat={(id) => openMenu(id)}
 				/>
 			{:else}
-				<main class="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4">
-					<Lobby
-						roomId={r.room._id}
-						code={r.room.code}
-						settings={r.room.settings}
-						locked={r.room.locked}
-						seedReady={r.room.seedReady}
-						members={r.members}
-						me={r.me}
-						onrules={(t) => openRules(t)}
-					/>
-					{#if view?.phase === 'ended'}<Results {view} />{/if}
+				<!-- full screen width so the bottom bar's fade has no edges; content stays centred -->
+				<main class="bleed flex flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-4">
+					<div class="mx-auto flex w-full max-w-md flex-1 flex-col gap-4">
+						<Lobby
+							roomId={r.room._id}
+							code={r.room.code}
+							settings={r.room.settings}
+							locked={r.room.locked}
+							seedReady={r.room.seedReady}
+							members={r.members}
+							me={r.me}
+							onrules={(t) => openRules(t)}
+						/>
+						{#if view?.phase === 'ended'}<Results {view} />{/if}
+					</div>
 				</main>
 			{/if}
 		</div>
@@ -244,6 +247,10 @@
 		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
+	}
+	.bleed {
+		width: 100vw;
+		margin-left: calc(50% - 50vw);
 	}
 	.top {
 		position: relative;

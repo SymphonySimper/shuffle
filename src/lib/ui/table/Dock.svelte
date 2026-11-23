@@ -339,9 +339,23 @@
 <style>
 	.dock {
 		position: relative;
+		isolation: isolate;
 		padding: 18px 10px calc(10px + env(safe-area-inset-bottom));
-		background: linear-gradient(180deg, rgba(20, 6, 26, 0), rgba(20, 6, 26, 0.94) 22px);
 	}
+	/* the fade spans the whole screen width, not just the centred column */
+	.dock::before {
+		content: '';
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 50%;
+		width: 100vw;
+		transform: translateX(-50%);
+		background: linear-gradient(180deg, rgba(20, 6, 26, 0), rgba(20, 6, 26, 0.94) 22px);
+		z-index: -1;
+		pointer-events: none;
+	}
+
 	.row1,
 	.row2 {
 		display: flex;
