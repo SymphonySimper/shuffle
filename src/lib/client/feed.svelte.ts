@@ -1,0 +1,37 @@
+/**
+ * Replays the numbered commits the server keeps on each view. A phone that is
+ * up to date animates each new commit in order; one that missed more than the
+ * server keeps (or just loaded) jumps straight to the current view.
+ */
+import type { GameEvent } from '#lib/rules/client.ts';
+
+export interface Commit {
+	no: number;
+	at: number;
+	events: GameEvent[];
+}
+
+export class CommitFeed {
+	#lastSeen = 0;
+	#gameId: string | null = null;
+	constructor(private play: (events: GameEvent[]) => void) {}
+
+	ingest(gameId: string, commits: Commit[]) {
+		if (commits.length === 0) return;
+		const newest = commits[commits.length - 1]!.no;
+		if (gameId !== this.#gameId || this.#lastSeen === 0) {
+			this.#gameId = gameId;
+			this.#lastSeen = newest;
+			return;
+		}
+		const fresh = commits.filter((c) => c.no > this.#lastSeen);
+		if (fresh.length === 0) return;
+		if (fresh[0]!.no > this.#lastSeen + 1 && !commits.some((c) => c.no === this.#lastSeen)) {
+			// Missed too much: skip the animations.
+			this.#lastSeen = newest;
+			return;
+		}
+		for (const c of fresh) this.play(c.events);
+		this.#lastSeen = newest;
+	}
+}

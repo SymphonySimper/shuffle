@@ -158,7 +158,7 @@ Two constraints shape the solution:
  └──────────────────────────┘              │ internal action: room seed   │
                                            │ scheduler: next hand, votes, │
         imports types + display helpers    │  idle end; daily cron        │
-        from src/lib/holdem/client.ts      └──────────────┬───────────────┘
+        from src/lib/rules/client.ts      └──────────────┬───────────────┘
                                                           │ imports
                                   ┌───────────────────────▼──────────────┐
                                   │ src/lib (pure TypeScript, no Convex,  │
@@ -169,7 +169,7 @@ Two constraints shape the solution:
 ```
 
 The rule modules import nothing from Convex or Svelte. The client may import
-only `src/lib/holdem/client.ts` (types, settings defaults, rules summary,
+only `src/lib/rules/client.ts` (types, settings defaults, rules summary,
 effect tiers) and the other display helpers it names, never the reducer;
 enforced by a lint rule.
 

@@ -1,1 +1,58 @@
 @import 'tailwindcss';
+
+@theme {
+	--color-felt: #1d4a37;
+	--color-felt-dark: #123326;
+	--color-wood: #5a3720;
+	--color-wood-dark: #3a2213;
+	--color-brass: #d4a93c;
+	--color-lamp: #ffd48a;
+	--color-ink: #f6ead2;
+	--color-smoke: #1a1310;
+	--color-cherry: #c8443a;
+	--font-display: 'Georgia', 'Iowan Old Style', 'Palatino', serif;
+}
+
+html,
+body {
+	background: #120c09;
+	color: var(--color-ink);
+	-webkit-tap-highlight-color: transparent;
+	overscroll-behavior: none;
+}
+
+button,
+a,
+input {
+	touch-action: manipulation;
+}
+
+@utility btn {
+	@apply rounded-full px-5 py-2.5 font-semibold transition-transform active:scale-95 disabled:opacity-40 disabled:active:scale-100;
+}
+@utility btn-brass {
+	@apply btn bg-brass text-smoke shadow-[0_2px_0_#8a6a1c];
+}
+@utility btn-ghost {
+	@apply btn border border-ink/25 bg-black/30 text-ink;
+}
+@utility btn-red {
+	@apply btn bg-cherry text-ink shadow-[0_2px_0_#7d2520];
+}
+@utility panel {
+	@apply rounded-2xl border border-brass/25 bg-smoke/90 p-4 shadow-xl;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 1ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 1ms !important;
+	}
+}
+.low-effects .ambient {
+	animation: none !important;
+	display: none;
+}
