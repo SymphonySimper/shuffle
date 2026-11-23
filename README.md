@@ -14,15 +14,15 @@ database, including everyone's cards. Tell your table.
 
 ## Layout
 
-| Path | What lives there |
-| --- | --- |
-| `src/lib/rules/` | Pure game rules (no Convex, no Svelte): cards, evaluator, chip bank, deck derivation, votes, the Hold'em reducer and views. Browser code may import only `src/lib/rules/client.ts`. |
-| `src/convex/` | Convex schema and functions: rooms, games, votes, auth, crons. |
-| `src/lib/client/` | Browser helpers: auth wrapper, commit replay, quality, errors. |
-| `src/lib/ui/` | Svelte components: table, seats, cards, chips, dealer, action bar. |
-| `src/routes/` | Pages: home, create, `/t/[code]` room. |
-| `static/art/` | SVG art. |
-| `e2e/` | Headless Chromium smoke test. |
+| Path              | What lives there                                                                                                                                                                    |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/rules/`  | Pure game rules (no Convex, no Svelte): cards, evaluator, chip bank, deck derivation, votes, the Hold'em reducer and views. Browser code may import only `src/lib/rules/client.ts`. |
+| `src/convex/`     | Convex schema and functions: rooms, games, votes, auth, crons.                                                                                                                      |
+| `src/lib/client/` | Browser helpers: auth wrapper, commit replay, quality, errors.                                                                                                                      |
+| `src/lib/ui/`     | Svelte components: table, seats, cards, chips, dealer, action bar.                                                                                                                  |
+| `src/routes/`     | Pages: home, create, `/t/[code]` room.                                                                                                                                              |
+| `static/art/`     | SVG art.                                                                                                                                                                            |
+| `e2e/`            | Headless Chromium smoke test.                                                                                                                                                       |
 
 ## Develop
 
