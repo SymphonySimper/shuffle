@@ -59,3 +59,15 @@ deploy-convex:
     [ -n "$CONVEX_DEPLOY_KEY" ] || { echo "CONVEX_DEPLOY_KEY is empty in .env.prod"; exit 1; }
     grep -vE '^[[:space:]]*(#|$|CONVEX_DEPLOY_KEY=)' .env.prod | pnpm exec convex env set --force
     pnpm exec convex deploy
+
+# Ship main to production: checks, Convex deploy, fast-forward `release` (Vercel builds only that)
+release:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [ "$(git branch --show-current)" = main ] || { echo "Run from main"; exit 1; }
+    [ -z "$(git status --porcelain)" ] || { echo "Working tree is not clean"; exit 1; }
+    git fetch -q origin
+    [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "Push main first"; exit 1; }
+    just ci
+    just deploy-convex
+    git push origin HEAD:release

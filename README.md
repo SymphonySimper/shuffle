@@ -63,14 +63,17 @@ test plays three phone-sized players through a hand and saves screenshots to
    deployment and deploys. Rerun it after rotating a secret.
 4. **Vercel**: import the repository; Vercel detects SvelteKit and pnpm.
    Before the first build, set `PUBLIC_CONVEX_URL` to the production
-   `.convex.cloud` URL. Add the custom domain. Never set `DEV_LOGIN` on a cloud
-   Convex deployment (it is refused there anyway).
+   `.convex.cloud` URL. Add the custom domain. Set the production branch to
+   `release` (Settings → Environments → Production); `vercel.json` skips every
+   other branch, so there are no preview builds. Never set `DEV_LOGIN` on a
+   cloud Convex deployment (it is refused there anyway).
 
 ## Release checklist
 
 1. No game is running on `prod` (check `games` with status `playing`).
 2. `just ci`, and `just e2e` against `just dev-local`.
-3. `pnpm deploy:convex`, then let Vercel deploy the frontend.
+3. `just release` from an up-to-date `main`: it runs `just ci`, deploys Convex,
+   then fast-forwards `release`, the only branch Vercel builds.
 4. If old open tabs must not talk to the new backend, bump `CLIENT_BUILD` in
    `src/lib/build.ts` and set `MIN_CLIENT_BUILD` on Convex to match.
 5. On real phones (one Android, one iPhone, ideally a Moto G52): sign in,
