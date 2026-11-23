@@ -11,6 +11,7 @@
 	import { call } from '#lib/client/call.svelte.ts';
 	import { CommitFeed, type Commit } from '#lib/client/feed.svelte.ts';
 	import { quality, sampleFrames } from '#lib/client/quality.svelte.ts';
+	import { play } from '#lib/client/sound.svelte.ts';
 	import {
 		DENOMS,
 		effectTier,
@@ -180,6 +181,7 @@
 		return [u0 + landRnd() * (u1 - u0), v0 + landRnd() * (v1 - v0)];
 	}
 	function throwChip(d: number, from: DOMRect) {
+		play('throw', { volume: 0.55, delay: 260 });
 		const [u, v] = landingSpot();
 		const id = nextId++;
 		const [x, y, k] = project(u, v);
@@ -192,6 +194,7 @@
 		);
 	}
 	function takeBack(t: Tossed) {
+		play('throw', { volume: 0.35, delay: 250 });
 		tossed = tossed.filter((x) => x !== t);
 		const chip = document.querySelector<HTMLElement>(`.tray .chip[aria-label="Throw a ${t.d}"]`);
 		const r = chip?.getBoundingClientRect();
@@ -277,6 +280,7 @@
 	function handle(e: GameEvent) {
 		switch (e.t) {
 			case 'hand':
+				play('shuffle', { volume: 0.5 });
 				e.dealt.forEach((id, k) => {
 					const to: Pt =
 						id === me?.userId
@@ -284,11 +288,17 @@
 							: slotMap.has(id)
 								? (project(...slotOfPlayer(id).cards).slice(0, 2) as Pt)
 								: deckPt();
-					for (let r = 0; r < 2; r++)
-						flyStage('card', 0, deckPt(), to, (r * e.dealt.length + k) * 80, 0.8);
+					for (let r = 0; r < 2; r++) {
+						const delay = (r * e.dealt.length + k) * 80;
+						flyStage('card', 0, deckPt(), to, delay, 0.8);
+						play('deal', { volume: 0.3, delay: delay + 250 });
+					}
 				});
 				break;
 			case 'chips': {
+				if (e.reason === 'win') play('pot', { volume: 0.7, delay: 150 });
+				else if (e.reason === 'change') play('throw', { volume: 0.4, delay: 200 });
+				else play(e.reason === 'ante' ? 'throw' : 'bet', { volume: 0.45, delay: 180 });
 				const d =
 					DENOMS[
 						Math.max(
@@ -313,9 +323,18 @@
 				break;
 			}
 			case 'act':
-				if (e.allIn) confetti(30);
+				if (e.allIn) {
+					confetti(30);
+					play('allIn', { volume: 0.55 });
+					play('pot', { volume: 0.6, delay: 120 });
+				} else if (e.kind === 'fold') play('fold', { volume: 0.5 });
+				else if (e.kind === 'check') play('check', { volume: 0.6 });
+				break;
+			case 'board':
+				e.cards.forEach((_, i) => play('flip', { volume: 0.5, delay: i * 140 }));
 				break;
 			case 'win': {
+				if (e.userId === me?.userId) play('win', { volume: 0.7, delay: 300 });
 				const tier = effectTier(e);
 				if (tier === 'takeover') confetti(180);
 				else if (tier === 'moment') confetti(70);
@@ -354,6 +373,20 @@
 	};
 	const recent = useQuery(api.social.recentEmotes, () => ({ roomId }));
 	const bubbles = $derived((recent.data ?? []).filter((e) => now - e.at < 4_000));
+	let heardEmote = 0;
+	$effect(() => {
+		const latest = Math.max(0, ...(recent.data ?? []).map((e) => e.at));
+		if (heardEmote && latest > heardEmote) play('emote', { volume: 0.45 });
+		heardEmote = Math.max(heardEmote || latest || 1, latest);
+	});
+	// A chime when it becomes your turn (once per turn).
+	let chimed = -1;
+	$effect(() => {
+		if (view.toAct === me?.userId && view.turnNo !== chimed) {
+			chimed = view.turnNo;
+			play('turn', { volume: 0.5 });
+		}
+	});
 
 	async function send(intent: Intent) {
 		await call(api.games.act, { roomId, turnNo: view.turnNo, intent: intent as never });
@@ -554,6 +587,7 @@
 						onpointerdown={(e) => {
 							(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 							peeking = true;
+							play('peek', { volume: 0.35 });
 						}}
 						onpointerup={() => (peeking = false)}
 						onpointercancel={() => (peeking = false)}

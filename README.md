@@ -21,7 +21,7 @@ database, including everyone's cards. Tell your table.
 | `src/lib/client/` | Browser helpers: auth wrapper, commit replay, quality, errors.                                                                                                                      |
 | `src/lib/ui/`     | Svelte components. `table/` holds the poker table: geometry, chips, cards, seats, dock, menu, vote bar.                                                                             |
 | `src/routes/`     | Pages: home, create, `/t/[code]` room.                                                                                                                                              |
-| `static/`         | Baked textures (`art/felt.webp`, `art/wood.webp`, CC0) and the Lilita One / Nunito fonts (OFL).                                                                                     |
+| `static/`         | Baked textures (`art/`, CC0 from ambientCG), sound effects (`sfx/`, CC0 from Kenney's Casino Audio and Interface Sounds) and the Lilita One / Nunito fonts (OFL).                   |
 | `e2e/`            | Headless Chromium smoke test.                                                                                                                                                       |
 
 ## Develop

@@ -111,6 +111,19 @@ describe('hidden information', () => {
 		}
 	});
 
+	it('chip movements reach everyone; hole cards reach only their owner', async () => {
+		const { t, users, roomId } = await startGame(3);
+		// The antes of hand 1 are chip events: from each player to the pot.
+		const tv = await t.query(internal.games.tableViewAsUser, { asUser: users[1]!, roomId });
+		const events = tv!.commits.flatMap((c: { events: { t: string; to?: string }[] }) => c.events);
+		const chips = events.filter((e) => e.t === 'chips' && e.to === 'pot');
+		expect(chips.length).toBe(3);
+		expect(events.some((e) => e.t === 'hole')).toBe(false);
+		const mine = await t.query(internal.games.mySeatAsUser, { asUser: users[1]!, roomId });
+		const own = mine!.commits.flatMap((c: { events: { t: string }[] }) => c.events);
+		expect(own.filter((e) => e.t === 'hole')).toHaveLength(1);
+		expect(own.some((e) => e.t === 'chips')).toBe(false);
+	});
 	it('non-members cannot read the table', async () => {
 		const { t, roomId } = await startGame(2);
 		const stranger = await t.mutation(internal.users.createForTest, { name: 'X' });

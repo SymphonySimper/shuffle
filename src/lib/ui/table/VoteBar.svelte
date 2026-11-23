@@ -5,6 +5,8 @@
 	import { call } from '#lib/client/call.svelte.ts';
 	import type { Vote } from '#lib/rules/client.ts';
 	import Avatar from './Avatar.svelte';
+	import { onMount } from 'svelte';
+	import { play } from '#lib/client/sound.svelte.ts';
 
 	let {
 		roomId,
@@ -20,6 +22,7 @@
 		avatars: Map<string, string | null>;
 	} = $props();
 
+	onMount(() => play('vote', { volume: 0.5 }));
 	let now = $state(Date.now());
 	$effect(() => {
 		const t = setInterval(() => (now = Date.now()), 500);

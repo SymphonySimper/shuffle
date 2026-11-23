@@ -84,8 +84,11 @@ export type Intent =
 	| { kind: 'return' }
 	| { kind: 'show' };
 
-/** Who sees an event: everyone, or only one user. */
-export type GameEvent = { to?: string } & (
+/**
+ * Who sees an event: everyone, or `only` one user (hole cards). Not `to`: chip
+ * events use `to` for where the chips go.
+ */
+export type GameEvent = { only?: string } & (
 	| { t: 'hand'; handNo: number; button: number; dealt: string[] }
 	| { t: 'hole'; cards: Card[] }
 	| { t: 'chips'; from: string; to: string; chips: Chips; reason: ChipReason }

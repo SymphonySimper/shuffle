@@ -2,6 +2,7 @@ import type { FunctionArgs, FunctionReference, FunctionReturnType } from 'convex
 import { getConvexClient } from 'convex-svelte';
 import { CLIENT_BUILD } from '#lib/build.ts';
 import { errorCode, errorMessage } from './errors';
+import { play } from './sound.svelte';
 import { toast } from './toast.svelte';
 
 export const outdated = $state({ value: false });
@@ -18,7 +19,10 @@ export async function call<M extends FunctionReference<'mutation'>>(
 		} as FunctionArgs<M>);
 	} catch (e) {
 		if (errorCode(e) === 'CLIENT_OUTDATED') outdated.value = true;
-		else toast(errorMessage(e));
+		else {
+			play('error', { volume: 0.4 });
+			toast(errorMessage(e));
+		}
 		return null;
 	}
 }

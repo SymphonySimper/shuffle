@@ -60,7 +60,7 @@ export async function writeGame(
 		lastActionAt: gameAction ? now : game.lastActionAt
 	});
 
-	const publicEvents = events.filter((e) => !e.to);
+	const publicEvents = events.filter((e) => !e.only);
 	const tv = await ctx.db
 		.query('tableViews')
 		.withIndex('by_room', (q) => q.eq('roomId', room._id))
@@ -76,7 +76,7 @@ export async function writeGame(
 	for (const p of state.players) {
 		const userId = p.userId as Id<'users'>;
 		const sv = seatView(state, p.userId);
-		const mine = events.filter((e) => e.to === p.userId);
+		const mine = events.filter((e) => e.only === p.userId);
 		const existing = await ctx.db
 			.query('seatViews')
 			.withIndex('by_room_user', (q) => q.eq('roomId', room._id).eq('userId', userId))

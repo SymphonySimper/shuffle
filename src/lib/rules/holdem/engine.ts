@@ -284,7 +284,7 @@ export function startHand(state: HoldemState, deck: Card[], now: number): Result
 		order.push(cur!);
 	}
 	for (let round = 0; round < 2; round++) for (const p of order) p.hole.push(remaining.shift()!);
-	for (const p of order) events.push({ t: 'hole', cards: [...p.hole], to: p.userId });
+	for (const p of order) events.push({ t: 'hole', cards: [...p.hole], only: p.userId });
 	s.deck = remaining;
 
 	// Antes: dead money, not part of the street bet.

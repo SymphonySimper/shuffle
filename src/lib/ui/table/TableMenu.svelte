@@ -5,6 +5,7 @@
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import { call } from '#lib/client/call.svelte.ts';
 	import { quality, setLowEffects } from '#lib/client/quality.svelte.ts';
+	import { setMuted, sound } from '#lib/client/sound.svelte.ts';
 	import { SKIP_WAIT_MS, type PublicView } from '#lib/rules/client.ts';
 	import Avatar from './Avatar.svelte';
 
@@ -199,6 +200,14 @@
 		{/if}
 	{/if}
 
+	<label class="fx">
+		<input
+			type="checkbox"
+			checked={!sound.muted}
+			onchange={(e) => setMuted(!e.currentTarget.checked)}
+		/>
+		Sound effects
+	</label>
 	<label class="fx">
 		<input
 			type="checkbox"
