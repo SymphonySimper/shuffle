@@ -81,6 +81,8 @@
 		{/if}
 		<button class="text-sm text-ink/50 underline" onclick={() => auth.signOut()}>Sign out</button>
 	{/if}
+
+	<a class="mt-auto text-xs text-ink/40 underline" href="/privacy">Privacy</a>
 </main>
 
 <style>
