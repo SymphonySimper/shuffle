@@ -340,7 +340,7 @@
 	.dock {
 		position: relative;
 		isolation: isolate;
-		padding: 18px 10px calc(10px + env(safe-area-inset-bottom));
+		padding: 18px 10px calc(22px + env(safe-area-inset-bottom));
 	}
 	/* the fade spans the whole screen width, not just the centred column */
 	.dock::before {
@@ -430,6 +430,7 @@
 		border-color: rgba(255, 110, 125, 0.7);
 	}
 	.me {
+		position: relative;
 		width: 56px;
 		display: flex;
 		flex-direction: column;
@@ -455,11 +456,16 @@
 	.waiting .tray {
 		opacity: 0.4;
 	}
+	/* Out of the flow, in space the dock always keeps, so showing the hand name
+	   (while peeking) or a debt never changes the dock's height or moves the table. */
 	.me em {
+		position: absolute;
+		top: calc(100% + 3px);
+		left: 50%;
+		transform: translateX(-50%);
 		font: 800 10px/1.2 var(--font-body);
 		font-style: normal;
 		color: rgba(255, 246, 230, 0.8);
-		margin-top: 3px;
 		white-space: nowrap;
 	}
 	.me em.debt {
