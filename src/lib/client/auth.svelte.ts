@@ -4,7 +4,7 @@
  * to Google and comes back to the page it started on with a one-time code.
  */
 import { AuthClient, defaultStorage } from '@convex-dev/auth/browser';
-import type { ConvexClient } from 'convex/browser';
+import { ConvexHttpClient, type ConvexClient } from 'convex/browser';
 import { api } from '#convex/_generated/api.js';
 
 const CODE_PARAM = 'convexAuthCode';
@@ -18,14 +18,19 @@ export function createAuth(convex: ConvexClient, url: string) {
 		starting: false,
 		error: null as string | null
 	});
+	// Refreshing must not go through `convex`: while the access token is being
+	// refreshed, Convex pauses that connection until it gets the new token, so a
+	// refresh sent over it would wait for itself forever (the page stays on
+	// "Shuffling…"). A separate HTTP client has no such wait.
+	const http = new ConvexHttpClient(url);
 	const client = new AuthClient({
 		mode: 'spa',
 		storage: defaultStorage(),
 		storageNamespace: url,
 		authApi: {
-			refreshSession: (refreshToken) => convex.mutation(api.auth.refreshSession, { refreshToken }),
+			refreshSession: (refreshToken) => http.mutation(api.auth.refreshSession, { refreshToken }),
 			signOut: async (refreshToken) => {
-				await convex.mutation(api.auth.signOut, { refreshToken });
+				await http.mutation(api.auth.signOut, { refreshToken });
 			}
 		}
 	});

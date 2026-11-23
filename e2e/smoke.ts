@@ -127,6 +127,22 @@ try {
 	await alice.screenshot({ path: `${SHOTS}/6-menu.png` });
 	await alice.getByRole('button', { name: 'Rules' }).click();
 	await alice.screenshot({ path: `${SHOTS}/7-rules.png` });
+
+	// Regression: an expired access token on reload must refresh, not hang on "Shuffling…".
+	await alice.evaluate(() => {
+		const k = Object.keys(localStorage).find((x) => x.startsWith('__convexAuthJWT'))!;
+		const [h, body, sig] = localStorage.getItem(k)!.split('.');
+		const claims = JSON.parse(atob(body!.replace(/-/g, '+').replace(/_/g, '/')));
+		claims.exp = Math.floor(Date.now() / 1000) - 60;
+		const enc = btoa(JSON.stringify(claims))
+			.replace(/=+$/, '')
+			.replace(/\+/g, '-')
+			.replace(/\//g, '_');
+		localStorage.setItem(k, [h, enc, sig].join('.'));
+	});
+	await alice.reload();
+	await alice.getByRole('button', { name: 'Menu' }).waitFor({ timeout: 15_000 });
+	step('an expired session refreshed on reload');
 } catch (e) {
 	errors.push(`test: ${(e as Error).message}`);
 } finally {
