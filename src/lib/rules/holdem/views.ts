@@ -5,6 +5,7 @@
  */
 import type { Card } from '../cards';
 import { valueOf, type Chips } from '../chips';
+import { describeHolding } from '../evaluator';
 import { legalActions, type LegalActions } from './engine';
 import { loanCap, startingStack } from './settings';
 import type { HandResult, HoldemState, Phase, SeatStatus, Settings } from './types';
@@ -23,6 +24,10 @@ export interface PublicPlayer {
 	allIn: boolean;
 	/** Cards shown at showdown, else null. */
 	shown: Card[] | null;
+	/** Name of the shown hand, such as "Kings and nines". */
+	shownName: string | null;
+	/** The five cards that made the shown hand. */
+	shownBest: Card[] | null;
 }
 
 export interface PublicView {
@@ -48,13 +53,15 @@ export interface PublicView {
 export interface SeatView {
 	userId: string;
 	hole: Card[];
+	/** What the player holds right now, for the peek hint. Computed here, never in the browser. */
+	holding: string | null;
 	legal: LegalActions | null;
 	loan: { canBorrow: boolean; cap: number; debt: number; available: number };
 }
 
 export function publicView(s: HoldemState): PublicView {
 	const revealed = new Map(
-		s.phase === 'between' ? (s.lastHand?.revealed ?? []).map((r) => [r.userId, r.cards]) : []
+		s.phase === 'between' ? (s.lastHand?.revealed ?? []).map((r) => [r.userId, r]) : []
 	);
 	return {
 		gameNo: s.gameNo,
@@ -81,7 +88,11 @@ export function publicView(s: HoldemState): PublicView {
 			inHand: p.inHand,
 			folded: p.folded,
 			allIn: p.allIn,
-			shown: revealed.get(p.userId) ?? null
+			shown: revealed.get(p.userId)?.cards ?? null,
+			shownName: revealed.has(p.userId)
+				? describeHolding(revealed.get(p.userId)!.cards, s.board)
+				: null,
+			shownBest: revealed.get(p.userId)?.best.length === 5 ? revealed.get(p.userId)!.best : null
 		})),
 		lastHand: s.lastHand,
 		settings: s.settings,
@@ -99,6 +110,7 @@ export function seatView(s: HoldemState, userId: string): SeatView | null {
 	return {
 		userId,
 		hole: [...p.hole],
+		holding: p.inHand && !p.folded ? describeHolding(p.hole, s.board) : null,
 		legal: legalActions(s, userId),
 		loan: { canBorrow, cap, debt: p.debt, available: Math.max(0, cap - p.debt) }
 	};

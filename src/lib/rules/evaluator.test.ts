@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cardName, parseCards } from './cards';
-import { bestHand, compareScores } from './evaluator';
+import { bestHand, compareScores, describeHand, describeHolding } from './evaluator';
 
 const cat = (s: string) => bestHand(parseCards(s)).category;
 const cmp = (a: string, b: string) =>
@@ -48,5 +48,24 @@ describe('bestHand', () => {
 
 	it('rejects wrong card counts', () => {
 		expect(() => bestHand(parseCards('Ah Kh Qh Jh'))).toThrow();
+	});
+});
+
+describe('describeHand', () => {
+	const name = (s: string) => describeHand(bestHand(parseCards(s)));
+	it('names each category in plain English', () => {
+		expect(name('Kc 7d Ks 9h 4c 9d 2s')).toBe('Kings and nines');
+		expect(name('Qs Qh Qd 2c 2s')).toBe('Queens full of twos');
+		expect(name('Kc 7d Ks 9h 4c')).toBe('Pair of kings');
+		expect(name('Ah 2d 3c 4s 5h')).toBe('Straight, five high');
+		expect(name('Ah Kh Qh Jh Th')).toBe('Royal flush');
+		expect(name('As Jd 8c 6h 3s')).toBe('Ace high');
+		expect(name('6s 6d 6c 6h 3s')).toBe('Four sixes');
+	});
+	it('describes hole cards before the flop', () => {
+		expect(describeHolding(parseCards('Kc Kd'), [])).toBe('Pocket kings');
+		expect(describeHolding(parseCards('7d Kc'), [])).toBe('King-seven');
+		expect(describeHolding(parseCards('7d Kc'), parseCards('Ks 9h 4c'))).toBe('Pair of kings');
+		expect(describeHolding([], [])).toBeNull();
 	});
 });

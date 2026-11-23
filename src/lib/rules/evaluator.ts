@@ -111,3 +111,57 @@ export function bestHand(cards: Card[]): HandValue {
 					}
 	return best!;
 }
+
+const RANK_WORD: Record<number, [string, string]> = {
+	2: ['two', 'twos'],
+	3: ['three', 'threes'],
+	4: ['four', 'fours'],
+	5: ['five', 'fives'],
+	6: ['six', 'sixes'],
+	7: ['seven', 'sevens'],
+	8: ['eight', 'eights'],
+	9: ['nine', 'nines'],
+	10: ['ten', 'tens'],
+	11: ['jack', 'jacks'],
+	12: ['queen', 'queens'],
+	13: ['king', 'kings'],
+	14: ['ace', 'aces']
+};
+const one = (r: number) => RANK_WORD[r]![0];
+const many = (r: number) => RANK_WORD[r]![1];
+const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+
+/** Plain-English name of a made hand, such as "Kings and nines" or "Queens full of twos". */
+export function describeHand(v: HandValue): string {
+	const [, a = 0, b = 0] = v.score;
+	switch (v.category) {
+		case 'highCard':
+			return `${cap(one(a))} high`;
+		case 'pair':
+			return `Pair of ${many(a)}`;
+		case 'twoPair':
+			return `${cap(many(a))} and ${many(b)}`;
+		case 'threeOfAKind':
+			return `Three ${many(a)}`;
+		case 'straight':
+			return `Straight, ${one(a)} high`;
+		case 'flush':
+			return `Flush, ${one(a)} high`;
+		case 'fullHouse':
+			return `${cap(many(a))} full of ${many(b)}`;
+		case 'fourOfAKind':
+			return `Four ${many(a)}`;
+		case 'straightFlush':
+			return `Straight flush, ${one(a)} high`;
+		case 'royalFlush':
+			return 'Royal flush';
+	}
+}
+
+/** What a player holds right now: the best hand once the flop is out, else the hole cards. */
+export function describeHolding(hole: Card[], board: Card[]): string | null {
+	if (hole.length !== 2) return null;
+	if (board.length >= 3) return describeHand(bestHand([...hole, ...board]));
+	const [x, y] = hole.map(rankOf).sort((p, q) => q - p) as [number, number];
+	return x === y ? `Pocket ${many(x)}` : `${cap(one(x))}-${one(y)}`;
+}
