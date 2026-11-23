@@ -191,7 +191,7 @@
 		return [u0 + landRnd() * (u1 - u0), v0 + landRnd() * (v1 - v0)];
 	}
 	function throwChip(d: number, from: DOMRect) {
-		play('throw', { volume: 0.55, delay: 260 });
+		play('throw', { volume: 0.7, delay: FLY_MS - 40 });
 		const [u, v] = landingSpot();
 		const id = nextId++;
 		const [x, y, k] = project(u, v);
@@ -210,7 +210,7 @@
 		return r ? [r.left + r.width / 2, r.top + r.height / 2] : null;
 	}
 	function takeBack(t: Tossed) {
-		play('throw', { volume: 0.35, delay: 250 });
+		play('throw', { volume: 0.5, delay: FLY_MS - 40 });
 		tossed = tossed.filter((x) => x !== t);
 		const chip = document.querySelector<HTMLElement>(`.tray .chip[aria-label="Throw a ${t.d}"]`);
 		const r = chip?.getBoundingClientRect();
@@ -228,16 +228,29 @@
 		to: Pt;
 		endScale: number;
 		delay: number;
+		/** Final rotation (cards land at the seat's angle). */
+		rot?: number;
 		done?: () => void;
 	}
 	let flights = $state<Flight[]>([]);
+	const FLY_MS = quality.low ? 180 : 340;
+	/** Flop cards turn over one after another, this far apart. */
+	const FLIP_GAP = 140;
+	/** The deck riffles for this long, then cards go out one at a time. */
+	const SHUFFLE_MS = quality.low ? 300 : 950;
+	const DEAL_GAP = quality.low ? 60 : 110;
+	let shuffling = $state(false);
+	/** While a deal is animating: how many cards have reached each player. */
+	let dealing = $state<{ hand: number; landed: Record<string, number> } | null>(null);
+	const cardsShown = (userId: string) =>
+		dealing && dealing.hand === view.handNo ? (dealing.landed[userId] ?? 0) : 2;
 	function flyFlat(d: number, from: Pt, to: Pt, endScale: number, done?: () => void, delay = 0) {
 		flights.push({ id: nextId++, kind: 'chip', d, from, to, endScale, delay, done });
 	}
 	function flight(node: HTMLElement, f: Flight) {
 		const dx = f.to[0] - f.from[0];
 		const dy = f.to[1] - f.from[1];
-		const spin = f.kind === 'chip' ? 360 : 0;
+		const spin = f.kind === 'chip' ? 360 : (f.rot ?? 0);
 		const a = node.animate(
 			[
 				{ transform: 'translate(-50%,-50%) scale(1) rotate(0deg)' },
@@ -246,11 +259,11 @@
 					offset: 0.6
 				},
 				{
-					transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${f.endScale}, ${f.endScale * (f.kind === 'chip' ? 0.72 : 1)}) rotate(${spin}deg)`
+					transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${f.endScale}, ${f.endScale * 0.72}) rotate(${spin}deg)`
 				}
 			],
 			{
-				duration: quality.low ? 180 : 340,
+				duration: FLY_MS,
 				delay: f.delay,
 				easing: 'cubic-bezier(.3,.7,.4,1)',
 				fill: 'both'
@@ -295,26 +308,61 @@
 	};
 	function handle(e: GameEvent) {
 		switch (e.t) {
-			case 'hand':
-				play('shuffle', { volume: 0.5 });
-				e.dealt.forEach((id, k) => {
-					const to: Pt =
-						id === me?.userId
-							? [myX, myY]
-							: slotMap.has(id)
-								? (project(...slotOfPlayer(id).cards).slice(0, 2) as Pt)
-								: deckPt();
-					for (let r = 0; r < 2; r++) {
-						const delay = (r * e.dealt.length + k) * 80;
-						flyStage('card', 0, deckPt(), to, delay, 0.8);
-						play('deal', { volume: 0.3, delay: delay + 250 });
+			case 'hand': {
+				// Riffle the deck, then deal one card at a time, twice round, in order.
+				const hand = e.handNo;
+				dealing = { hand, landed: {} };
+				shuffling = true;
+				play('shuffle', { volume: 0.8 });
+				setTimeout(() => (shuffling = false), SHUFFLE_MS);
+				if (!stageEl) break;
+				const from = toScreen(deckPt());
+				let n = 0;
+				for (let r = 0; r < 2; r++)
+					for (const id of e.dealt) {
+						const delay = SHUFFLE_MS + n++ * DEAL_GAP;
+						let target: Pt, rot: number, size: number;
+						if (id === me?.userId) {
+							// the centres of your two cards (see .c1 / .c2)
+							const [x, y, k] = project(MY_CARDS[0] + (r ? 35 : -35), MY_CARDS[1]);
+							target = [x, y];
+							rot = r ? 6 : -7;
+							size = (62 / 34) * k;
+						} else if (slotMap.has(id)) {
+							const sl = slotOfPlayer(id);
+							const [x, y, k] = project(sl.cards[0] + (r ? 6 : -6), sl.cards[1] - (r ? 2 : 0));
+							target = [x, y];
+							rot = sl.rot + (r ? 6 : -6);
+							size = k;
+						} else continue;
+						flights.push({
+							id: nextId++,
+							kind: 'card',
+							d: 0,
+							from,
+							to: toScreen(target),
+							endScale: size * scale,
+							rot,
+							delay,
+							done: () => {
+								if (dealing?.hand === hand) dealing.landed[id] = (dealing.landed[id] ?? 0) + 1;
+							}
+						});
+						play('deal', { volume: 0.7, delay });
 					}
-				});
+				setTimeout(
+					() => {
+						if (dealing?.hand === hand) dealing = null;
+					},
+					SHUFFLE_MS + n * DEAL_GAP + FLY_MS + 150
+				);
 				break;
+			}
 			case 'chips': {
-				if (e.reason === 'win') play('pot', { volume: 0.7, delay: 150 });
-				else if (e.reason === 'change') play('throw', { volume: 0.4, delay: 200 });
-				else play(e.reason === 'ante' ? 'throw' : 'bet', { volume: 0.45, delay: 180 });
+				// Chips sound when they land, at the end of their flight.
+				if (e.reason === 'win') play('pot', { volume: 0.8, delay: 60 });
+				else if (e.reason === 'change') play('throw', { volume: 0.55, delay: FLY_MS - 40 });
+				else play(e.reason === 'ante' ? 'throw' : 'bet', { volume: 0.7, delay: FLY_MS - 40 });
 				const fromSpot = e.from === 'pot' ? POT_PILE : e.from === 'dealer' ? DECK : null;
 				const toSpot = e.to === 'pot' ? POT_PILE : e.to === 'dealer' ? DECK : null;
 				// Your own chips: thrown chips slide forward from where they lay; otherwise
@@ -402,16 +450,16 @@
 			case 'act':
 				if (e.allIn) {
 					confetti(30);
-					play('allIn', { volume: 0.55 });
-					play('pot', { volume: 0.6, delay: 120 });
-				} else if (e.kind === 'fold') play('fold', { volume: 0.5 });
-				else if (e.kind === 'check') play('check', { volume: 0.6 });
+					play('allIn', { volume: 0.8 });
+					play('pot', { volume: 0.7, delay: 120 });
+				} else if (e.kind === 'fold') play('fold', { volume: 0.75 });
+				else if (e.kind === 'check') play('check', { volume: 0.8 });
 				break;
 			case 'board':
-				e.cards.forEach((_, i) => play('flip', { volume: 0.5, delay: i * 140 }));
+				e.cards.forEach((_, i) => play('flip', { volume: 0.75, delay: i * FLIP_GAP }));
 				break;
 			case 'win': {
-				if (e.userId === me?.userId) play('win', { volume: 0.7, delay: 300 });
+				if (e.userId === me?.userId) play('win', { volume: 0.8, delay: 300 });
 				const tier = effectTier(e);
 				if (tier === 'takeover') confetti(180);
 				else if (tier === 'moment') confetti(70);
@@ -453,7 +501,7 @@
 	let heardEmote = 0;
 	$effect(() => {
 		const latest = Math.max(0, ...(recent.data ?? []).map((e) => e.at));
-		if (heardEmote && latest > heardEmote) play('emote', { volume: 0.45 });
+		if (heardEmote && latest > heardEmote) play('emote', { volume: 0.7 });
 		heardEmote = Math.max(heardEmote || latest || 1, latest);
 	});
 	// A chime when it becomes your turn (once per turn).
@@ -461,7 +509,7 @@
 	$effect(() => {
 		if (view.toAct === me?.userId && view.turnNo !== chimed) {
 			chimed = view.turnNo;
-			play('turn', { volume: 0.5 });
+			play('turn', { volume: 0.8 });
 		}
 	});
 
@@ -485,10 +533,31 @@
 					<div class="rail"></div>
 					<div class="velvet"></div>
 					<div class="plane">
-						<!-- deck -->
-						{#each [0, 1, 2] as i (i)}
-							<PCard card={null} w={40} u={DECK[0] + i * 2} v={DECK[1] - i * 3} rot={i * 3} />
-						{/each}
+						<!-- deck: riffles at the start of a hand -->
+						{#if shuffling}
+							{#each [0, 1, 2] as i (i)}
+								<div
+									class="riffle l"
+									style:left="{DECK[0]}px"
+									style:top="{DECK[1]}px"
+									style:--i={i}
+								>
+									<PCard card={null} w={40} />
+								</div>
+								<div
+									class="riffle r"
+									style:left="{DECK[0]}px"
+									style:top="{DECK[1]}px"
+									style:--i={i}
+								>
+									<PCard card={null} w={40} />
+								</div>
+							{/each}
+						{:else}
+							{#each [0, 1, 2] as i (i)}
+								<PCard card={null} w={40} u={DECK[0] + i * 2} v={DECK[1] - i * 3} rot={i * 3} />
+							{/each}
+						{/if}
 						<!-- board -->
 						{#each BOARD as [u, v], i (i)}
 							{#if view.board[i] !== undefined}
@@ -497,6 +566,7 @@
 									card={c}
 									{u}
 									{v}
+									enter={i < 3 ? i * FLIP_GAP : 0}
 									win={cardState(c) === 'win'}
 									lose={cardState(c) === 'lose'}
 								/>
@@ -542,8 +612,18 @@
 										/>
 									{/each}
 								{:else if handLive || view.phase === 'between'}
-									<PCard card={null} w={34} u={s.cards[0] - 6} v={s.cards[1]} rot={s.rot - 6} />
-									<PCard card={null} w={34} u={s.cards[0] + 6} v={s.cards[1] - 2} rot={s.rot + 6} />
+									{#if cardsShown(p.userId) > 0}
+										<PCard card={null} w={34} u={s.cards[0] - 6} v={s.cards[1]} rot={s.rot - 6} />
+									{/if}
+									{#if cardsShown(p.userId) > 1}
+										<PCard
+											card={null}
+											w={34}
+											u={s.cards[0] + 6}
+											v={s.cards[1] - 2}
+											rot={s.rot + 6}
+										/>
+									{/if}
 								{/if}
 							{/if}
 						{/each}
@@ -567,17 +647,19 @@
 								style:top="{MY_CARDS[1]}px"
 							>
 								{#each seat.hole as c, i (c)}
-									<div class="c c{i + 1}">
-										<div class="side back"><PCard card={null} w={62} /></div>
-										<div class="side front">
-											<PCard
-												card={c}
-												w={62}
-												win={cardState(c) === 'win'}
-												lose={cardState(c) === 'lose'}
-											/>
+									{#if cardsShown(me.userId) > i}
+										<div class="c c{i + 1}">
+											<div class="side back"><PCard card={null} w={62} /></div>
+											<div class="side front">
+												<PCard
+													card={c}
+													w={62}
+													win={cardState(c) === 'win'}
+													lose={cardState(c) === 'lose'}
+												/>
+											</div>
 										</div>
-									</div>
+									{/if}
 								{/each}
 							</div>
 						{/if}
@@ -663,7 +745,7 @@
 							(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 							peekAt = toScreen([myX - 20, myY - 40]);
 							peeking = true;
-							play('peek', { volume: 0.35 });
+							play('peek', { volume: 0.5 });
 						}}
 						onpointerup={() => (peeking = false)}
 						onpointercancel={() => (peeking = false)}
@@ -777,6 +859,40 @@
 		position: absolute;
 		inset: 0;
 		transform-style: preserve-3d;
+	}
+	.riffle {
+		position: absolute;
+		width: 40px;
+		margin: -28px 0 0 -20px;
+		animation: riffle-l 0.475s ease-in-out 2;
+		animation-delay: calc(var(--i) * 30ms);
+	}
+	.riffle.r {
+		animation-name: riffle-r;
+	}
+	@keyframes riffle-l {
+		0% {
+			transform: translate(0, calc(var(--i) * -3px));
+		}
+		35%,
+		55% {
+			transform: translate(-26px, calc(var(--i) * -2px + 4px)) rotate(-12deg);
+		}
+		100% {
+			transform: translate(0, calc(var(--i) * -3px));
+		}
+	}
+	@keyframes riffle-r {
+		0% {
+			transform: translate(0, calc(var(--i) * -3px - 1px));
+		}
+		35%,
+		55% {
+			transform: translate(26px, calc(var(--i) * -2px + 4px)) rotate(12deg);
+		}
+		100% {
+			transform: translate(0, calc(var(--i) * -3px - 1px));
+		}
 	}
 	.slot {
 		position: absolute;

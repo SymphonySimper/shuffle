@@ -13,7 +13,8 @@
 		v,
 		rot = 0,
 		win = false,
-		lose = false
+		lose = false,
+		enter
 	}: {
 		card: Card | null;
 		w?: number;
@@ -22,6 +23,8 @@
 		rot?: number;
 		win?: boolean;
 		lose?: boolean;
+		/** Flip in when it appears, after this many ms (board cards). */
+		enter?: number;
 	} = $props();
 
 	const SUIT = { c: '♣', d: '♦', h: '♥', s: '♠' } as const;
@@ -39,6 +42,9 @@
 	class:back={card === null}
 	class:win
 	class:lose
+	class:enter={enter !== undefined && placed}
+	style:--rot="{rot}deg"
+	style:--delay="{enter ?? 0}ms"
 	style:--w="{w}px"
 	style:left={placed ? `${u}px` : undefined}
 	style:top={placed ? `${v}px` : undefined}
@@ -132,6 +138,20 @@
 			0 0 0 2px #ffd23a,
 			0 0 16px 5px rgba(255, 205, 60, 0.8),
 			0 5px 9px rgba(0, 0, 0, 0.4);
+	}
+	.enter {
+		animation: flip-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
+		animation-delay: var(--delay);
+	}
+	@keyframes flip-in {
+		from {
+			transform: translate(-50%, -50%) rotate(var(--rot)) rotateY(90deg) scale(1.15);
+			opacity: 0;
+		}
+		to {
+			transform: translate(-50%, -50%) rotate(var(--rot));
+			opacity: 1;
+		}
 	}
 	.lose {
 		filter: brightness(0.55) saturate(0.6);
