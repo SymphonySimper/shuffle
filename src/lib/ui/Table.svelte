@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
 	import { useQuery } from 'convex-svelte';
+	import { untrack } from 'svelte';
 	import { api } from '#convex/_generated/api.js';
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import { call } from '#lib/client/call.svelte.ts';
@@ -24,7 +25,7 @@
 		type SeatView
 	} from '#lib/rules/client.ts';
 	import ChipPile from './table/ChipPile.svelte';
-	import { CHIP_COLOR, looksLike, pilesAround, seeded } from './table/chips';
+	import { chipList, CHIP_COLOR, looksLike, pilesAround, seeded } from './table/chips';
 	import Dock from './table/Dock.svelte';
 	import {
 		BOARD,
@@ -162,13 +163,20 @@
 		v: number;
 	}
 	let tossed = $state<Tossed[]>([]);
+	/** Chips that were on the felt when your turn ended, for the bet animation. */
+	let committed: { at: number; chips: Tossed[] } | null = null;
 	let nextId = 1;
 	const staged = $derived(
 		DENOMS.map((d) => tossed.filter((t) => t.d === d).length) as unknown as Chips
 	);
 	$effect(() => {
 		void view.turnNo;
-		tossed = [];
+		// Keep where the thrown chips lay: the bet event that follows slides them in.
+		// Read and clear without tracking `tossed`, or this effect would re-run itself.
+		untrack(() => {
+			if (tossed.length) committed = { at: Date.now(), chips: tossed };
+			tossed = [];
+		});
 	});
 	let landRnd = seeded(11);
 	function landingSpot(): Pt {
@@ -192,6 +200,12 @@
 			(30 / 46) * k * scale,
 			() => tossed.push({ id, d, u, v })
 		);
+	}
+	/** Screen centre of the tray chip of one denomination (in the dock). */
+	function trayChip(d: number): Pt | null {
+		const el = document.querySelector<HTMLElement>(`.tray .chip[aria-label="Throw a ${d}"]`);
+		const r = el?.getBoundingClientRect();
+		return r ? [r.left + r.width / 2, r.top + r.height / 2] : null;
 	}
 	function takeBack(t: Tossed) {
 		play('throw', { volume: 0.35, delay: 250 });
@@ -299,6 +313,69 @@
 				if (e.reason === 'win') play('pot', { volume: 0.7, delay: 150 });
 				else if (e.reason === 'change') play('throw', { volume: 0.4, delay: 200 });
 				else play(e.reason === 'ante' ? 'throw' : 'bet', { volume: 0.45, delay: 180 });
+				const fromSpot = e.from === 'pot' ? POT_PILE : e.from === 'dealer' ? DECK : null;
+				const toSpot = e.to === 'pot' ? POT_PILE : e.to === 'dealer' ? DECK : null;
+				// Your own chips: thrown chips slide forward from where they lay; otherwise
+				// they come out of (or go back into) your tray, never from a corner.
+				if (me && e.from === me.userId && toSpot && stageEl) {
+					const dest = toScreen(
+						project(...(e.reason === 'bet' ? betSpot(e.from) : toSpot)).slice(0, 2) as Pt
+					);
+					const thrown = committed && Date.now() - committed.at < 4000 ? committed.chips : null;
+					committed = null;
+					if (thrown) {
+						thrown.forEach((t, i) => {
+							const [x, y, k] = project(t.u, t.v);
+							flights.push({
+								id: nextId++,
+								kind: 'chip',
+								d: t.d,
+								from: toScreen([x, y]),
+								to: dest,
+								endScale: (30 / 40) * k * scale,
+								delay: i * 40
+							});
+						});
+					} else {
+						chipList(e.chips)
+							.slice(0, 5)
+							.forEach((d, i) => {
+								const r = trayChip(d);
+								if (r)
+									flights.push({
+										id: nextId++,
+										kind: 'chip',
+										d,
+										from: r,
+										to: dest,
+										endScale: 0.75 * scale,
+										delay: i * 60
+									});
+							});
+					}
+					break;
+				}
+				if (me && e.to === me.userId && stageEl) {
+					const src = fromSpot
+						? toScreen(project(...fromSpot).slice(0, 2) as Pt)
+						: toScreen(avatarAt(e.from));
+					chipList(e.chips)
+						.slice(0, 5)
+						.forEach((d, i) => {
+							const r = trayChip(d);
+							if (r)
+								flights.push({
+									id: nextId++,
+									kind: 'chip',
+									d,
+									from: src,
+									to: r,
+									endScale: 1,
+									delay: i * 60
+								});
+						});
+					break;
+				}
 				const d =
 					DENOMS[
 						Math.max(
@@ -306,11 +383,9 @@
 							e.chips.findLastIndex((n) => n > 0)
 						)
 					]!;
-				const from = e.from === 'pot' ? POT_PILE : e.from === 'dealer' ? DECK : null;
-				const to = e.to === 'pot' ? POT_PILE : e.to === 'dealer' ? DECK : null;
-				const a: Pt = from ? (project(...from).slice(0, 2) as Pt) : avatarAt(e.from);
-				const b: Pt = to
-					? (project(...(e.reason === 'bet' ? betSpot(e.from) : to)).slice(0, 2) as Pt)
+				const a: Pt = fromSpot ? (project(...fromSpot).slice(0, 2) as Pt) : avatarAt(e.from);
+				const b: Pt = toSpot
+					? (project(...(e.reason === 'bet' ? betSpot(e.from) : toSpot)).slice(0, 2) as Pt)
 					: avatarAt(e.to);
 				const n = Math.min(
 					5,
@@ -389,8 +464,8 @@
 	});
 
 	async function send(intent: Intent) {
+		// Thrown chips stay on the felt until the server's bet event slides them in.
 		await call(api.games.act, { roomId, turnNo: view.turnNo, intent: intent as never });
-		tossed = [];
 	}
 	const sceneStyle = `perspective:${PERSPECTIVE}px;perspective-origin:${ORIGIN_X}px ${ORIGIN_Y}px`;
 	const tableStyle = `top:${TABLE_TOP}px;width:${TW}px;height:${TH}px;margin:${-TH / 2}px 0 0 ${-TW / 2}px;transform:rotateX(${TILT_DEG}deg)`;
