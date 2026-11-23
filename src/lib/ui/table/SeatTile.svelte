@@ -1,7 +1,6 @@
 <!-- An opponent around the rail: avatar, nameplate, and state shown as visual cues only. -->
 <script lang="ts">
 	import Avatar from './Avatar.svelte';
-	import Fire from './Fire.svelte';
 
 	let {
 		x,
@@ -47,7 +46,6 @@
 	aria-label={name}
 >
 	<div class="tile">
-		{#if allIn}<Fire />{/if}
 		<div class="ring"><Avatar {name} {userId} {photo} /></div>
 		{#if idle}<span class="zz">z z</span>{/if}
 	</div>

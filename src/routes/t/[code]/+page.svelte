@@ -118,18 +118,20 @@
 					/>
 				{/if}
 			</div>
-			<button class="ib" aria-label="Share the room code" onclick={() => (showCode = !showCode)}>
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="#ffcf4a"
-					stroke-width="2.4"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				>
-					<path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5" />
-				</svg>
-			</button>
+			{#if r.room.vote?.status !== 'open'}
+				<button class="ib" aria-label="Share the room code" onclick={() => (showCode = !showCode)}>
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="#ffcf4a"
+						stroke-width="2.4"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					>
+						<path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5" />
+					</svg>
+				</button>
+			{/if}
 			<button class="ib" aria-label="Menu" onclick={() => openMenu()}>
 				<svg
 					viewBox="0 0 24 24"

@@ -50,6 +50,7 @@
 		type Pt
 	} from './table/geometry';
 	import PCard from './table/PCard.svelte';
+	import Fire from './table/Fire.svelte';
 	import SeatTile from './table/SeatTile.svelte';
 
 	let {
@@ -490,6 +491,11 @@
 					)}
 					<div class="dealerbtn" style:left="{x}px" style:top="{y}px">D</div>
 				{/if}
+				<!-- fire sits on its own layer: it blends with the table behind it -->
+				{#each others.filter((p) => p.allIn && handLive) as p (p.userId)}
+					{@const [ax, ay] = avatarAt(p.userId)}
+					<div class="firepos" style:left="{ax}px" style:top="{ay - 15}px"><Fire /></div>
+				{/each}
 				{#each others as p (p.userId)}
 					{@const [ax, ay] = avatarAt(p.userId)}
 					<SeatTile
@@ -828,6 +834,12 @@
 		font: 14px var(--font-chunky);
 		white-space: nowrap;
 		animation: pop 0.25s ease-out;
+		pointer-events: none !important;
+	}
+	.firepos {
+		position: absolute;
+		width: 0;
+		height: 0;
 		pointer-events: none !important;
 	}
 	.hit {
