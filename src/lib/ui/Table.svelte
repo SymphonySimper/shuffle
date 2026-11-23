@@ -1,26 +1,56 @@
+<!--
+	The poker table. A fixed 412 px stage (see table/geometry.ts) scaled to the
+	screen: a tilted felt for things lying on the table, a flat overlay for
+	avatars, labels and flights, and your dock underneath. Everything shown
+	comes from the server's views; the browser only draws it.
+-->
 <script lang="ts">
-	import { fly, scale } from 'svelte/transition';
-	import type { Id } from '#convex/_generated/dataModel.js';
+	import { useQuery } from 'convex-svelte';
 	import { api } from '#convex/_generated/api.js';
+	import type { Id } from '#convex/_generated/dataModel.js';
 	import { call } from '#lib/client/call.svelte.ts';
 	import { CommitFeed, type Commit } from '#lib/client/feed.svelte.ts';
 	import { quality, sampleFrames } from '#lib/client/quality.svelte.ts';
 	import {
-		CATEGORY_NAMES,
+		DENOMS,
 		effectTier,
 		SKIP_WAIT_MS,
-		DENOMS,
+		type Card,
 		type Chips,
 		type GameEvent,
+		type Intent,
 		type PublicView,
 		type SeatView
 	} from '#lib/rules/client.ts';
-	import ActionBar from './ActionBar.svelte';
-	import Card from './Card.svelte';
-	import ChipStack from './ChipStack.svelte';
-	import Dealer, { type Pose } from './Dealer.svelte';
-	import Seat from './Seat.svelte';
-	import { DEALER_ANCHOR, POT_ANCHOR, seatAnchor } from './layout';
+	import ChipPile from './table/ChipPile.svelte';
+	import { CHIP_COLOR, looksLike, pilesAround, seeded } from './table/chips';
+	import Dock from './table/Dock.svelte';
+	import {
+		BOARD,
+		clampX,
+		DECK,
+		dealerButtonSpot,
+		MY_BET,
+		MY_CARDS,
+		ORIGIN_X,
+		ORIGIN_Y,
+		PERSPECTIVE,
+		POT_LABEL,
+		POT_PILE,
+		project,
+		SLOTS,
+		slotsFor,
+		STAGE_AREA,
+		STAGE_H,
+		STAGE_W,
+		TABLE_TOP,
+		TH,
+		TILT_DEG,
+		TW,
+		type Pt
+	} from './table/geometry';
+	import PCard from './table/PCard.svelte';
+	import SeatTile from './table/SeatTile.svelte';
 
 	let {
 		roomId,
@@ -28,27 +58,25 @@
 		view,
 		commits,
 		seat,
-		seatCommits,
 		meId,
-		avatars
+		avatars,
+		onseat
 	}: {
 		roomId: Id<'rooms'>;
 		gameId: string;
 		view: PublicView;
 		commits: Commit[];
 		seat: SeatView | null;
-		seatCommits: Commit[];
 		meId: string;
 		avatars: Map<string, string | null>;
+		/** Tap on an opponent (opens their vote options). */
+		onseat?: (userId: string) => void;
 	} = $props();
 
 	const me = $derived(view.players.find((p) => p.userId === meId && p.seat !== null) ?? null);
-	const mySeatNo = $derived(me?.seat ?? null);
-	const opponents = $derived(view.players.filter((p) => p.seat !== null && p.userId !== meId));
-	const names = $derived(new Map(view.players.map((p) => [p.userId, p.name])));
-	const winnerBest = $derived(
-		new Set(view.phase === 'between' ? (view.lastHand?.winners.flatMap((w) => w.cards) ?? []) : [])
-	);
+	const mySeat = $derived(me?.seat ?? null);
+	const others = $derived(view.players.filter((p) => p.seat !== null && p.userId !== me?.userId));
+	const handLive = $derived(view.phase !== 'between' && view.phase !== 'ended');
 
 	let now = $state(Date.now());
 	$effect(() => {
@@ -56,151 +84,253 @@
 		return () => clearInterval(t);
 	});
 
-	// ---- effects -------------------------------------------------------------
-	let w = $state(360);
-	let h = $state(480);
-	let pose = $state<Pose>('idle');
-	let poseTimer: ReturnType<typeof setTimeout> | undefined;
-	function setPose(p: Pose, ms: number) {
-		pose = p;
-		clearTimeout(poseTimer);
-		poseTimer = setTimeout(() => (pose = 'idle'), ms);
+	// ---- stage scaling -----------------------------------------------------------
+	let boxW = $state(STAGE_W);
+	let boxH = $state(STAGE_H);
+	const scale = $derived(Math.min(boxW / STAGE_W, boxH / STAGE_H));
+	const offX = $derived((boxW - STAGE_W * scale) / 2);
+	const offY = $derived(boxH - STAGE_H * scale);
+	let stageEl = $state<HTMLElement>();
+	/** Stage coordinates -> viewport coordinates. */
+	function toScreen([x, y]: Pt): Pt {
+		const r = stageEl!.getBoundingClientRect();
+		return [r.left + x * scale, r.top + y * scale];
 	}
 
+	// ---- where things are ----------------------------------------------------------
+	const ME_AVATAR: Pt = [36, STAGE_H + 60];
+	function avatarAt(userId: string): Pt {
+		if (userId === me?.userId) return ME_AVATAR;
+		if (!slotMap.has(userId)) return [STAGE_W / 2, 40];
+		const [x, y] = project(...slotOfPlayer(userId).avatar);
+		return [clampX(x), y];
+	}
+	const slotMap = $derived(
+		slotsFor(
+			view.players.filter((p) => p.seat !== null).map((p) => ({ userId: p.userId, seat: p.seat! })),
+			mySeat
+		)
+	);
+	const slotIndex = (userId: string) => slotMap.get(userId) ?? 0;
+	const slotOfPlayer = (userId: string) => SLOTS[slotIndex(userId)]!;
+	const buttonHolder = $derived(
+		view.players.find((p) => p.seat !== null && p.seat === view.button) ?? null
+	);
+	const betSpot = (userId: string): Pt => {
+		if (userId === me?.userId) return MY_BET;
+		return slotMap.has(userId) ? slotOfPlayer(userId).bet : POT_PILE;
+	};
+
+	// ---- pot and bets (display only) ------------------------------------------------
+	const streetBets = $derived(view.players.reduce((a, p) => a + p.streetBet, 0));
+	const middle = $derived(Math.max(0, view.potValue - streetBets));
+	const potPiles = $derived(pilesAround(looksLike(middle), POT_PILE, view.handNo));
+	const bets = $derived(
+		view.players
+			.filter((p) => p.streetBet > 0 && p.seat !== null)
+			.map((p) => ({ userId: p.userId, amount: p.streetBet, at: betSpot(p.userId) }))
+	);
+
+	// ---- showdown ---------------------------------------------------------------------
+	const result = $derived(view.phase === 'between' ? view.lastHand : null);
+	const winners = $derived(new Set(result?.winners.map((w) => w.userId) ?? []));
+	const best = $derived(
+		new Set<Card>(
+			view.players.filter((p) => winners.has(p.userId)).flatMap((p) => p.shownBest ?? [])
+		)
+	);
+	const showdown = $derived(!!result && !result.uncontested && best.size > 0);
+	const cardState = (c: Card) => (showdown ? (best.has(c) ? 'win' : 'lose') : null);
+	const myShown = $derived(me?.shown ?? null);
+	const ribbon = $derived.by(() => {
+		if (!result || result.uncontested) return null;
+		const w = view.players.find((p) => winners.has(p.userId) && p.shownName);
+		return w ? { userId: w.userId, text: w.shownName! } : null;
+	});
+
+	// ---- your cards: hold to peek -----------------------------------------------------
+	let peeking = $state(false);
+	const [myX, myY] = project(...MY_CARDS);
+
+	// ---- chips you throw onto the felt ------------------------------------------------
+	interface Tossed {
+		id: number;
+		d: number;
+		u: number;
+		v: number;
+	}
+	let tossed = $state<Tossed[]>([]);
+	let nextId = 1;
+	const staged = $derived(
+		DENOMS.map((d) => tossed.filter((t) => t.d === d).length) as unknown as Chips
+	);
+	$effect(() => {
+		void view.turnNo;
+		tossed = [];
+	});
+	let landRnd = seeded(11);
+	function landingSpot(): Pt {
+		const { u0, u1, v0, v1 } = STAGE_AREA;
+		for (let i = 0; i < 40; i++) {
+			const u = u0 + landRnd() * (u1 - u0);
+			const v = v0 + landRnd() * (v1 - v0);
+			if (tossed.every((t) => Math.hypot(t.u - u, (t.v - v) * 0.8) > 24)) return [u, v];
+		}
+		return [u0 + landRnd() * (u1 - u0), v0 + landRnd() * (v1 - v0)];
+	}
+	function throwChip(d: number, from: DOMRect) {
+		const [u, v] = landingSpot();
+		const id = nextId++;
+		const [x, y, k] = project(u, v);
+		flyFlat(
+			d,
+			[from.left + from.width / 2, from.top + from.height / 2],
+			toScreen([x, y]),
+			(30 / 46) * k * scale,
+			() => tossed.push({ id, d, u, v })
+		);
+	}
+	function takeBack(t: Tossed) {
+		tossed = tossed.filter((x) => x !== t);
+		const chip = document.querySelector<HTMLElement>(`.tray .chip[aria-label="Throw a ${t.d}"]`);
+		const r = chip?.getBoundingClientRect();
+		const [x, y] = project(t.u, t.v);
+		if (r) flyFlat(t.d, toScreen([x, y]), [r.left + r.width / 2, r.top + r.height / 2], 1);
+	}
+	let preview = $state<number | null>(null);
+
+	// ---- flights (viewport space, so they can cross from the dock to the felt) -------
 	interface Flight {
 		id: number;
 		kind: 'chip' | 'card';
-		denom: number;
-		from: { x: number; y: number };
-		to: { x: number; y: number };
+		d: number;
+		from: Pt;
+		to: Pt;
+		endScale: number;
 		delay: number;
-	}
-	interface Label {
-		id: number;
-		text: string;
-		at: { x: number; y: number };
-		big: boolean;
+		done?: () => void;
 	}
 	let flights = $state<Flight[]>([]);
-	let labels = $state<Label[]>([]);
-	let banner = $state<{ id: number; text: string; sub: string } | null>(null);
-	let takeover = $state<{ text: string; sub: string } | null>(null);
-	let nextId = 1;
-
-	const anchorOf = (who: string) => {
-		if (who === 'pot') return POT_ANCHOR;
-		if (who === 'dealer') return DEALER_ANCHOR;
-		if (who === meId && mySeatNo !== null) return { x: 50, y: 98 };
-		const p = view.players.find((q) => q.userId === who);
-		return p?.seat != null ? seatAnchor(p.seat, mySeatNo) : DEALER_ANCHOR;
-	};
-	const flyChip = (from: string, to: string, chips: Chips, delay = 0) => {
-		if (flights.length > 14) return;
-		const i = chips.findLastIndex((n) => n > 0);
+	function flyFlat(d: number, from: Pt, to: Pt, endScale: number, done?: () => void, delay = 0) {
+		flights.push({ id: nextId++, kind: 'chip', d, from, to, endScale, delay, done });
+	}
+	function flight(node: HTMLElement, f: Flight) {
+		const dx = f.to[0] - f.from[0];
+		const dy = f.to[1] - f.from[1];
+		const spin = f.kind === 'chip' ? 360 : 0;
+		const a = node.animate(
+			[
+				{ transform: 'translate(-50%,-50%) scale(1) rotate(0deg)' },
+				{
+					transform: `translate(calc(-50% + ${dx * 0.55}px), calc(-50% + ${dy * 0.55 - 40}px)) scale(${(1 + f.endScale) / 2}) rotate(${spin * 0.55}deg)`,
+					offset: 0.6
+				},
+				{
+					transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${f.endScale}, ${f.endScale * (f.kind === 'chip' ? 0.72 : 1)}) rotate(${spin}deg)`
+				}
+			],
+			{
+				duration: quality.low ? 180 : 340,
+				delay: f.delay,
+				easing: 'cubic-bezier(.3,.7,.4,1)',
+				fill: 'both'
+			}
+		);
+		a.onfinish = () => {
+			flights = flights.filter((x) => x.id !== f.id);
+			f.done?.();
+		};
+	}
+	/** Stage-space flight helper for server events. */
+	function flyStage(kind: 'chip' | 'card', d: number, from: Pt, to: Pt, delay = 0, endScale = 0.7) {
+		if (!stageEl || flights.length > 24) return;
 		flights.push({
 			id: nextId++,
-			kind: 'chip',
-			denom: DENOMS[Math.max(0, i)]!,
-			from: anchorOf(from),
-			to: anchorOf(to),
+			kind,
+			d,
+			from: toScreen(from),
+			to: toScreen(to),
+			endScale: endScale * scale,
 			delay
 		});
-	};
-	const say = (who: string, text: string, big = false) => {
+	}
+
+	// ---- floating labels for rare events (loans, busts, the dealer's pocket) ----------
+	let labels = $state<{ id: number; text: string; at: Pt }[]>([]);
+	function say(at: Pt, text: string) {
 		const id = nextId++;
-		labels.push({ id, text, at: anchorOf(who), big });
-		setTimeout(() => (labels = labels.filter((l) => l.id !== id)), big ? 2200 : 1500);
-	};
+		labels.push({ id, text, at });
+		setTimeout(() => (labels = labels.filter((l) => l.id !== id)), 2200);
+	}
 	async function confetti(power: number) {
 		if (quality.low) return;
 		const { default: c } = await import('canvas-confetti');
-		c({ particleCount: power, spread: 70, origin: { y: 0.55 }, disableForReducedMotion: true });
+		c({ particleCount: power, spread: 70, origin: { y: 0.6 }, disableForReducedMotion: true });
 		sampleFrames();
 	}
 
+	const deckPt = (): Pt => {
+		const [x, y] = project(...DECK);
+		return [x, y];
+	};
 	function handle(e: GameEvent) {
 		switch (e.t) {
-			case 'hand': {
-				setPose('shuffle', 900);
-				setTimeout(() => setPose('deal', 1200), 900);
-				const dealt = e.dealt;
-				dealt.forEach((id, k) => {
+			case 'hand':
+				e.dealt.forEach((id, k) => {
+					const to: Pt =
+						id === me?.userId
+							? [myX, myY]
+							: slotMap.has(id)
+								? (project(...slotOfPlayer(id).cards).slice(0, 2) as Pt)
+								: deckPt();
 					for (let r = 0; r < 2; r++)
-						flights.push({
-							id: nextId++,
-							kind: 'card',
-							denom: 0,
-							from: DEALER_ANCHOR,
-							to: anchorOf(id),
-							delay: 900 + (r * dealt.length + k) * 90
-						});
+						flyStage('card', 0, deckPt(), to, (r * e.dealt.length + k) * 80, 0.8);
 				});
 				break;
-			}
-			case 'chips':
-				flyChip(e.from, e.to, e.chips);
+			case 'chips': {
+				const d =
+					DENOMS[
+						Math.max(
+							0,
+							e.chips.findLastIndex((n) => n > 0)
+						)
+					]!;
+				const from = e.from === 'pot' ? POT_PILE : e.from === 'dealer' ? DECK : null;
+				const to = e.to === 'pot' ? POT_PILE : e.to === 'dealer' ? DECK : null;
+				const a: Pt = from ? (project(...from).slice(0, 2) as Pt) : avatarAt(e.from);
+				const b: Pt = to
+					? (project(...(e.reason === 'bet' ? betSpot(e.from) : to)).slice(0, 2) as Pt)
+					: avatarAt(e.to);
+				const n = Math.min(
+					5,
+					Math.max(
+						1,
+						e.chips.reduce((s, x) => s + x, 0)
+					)
+				);
+				for (let i = 0; i < n; i++) flyStage('chip', d, a, b, i * 60);
 				break;
-			case 'act': {
-				const label =
-					e.kind === 'fold'
-						? 'Fold'
-						: e.kind === 'check'
-							? 'Check'
-							: e.allIn
-								? 'ALL IN!'
-								: e.kind === 'call'
-									? `Call ${e.amount}`
-									: e.kind === 'bet'
-										? `Bet ${e.amount}`
-										: `Raise to ${e.amount}`;
-				say(e.userId, label, effectTier(e) === 'moment');
+			}
+			case 'act':
 				if (e.allIn) confetti(30);
 				break;
-			}
 			case 'win': {
 				const tier = effectTier(e);
-				const name = names.get(e.userId) ?? 'Someone';
-				const what = e.category ? CATEGORY_NAMES[e.category] : 'everyone folded';
-				if (tier === 'takeover') {
-					takeover = {
-						text: CATEGORY_NAMES[e.category!].toUpperCase(),
-						sub: `${name} takes ${e.amount}`
-					};
-					setTimeout(() => (takeover = null), quality.low ? 1500 : 3200);
-					confetti(160);
-				} else {
-					banner = {
-						id: nextId++,
-						text: `${name} wins ${e.amount}`,
-						sub: e.uncontested ? 'Nobody wanted to see it' : `with ${what}`
-					};
-					setTimeout(() => (banner = null), 2600);
-					if (tier === 'moment') confetti(70);
-				}
-				setPose('push', 1400);
+				if (tier === 'takeover') confetti(180);
+				else if (tier === 'moment') confetti(70);
 				break;
 			}
 			case 'pocket':
-				setPose('pocket', 1600);
-				say('dealer', `slips ${e.amount} into his pocket`);
+				say(deckPt(), `the house pockets ${e.amount}`);
 				break;
 			case 'loan':
-				setPose('push', 1400);
-				say(e.userId, `+${e.amount} loan`, true);
-				break;
-			case 'interest':
-				say(e.userId, `+${e.amount} interest`);
-				break;
-			case 'repay':
-				say(e.userId, `${e.amount} to the dealer`);
+				say(avatarAt(e.userId), `+${e.amount} loan`);
 				break;
 			case 'bust':
-				say(e.userId, 'BUST!', true);
-				setPose('shrug', 1600);
+				say(avatarAt(e.userId), 'BUST!');
 				break;
 		}
 	}
-
 	const feed = new CommitFeed((events) => {
 		let delay = 0;
 		for (const e of events) {
@@ -209,284 +339,550 @@
 		}
 	});
 	$effect(() => feed.ingest(gameId, commits));
-	// Private commits (my hole cards) need no animation beyond the deal flights.
-	$effect(() => void seatCommits);
 
-	function flightAnim(node: HTMLElement, f: Flight) {
-		const dx = ((f.to.x - f.from.x) / 100) * w;
-		const dy = ((f.to.y - f.from.y) / 100) * h;
-		const a = node.animate(
-			[
-				{ transform: 'translate(-50%, -50%) scale(0.9)', opacity: 1 },
-				{
-					transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1)`,
-					opacity: 1,
-					offset: 0.85
-				},
-				{ transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1)`, opacity: 0 }
-			],
-			{
-				duration: quality.low ? 250 : 520,
-				delay: f.delay,
-				easing: 'cubic-bezier(.3,.7,.3,1)',
-				fill: 'both'
-			}
-		);
-		a.onfinish = () => (flights = flights.filter((x) => x.id !== f.id));
-	}
+	// ---- emotes -------------------------------------------------------------------------
+	const EMOJI: Record<string, string> = {
+		laugh: '😂',
+		cry: '😭',
+		angry: '😤',
+		cool: '😎',
+		thumbs: '👍',
+		money: '🤑',
+		skull: '💀',
+		clap: '👏'
+	};
+	const recent = useQuery(api.social.recentEmotes, () => ({ roomId }));
+	const bubbles = $derived((recent.data ?? []).filter((e) => now - e.at < 4_000));
 
-	// ---- seat menu -----------------------------------------------------------
-	let menuFor = $state<string | null>(null);
-	const menuPlayer = $derived(view.players.find((p) => p.userId === menuFor));
-	async function vote(type: 'kick' | 'skip', target: string) {
-		menuFor = null;
-		await call(api.votes.call, { roomId, type, target: target as Id<'users'> });
+	async function send(intent: Intent) {
+		await call(api.games.act, { roomId, turnNo: view.turnNo, intent: intent as never });
+		tossed = [];
 	}
+	const sceneStyle = `perspective:${PERSPECTIVE}px;perspective-origin:${ORIGIN_X}px ${ORIGIN_Y}px`;
+	const tableStyle = `top:${TABLE_TOP}px;width:${TW}px;height:${TH}px;margin:${-TH / 2}px 0 0 ${-TW / 2}px;transform:rotateX(${TILT_DEG}deg)`;
 </script>
 
-<div class="flex min-h-0 flex-1 flex-col">
-	<div
-		class="relative mx-auto w-full max-w-md flex-1"
-		style:min-height="58dvh"
-		bind:clientWidth={w}
-		bind:clientHeight={h}
-	>
-		<img
-			src="/art/table.svg"
-			alt=""
-			class="absolute inset-x-[4%] top-[6%] h-[88%] w-[92%]"
-			draggable="false"
-		/>
-		<img
-			src="/art/smoke.svg"
-			alt=""
-			class="ambient smoke pointer-events-none absolute inset-x-0 top-0 w-full opacity-80"
-			draggable="false"
-		/>
-
+<div class="wrap" class:low-effects={quality.low}>
+	<div class="box" bind:clientWidth={boxW} bind:clientHeight={boxH}>
 		<div
-			class="absolute -translate-x-1/2 -translate-y-1/2"
-			style:left="{DEALER_ANCHOR.x}%"
-			style:top="{DEALER_ANCHOR.y - 6}%"
+			class="stage"
+			bind:this={stageEl}
+			style:transform="translate({offX}px, {offY}px) scale({scale})"
 		>
-			<Dealer {pose} size={92} />
-		</div>
-
-		<!-- board -->
-		<div class="absolute left-1/2 flex -translate-x-1/2 gap-1" style:top="35%">
-			{#each view.board as c (c)}
-				<div in:fly={{ y: -20, duration: quality.low ? 0 : 300 }}>
-					<Card card={c} size="md" glow={winnerBest.has(c)} />
+			<div class="scene" style={sceneStyle}>
+				<div class="table" style={tableStyle}>
+					<div class="rail"></div>
+					<div class="velvet"></div>
+					<div class="plane">
+						<!-- deck -->
+						{#each [0, 1, 2] as i (i)}
+							<PCard card={null} w={40} u={DECK[0] + i * 2} v={DECK[1] - i * 3} rot={i * 3} />
+						{/each}
+						<!-- board -->
+						{#each BOARD as [u, v], i (i)}
+							{#if view.board[i] !== undefined}
+								{@const c = view.board[i]!}
+								<PCard
+									card={c}
+									{u}
+									{v}
+									win={cardState(c) === 'win'}
+									lose={cardState(c) === 'lose'}
+								/>
+							{:else}
+								<div class="slot" style:left="{u}px" style:top="{v}px"></div>
+							{/if}
+						{/each}
+						<!-- pot -->
+						{#if middle > 0}
+							<div class="potnum" style:left="{POT_LABEL[0]}px" style:top="{POT_LABEL[1]}px">
+								{middle}
+							</div>
+						{/if}
+						{#each potPiles as p, i (i)}<ChipPile
+								u={p.u}
+								v={p.v}
+								chips={p.chips}
+								seed={i + 1}
+							/>{/each}
+						<!-- bets in front of each player -->
+						{#each bets as b (b.userId)}
+							<ChipPile
+								u={b.at[0]}
+								v={b.at[1]}
+								chips={looksLike(b.amount).slice(0, 6)}
+								seed={b.amount}
+							/>
+						{/each}
+						<!-- opponents' cards -->
+						{#each others as p (p.userId)}
+							{#if p.inHand && !p.folded}
+								{@const s = slotOfPlayer(p.userId)}
+								{#if p.shown}
+									{#each p.shown as c, i (c)}
+										<PCard
+											card={c}
+											w={40}
+											u={s.cards[0] + (i ? 14 : -14)}
+											v={s.cards[1]}
+											rot={s.rot / 3 + (i ? 6 : -6)}
+											win={cardState(c) === 'win'}
+											lose={cardState(c) === 'lose'}
+										/>
+									{/each}
+								{:else if handLive || view.phase === 'between'}
+									<PCard card={null} w={34} u={s.cards[0] - 6} v={s.cards[1]} rot={s.rot - 6} />
+									<PCard card={null} w={34} u={s.cards[0] + 6} v={s.cards[1] - 2} rot={s.rot + 6} />
+								{/if}
+							{/if}
+						{/each}
+						<!-- chips you threw, and the raise preview -->
+						{#each tossed as t (t.id)}<ChipPile u={t.u} v={t.v} chips={[t.d]} seed={t.id} />{/each}
+						{#if preview}
+							<ChipPile
+								u={(STAGE_AREA.u0 + STAGE_AREA.u1) / 2}
+								v={STAGE_AREA.v0 + 24}
+								chips={looksLike(preview).slice(0, 8)}
+								seed={7}
+							/>
+						{/if}
+						<!-- your cards -->
+						{#if me && seat && seat.hole.length === 2 && me.inHand && !me.folded}
+							<div
+								class="mine"
+								class:peek={peeking}
+								class:shown={!!myShown}
+								style:left="{MY_CARDS[0]}px"
+								style:top="{MY_CARDS[1]}px"
+							>
+								{#each seat.hole as c, i (c)}
+									<div class="c c{i + 1}">
+										<div class="side back"><PCard card={null} w={62} /></div>
+										<div class="side front">
+											<PCard
+												card={c}
+												w={62}
+												win={cardState(c) === 'win'}
+												lose={cardState(c) === 'lose'}
+											/>
+										</div>
+									</div>
+								{/each}
+							</div>
+						{/if}
+					</div>
 				</div>
-			{/each}
+			</div>
+
+			<div class="privacy" class:on={peeking}></div>
+
+			<!-- flat overlay -->
+			<div class="overlay">
+				{#each bets as b (b.userId)}
+					{@const [x, y] = project(b.at[0], b.at[1] + 10)}
+					<div class="amt" style:left="{x}px" style:top="{y}px">{b.amount}</div>
+				{/each}
+				{#if buttonHolder}
+					{@const [x, y] = project(
+						...(buttonHolder.userId === me?.userId
+							? ([34, 488] as Pt)
+							: dealerButtonSpot(slotIndex(buttonHolder.userId)))
+					)}
+					<div class="dealerbtn" style:left="{x}px" style:top="{y}px">D</div>
+				{/if}
+				{#each others as p (p.userId)}
+					{@const [ax, ay] = avatarAt(p.userId)}
+					<SeatTile
+						x={ax}
+						y={ay}
+						name={p.name}
+						userId={p.userId}
+						photo={avatars.get(p.userId) ?? null}
+						stack={p.allIn && handLive ? null : p.stackValue}
+						acting={view.toAct === p.userId}
+						idle={view.toAct === p.userId && now - view.turnStartedAt > SKIP_WAIT_MS}
+						folded={p.inHand && p.folded && handLive}
+						away={p.status === 'sitting_out'}
+						allIn={p.allIn && handLive}
+						winner={winners.has(p.userId)}
+						onclick={() => onseat?.(p.userId)}
+					/>
+				{/each}
+				{#each bubbles as b (b.id)}
+					{@const [x, y] =
+						b.userId === me?.userId ? ([60, STAGE_H - 10] as Pt) : avatarAt(b.userId)}
+					<div class="bubble" style:left="{x + 30}px" style:top="{y - 50}px">
+						{EMOJI[b.emote] ?? ''}
+					</div>
+				{/each}
+				{#if ribbon}
+					{@const [x, y] = project(...POT_LABEL)}
+					{@const who = view.players.find((p) => p.userId === ribbon.userId)}
+					<div class="ribbon" style:left="{x}px" style:top="{y}px">
+						<small>{ribbon.userId === me?.userId ? 'You win' : `${who?.name ?? ''} wins`}</small>
+						{ribbon.text}
+					</div>
+				{/if}
+				{#each labels as l (l.id)}
+					<div class="label" style:left="{l.at[0]}px" style:top="{l.at[1] - 44}px">{l.text}</div>
+				{/each}
+				<!-- hit areas: chips you threw (tap to take back) and your cards (hold to peek) -->
+				{#each tossed as t (t.id)}
+					{@const [x, y] = project(t.u, t.v)}
+					<button
+						class="hit"
+						aria-label="Take back a {t.d}"
+						style:left="{x - 22}px"
+						style:top="{y - 22}px"
+						onclick={() => takeBack(t)}
+					></button>
+				{/each}
+				{#if me && seat?.hole.length === 2 && me.inHand && !me.folded}
+					<div
+						class="peekzone"
+						role="button"
+						tabindex="-1"
+						aria-label="Hold to see your cards"
+						style:left="{myX - 72}px"
+						style:top="{myY - 60}px"
+						onpointerdown={(e) => {
+							(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+							peeking = true;
+						}}
+						onpointerup={() => (peeking = false)}
+						onpointercancel={() => (peeking = false)}
+						oncontextmenu={(e) => e.preventDefault()}
+					></div>
+				{/if}
+			</div>
 		</div>
-
-		<!-- pot -->
-		{#if view.potValue > 0}
-			<div
-				class="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
-				style:left="{POT_ANCHOR.x}%"
-				style:top="{POT_ANCHOR.y}%"
-			>
-				<ChipStack chips={view.pot} size={20} />
-				<span class="text-xs font-bold text-lamp">Pot {view.potValue}</span>
-			</div>
-		{/if}
-
-		{#each opponents as p (p.userId)}
-			{@const a = seatAnchor(p.seat!, mySeatNo)}
-			<div
-				class="absolute -translate-x-1/2 -translate-y-1/2"
-				style:left="{a.x}%"
-				style:top="{a.y}%"
-			>
-				<Seat
-					player={p}
-					toAct={view.toAct === p.userId}
-					button={view.button === p.seat}
-					waitedMs={view.toAct === p.userId ? now - view.turnStartedAt : 0}
-					avatar={avatars.get(p.userId) ?? null}
-					onclick={() => (menuFor = p.userId)}
-				/>
-			</div>
-		{/each}
-
-		<!-- flights -->
-		{#each flights as f (f.id)}
-			<div
-				class="pointer-events-none absolute z-20"
-				style:left="{f.from.x}%"
-				style:top="{f.from.y}%"
-				use:flightAnim={f}
-			>
-				{#if f.kind === 'card'}<Card size="sm" />{:else}<span
-						class="block size-5 rounded-full border-2 border-dashed border-ink"
-						style:background={f.denom === 5
-							? '#c8443a'
-							: f.denom === 10
-								? '#2f6db5'
-								: f.denom === 25
-									? '#2f8a4e'
-									: '#2a2230'}
-					></span>{/if}
-			</div>
-		{/each}
-
-		{#each labels as l (l.id)}
-			<div
-				class="pointer-events-none absolute z-30 -translate-x-1/2 whitespace-nowrap rounded-full px-3 py-1 font-bold shadow-lg"
-				class:text-lg={l.big}
-				class:bg-cherry={l.big}
-				class:bg-black={!l.big}
-				class:text-xs={!l.big}
-				style:left="{l.at.x}%"
-				style:top="{l.at.y - 9}%"
-				in:fly={{ y: 10, duration: 200 }}
-				out:fly={{ y: -16, duration: 300 }}
-			>
-				{l.text}
-			</div>
-		{/each}
-
-		{#if banner}
-			{#key banner.id}
-				<div
-					class="pointer-events-none absolute inset-x-6 top-[47%] z-30 text-center"
-					in:scale={{ start: 0.6, duration: 250 }}
-					out:fly={{ y: -20, duration: 300 }}
-				>
-					<p class="font-display text-3xl text-lamp drop-shadow-[0_2px_0_#000]">{banner.text}</p>
-					<p class="text-sm text-ink/80">{banner.sub}</p>
-				</div>
-			{/key}
-		{/if}
 	</div>
 
-	<!-- my seat -->
-	{#if me && seat}
-		<div class="mx-auto flex w-full max-w-md flex-col gap-2 px-3 pb-3">
-			<div class="flex items-end justify-between">
-				<div class="flex gap-1.5">
-					{#each seat.hole as c (c)}<div in:fly={{ y: 30, duration: quality.low ? 0 : 300 }}>
-							<Card card={c} size="lg" dim={me.folded} glow={winnerBest.has(c)} />
-						</div>{/each}
-				</div>
-				<div class="text-right">
-					<p class="text-xs text-ink/60">
-						{me.name}{view.button === me.seat ? ' · dealer button' : ''}
-					</p>
-					<p class="font-mono text-2xl text-lamp">{me.stackValue}</p>
-					{#if me.debt > 0}<p class="text-xs text-cherry">owes the house {me.debt}</p>{/if}
-					{#if me.streetBet > 0}<p class="text-xs">in: {me.streetBet}</p>{/if}
-				</div>
-			</div>
-			{#if view.toAct === meId}<p class="text-center text-sm font-semibold text-lamp">
-					Your move
-				</p>{/if}
-			<ActionBar {roomId} {view} {seat} myStack={me.stack} />
-		</div>
+	{#if me}
+		<Dock
+			{view}
+			{seat}
+			{me}
+			photo={avatars.get(me.userId) ?? null}
+			{staged}
+			{peeking}
+			onthrow={throwChip}
+			onclear={() => (tossed = [])}
+			onpreview={(a) => (preview = a && a > 0 ? a : null)}
+			{send}
+			onemote={(emote) => call(api.social.emote, { roomId, emote })}
+		/>
 	{/if}
 </div>
 
-{#if menuPlayer}
-	<div
-		class="fixed inset-0 z-40 flex items-end bg-black/50"
-		role="presentation"
-		onclick={() => (menuFor = null)}
-	>
-		<div
-			class="panel mx-auto mb-6 flex w-[90%] max-w-sm flex-col gap-2"
-			role="dialog"
-			tabindex="-1"
-			onclick={(e) => e.stopPropagation()}
-			onkeydown={() => {}}
-		>
-			<p class="font-semibold">{menuPlayer.name}</p>
-			<p class="text-xs text-ink/60">
-				{menuPlayer.stackValue} chips{menuPlayer.debt ? ` · owes ${menuPlayer.debt}` : ''}
-			</p>
-			{#if view.toAct === menuPlayer.userId}
-				<button
-					class="btn-ghost"
-					disabled={now - view.turnStartedAt < SKIP_WAIT_MS}
-					onclick={() => vote('skip', menuPlayer.userId)}
+<div class="flights">
+	{#each flights as f (f.id)}
+		<div class="fly" style:left="{f.from[0]}px" style:top="{f.from[1]}px" use:flight={f}>
+			{#if f.kind === 'card'}<PCard card={null} w={34} />{:else}<span
+					class="flychip"
+					style:--c={CHIP_COLOR[f.d]}
 				>
-					{now - view.turnStartedAt < SKIP_WAIT_MS
-						? `Vote to skip in ${Math.ceil((SKIP_WAIT_MS - (now - view.turnStartedAt)) / 1000)}s`
-						: 'Vote to skip their turn'}
-				</button>
-			{/if}
-			<button class="btn-red" onclick={() => vote('kick', menuPlayer.userId)}>Vote to kick</button>
-			<button class="btn-ghost" onclick={() => (menuFor = null)}>Never mind</button>
+					{f.d}
+				</span>{/if}
 		</div>
-	</div>
-{/if}
-
-{#if takeover}
-	<button
-		class="takeover fixed inset-0 z-50 flex flex-col items-center justify-center"
-		onclick={() => (takeover = null)}
-		transition:scale={{ start: 1.2, duration: 300 }}
-	>
-		<div class="beam left ambient"></div>
-		<div class="beam right ambient"></div>
-		<p class="neon font-display text-5xl">{takeover.text}</p>
-		<p class="mt-3 text-lg text-ink">{takeover.sub}</p>
-		<p class="mt-8 text-xs text-ink/50">tap to skip</p>
-	</button>
-{/if}
+	{/each}
+</div>
 
 <style>
-	.smoke {
-		animation: drift 24s ease-in-out infinite alternate;
-		will-change: transform;
+	.wrap {
+		position: relative;
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
 	}
-	@keyframes drift {
-		to {
-			transform: translate(-6%, 3%) scale(1.08);
-		}
+	.box {
+		position: relative;
+		flex: 1;
+		min-height: 0;
 	}
-	.takeover {
-		background: radial-gradient(circle at 50% 45%, rgba(40, 20, 10, 0.85), rgba(0, 0, 0, 0.95));
-		overflow: hidden;
-	}
-	.neon {
-		color: #fff4d6;
-		text-shadow:
-			0 0 6px #ffd48a,
-			0 0 18px #ff8a3c,
-			0 0 36px #c8443a;
-		animation: flicker 1.2s steps(2) 2;
-	}
-	@keyframes flicker {
-		50% {
-			opacity: 0.6;
-		}
-	}
-	.beam {
+	.stage {
 		position: absolute;
-		top: -10%;
-		width: 40%;
-		height: 130%;
-		background: linear-gradient(to bottom, rgba(255, 212, 138, 0.35), transparent 70%);
-		clip-path: polygon(45% 0, 55% 0, 100% 100%, 0 100%);
+		left: 0;
+		top: 0;
+		width: 412px;
+		height: 650px;
+		transform-origin: 0 0;
 	}
-	.beam.left {
-		left: 5%;
-		transform-origin: 50% 0;
-		animation: sweep 1.6s ease-in-out infinite alternate;
+	.scene {
+		position: absolute;
+		inset: 0;
 	}
-	.beam.right {
-		right: 5%;
-		transform-origin: 50% 0;
-		animation: sweep 1.6s ease-in-out infinite alternate-reverse;
+	.table {
+		position: absolute;
+		left: 50%;
+		transform-style: preserve-3d;
 	}
-	@keyframes sweep {
+	.rail {
+		position: absolute;
+		inset: -24px;
+		border-radius: 184px;
+		background:
+			linear-gradient(
+				180deg,
+				rgba(255, 226, 180, 0.22),
+				rgba(255, 226, 180, 0) 22%,
+				rgba(0, 0, 0, 0) 70%,
+				rgba(0, 0, 0, 0.35)
+			),
+			url(/art/wood.webp) center / 300px 300px;
+		box-shadow:
+			0 40px 70px rgba(0, 0, 0, 0.75),
+			0 0 0 2px #12040a,
+			inset 0 3px 0 rgba(255, 217, 138, 0.55),
+			inset 0 -10px 18px rgba(0, 0, 0, 0.5);
+	}
+	.rail::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: 184px;
+		box-shadow:
+			inset 0 0 0 1.5px rgba(255, 220, 170, 0.35),
+			inset 0 0 0 23.5px rgba(20, 8, 0, 0.5);
+	}
+	.velvet {
+		position: absolute;
+		inset: 0;
+		border-radius: 160px;
+		background: url(/art/felt.webp) center / 100% 100%;
+		box-shadow:
+			inset 0 0 0 2px #0a2a1a,
+			inset 0 0 36px rgba(0, 0, 0, 0.65);
+	}
+	.plane {
+		position: absolute;
+		inset: 0;
+		transform-style: preserve-3d;
+	}
+	.slot {
+		position: absolute;
+		width: 48px;
+		height: 67px;
+		border-radius: 7px;
+		transform: translate(-50%, -50%);
+		border: 2px dashed rgba(255, 230, 160, 0.28);
+		background: rgba(0, 0, 0, 0.14);
+	}
+	.potnum {
+		position: absolute;
+		transform: translate(-50%, -50%);
+		color: #ffd76a;
+		font: 60px/1 var(--font-chunky);
+		letter-spacing: 2px;
+		white-space: nowrap;
+		text-shadow:
+			0 0 10px rgba(255, 200, 80, 0.75),
+			0 0 26px rgba(255, 170, 40, 0.45),
+			0 3px 0 rgba(90, 50, 0, 0.5);
+	}
+	.mine {
+		position: absolute;
+		transform-style: preserve-3d;
+		transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+	}
+	.mine .c {
+		position: absolute;
+		width: 62px;
+		height: 87px;
+		transform-style: preserve-3d;
+		transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+	}
+	.mine .side {
+		position: absolute;
+		inset: 0;
+		backface-visibility: hidden;
+	}
+	.mine .front {
+		transform: rotateY(180deg);
+	}
+	.c1 {
+		transform: translate(-66px, -44px) rotateZ(-7deg);
+	}
+	.c2 {
+		transform: translate(4px, -42px) rotateZ(6deg);
+	}
+	.mine.peek {
+		transform: translateZ(26px) rotateX(-30deg);
+	}
+	.peek .c1 {
+		transform: translate(-62px, -50px) rotateZ(-5deg) rotateY(180deg);
+	}
+	.peek .c2 {
+		transform: translate(2px, -48px) rotateZ(5deg) rotateY(180deg);
+	}
+	.peek .front {
+		filter: brightness(0.9) sepia(0.12);
+	}
+	.shown .c1 {
+		transform: translate(-66px, -44px) rotateZ(-7deg) rotateY(180deg);
+	}
+	.shown .c2 {
+		transform: translate(4px, -42px) rotateZ(6deg) rotateY(180deg);
+	}
+	.privacy {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		opacity: 0;
+		transition: opacity 0.2s;
+		background: radial-gradient(
+			ellipse 58% 26% at 40% 70%,
+			transparent 45%,
+			rgba(8, 3, 12, 0.62) 100%
+		);
+	}
+	.privacy.on {
+		opacity: 1;
+	}
+	.overlay {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+	.overlay > :global(*) {
+		pointer-events: auto;
+	}
+	.amt {
+		position: absolute;
+		transform: translate(-50%, 0);
+		padding: 0 7px;
+		border-radius: 8px;
+		background: #fff6e6;
+		color: #1a0f14;
+		font: 14px/19px var(--font-chunky);
+		box-shadow: 0 2px 0 #c6b48f;
+		pointer-events: none !important;
+	}
+	.dealerbtn {
+		position: absolute;
+		width: 22px;
+		height: 22px;
+		border-radius: 50%;
+		background: #fff;
+		color: #1a0f14;
+		font: 13px/22px var(--font-chunky);
+		text-align: center;
+		box-shadow: 0 3px 0 #b6a789;
+		transform: translate(-50%, -50%);
+		pointer-events: none !important;
+	}
+	.bubble {
+		position: absolute;
+		padding: 4px 8px;
+		border-radius: 14px;
+		background: #fff;
+		font-size: 24px;
+		line-height: 1;
+		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3);
+		transform: rotate(-5deg);
+		animation: pop 0.25s cubic-bezier(0.2, 1.4, 0.4, 1);
+		pointer-events: none !important;
+	}
+	.bubble::after {
+		content: '';
+		position: absolute;
+		left: 10px;
+		bottom: -7px;
+		border: 7px solid transparent;
+		border-top-color: #fff;
+		border-bottom: 0;
+	}
+	.ribbon {
+		position: absolute;
+		transform: translate(-50%, -50%) rotate(-2deg);
+		padding: 4px 16px 5px;
+		font: 20px/1 var(--font-chunky);
+		letter-spacing: 1px;
+		text-transform: uppercase;
+		color: #3a1d00;
+		background: linear-gradient(#ffe066, #ffb21e);
+		border-radius: 8px;
+		box-shadow:
+			0 4px 0 #a8650a,
+			0 0 24px 6px rgba(255, 200, 60, 0.45);
+		white-space: nowrap;
+		text-align: center;
+		animation: pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+		pointer-events: none !important;
+	}
+	.ribbon small {
+		display: block;
+		font: 800 11px/1.3 var(--font-body);
+		letter-spacing: 0.5px;
+		color: #7a4200;
+	}
+	.label {
+		position: absolute;
+		transform: translate(-50%, 0);
+		padding: 3px 10px;
+		border-radius: 999px;
+		background: rgba(22, 8, 24, 0.9);
+		border: 1.5px solid #ffcf4a;
+		color: #ffcf4a;
+		font: 14px var(--font-chunky);
+		white-space: nowrap;
+		animation: pop 0.25s ease-out;
+		pointer-events: none !important;
+	}
+	.hit {
+		position: absolute;
+		width: 44px;
+		height: 40px;
+		background: none;
+		border: 0;
+		padding: 0;
+	}
+	.peekzone {
+		position: absolute;
+		width: 132px;
+		height: 120px;
+		touch-action: none;
+		-webkit-touch-callout: none;
+		user-select: none;
+	}
+	.flights {
+		position: fixed;
+		inset: 0;
+		pointer-events: none;
+		z-index: 60;
+	}
+	.fly {
+		position: absolute;
+	}
+	.flychip {
+		display: grid;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		border-radius: 50%;
+		background: var(--c);
+		color: #fff;
+		font: 13px var(--font-chunky);
+		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+		position: relative;
+	}
+	.flychip::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: 50%;
+		background: repeating-conic-gradient(
+			from 8deg,
+			rgba(255, 255, 255, 0.92) 0 18deg,
+			transparent 18deg 60deg
+		);
+		mask: radial-gradient(circle, transparent 60%, #000 62% 88%, transparent 90%);
+	}
+	@keyframes pop {
 		from {
-			transform: rotate(-14deg);
-		}
-		to {
-			transform: rotate(14deg);
+			scale: 0.4;
+			opacity: 0;
 		}
 	}
 </style>

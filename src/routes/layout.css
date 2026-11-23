@@ -1,5 +1,22 @@
 @import 'tailwindcss';
 
+@font-face {
+	font-family: 'Lilita One';
+	src: url(/fonts/lilita-one.woff2) format('woff2');
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Nunito';
+	font-weight: 200 1000;
+	src: url(/fonts/nunito.woff2) format('woff2');
+	font-display: swap;
+}
+
+:root {
+	--font-chunky: 'Lilita One', system-ui, sans-serif;
+	--font-body: 'Nunito', system-ui, sans-serif;
+}
+
 @theme {
 	--color-felt: #1d4a37;
 	--color-felt-dark: #123326;
@@ -10,7 +27,8 @@
 	--color-ink: #f6ead2;
 	--color-smoke: #1a1310;
 	--color-cherry: #c8443a;
-	--font-display: 'Georgia', 'Iowan Old Style', 'Palatino', serif;
+	--font-display: 'Lilita One', system-ui, sans-serif;
+	--font-sans: 'Nunito', system-ui, sans-serif;
 }
 
 html,
@@ -55,4 +73,30 @@ input {
 .low-effects .ambient {
 	animation: none !important;
 	display: none;
+}
+
+/* the lounge behind the table: plum with soft rays */
+.lounge {
+	background: radial-gradient(
+		ellipse 80% 55% at 50% 42%,
+		#8a3aa0 0%,
+		#5a1f78 38%,
+		#34104e 70%,
+		#1e0830 100%
+	);
+	position: relative;
+	overflow: hidden;
+}
+.lounge::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	opacity: 0.14;
+	pointer-events: none;
+	background: repeating-conic-gradient(
+		from 0deg at 50% 42%,
+		#ffd6ff 0 5deg,
+		transparent 5deg 15deg
+	);
+	mask: radial-gradient(circle at 50% 42%, transparent 18%, #000 40%, transparent 85%);
 }

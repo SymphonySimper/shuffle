@@ -71,53 +71,59 @@ try {
 		await p.getByRole('button', { name: "I'm ready" }).click({ timeout: 15_000 });
 	step('everyone ready');
 
-	await alice.getByText(/^Pot \d+/).waitFor({ timeout: 15_000 });
+	await alice.locator('.mine').waitFor({ state: 'attached', timeout: 15_000 });
 	step('cards dealt');
 	await alice.waitForTimeout(2_500);
 	await alice.screenshot({ path: `${SHOTS}/2-table.png` });
 
-	// Play: whoever has "Your move" checks or calls; the first mover tosses a chip to try the tray.
+	// Hold to peek: the hand name shows in the dock while held.
+	const zone = alice.getByRole('button', { name: 'Hold to see your cards' });
+	const box = (await zone.boundingBox())!;
+	await alice.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await alice.mouse.down();
+	await alice.waitForTimeout(450);
+	await alice.screenshot({ path: `${SHOTS}/3-peek.png` });
+	await alice.mouse.up();
+
+	// Play: whoever's turn it is checks or calls; the first mover throws a chip to try the tray.
 	let usedTray = false;
 	const deadline = Date.now() + 60_000;
 	while (Date.now() < deadline) {
 		let acted = false;
 		for (const p of all) {
-			if (!(await p.getByText('Your move').isVisible())) continue;
+			if (!(await p.locator('.me.turn').isVisible())) continue;
 			if (!usedTray) {
+				await p.getByRole('button', { name: 'Throw a 10' }).click();
+				await p.getByRole('button', { name: 'Take back a 10' }).waitFor({ timeout: 3_000 });
+				await p.screenshot({ path: `${SHOTS}/4-thrown.png` });
 				await p
-					.getByRole('button', { name: /Toss a 10/ })
-					.first()
-					.click();
-				await p
-					.getByRole('button', { name: /^(Bet|Call|Raise)/ })
-					.first()
-					.waitFor({ timeout: 3_000 });
-				await p.screenshot({ path: `${SHOTS}/3-tray.png` });
-				await p
-					.getByRole('button', { name: /^(Bet|Call)/ })
+					.getByRole('button', { name: /^(BET|CALL)/ })
 					.first()
 					.click();
 				usedTray = true;
 			} else {
-				const check = p.getByRole('button', { name: 'Check', exact: true });
+				const check = p.getByRole('button', { name: 'CHECK', exact: true });
 				if (await check.isVisible()) await check.click();
 				else
 					await p
-						.getByRole('button', { name: /^Call \d+/ })
+						.getByRole('button', { name: /^CALL \d+/ })
 						.first()
 						.click();
 			}
 			acted = true;
 			await p.waitForTimeout(400);
 		}
-		if (await alice.getByText(/wins \d+/).isVisible()) break;
+		if (await alice.locator('.ribbon').isVisible()) break;
 		if (!acted) await alice.waitForTimeout(300);
 	}
-	await alice.getByText(/wins \d+/).waitFor({ timeout: 5_000 });
-	step('a hand finished');
-	await alice.screenshot({ path: `${SHOTS}/4-showdown.png` });
+	await alice.locator('.ribbon').waitFor({ timeout: 5_000 });
+	step('a hand finished at showdown');
+	await alice.waitForTimeout(600);
+	await alice.screenshot({ path: `${SHOTS}/5-showdown.png` });
+	await alice.getByRole('button', { name: 'Menu' }).click();
+	await alice.screenshot({ path: `${SHOTS}/6-menu.png` });
 	await alice.getByRole('button', { name: 'Rules' }).click();
-	await alice.screenshot({ path: `${SHOTS}/5-rules.png` });
+	await alice.screenshot({ path: `${SHOTS}/7-rules.png` });
 } catch (e) {
 	errors.push(`test: ${(e as Error).message}`);
 } finally {

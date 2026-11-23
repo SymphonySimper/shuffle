@@ -19,9 +19,9 @@ database, including everyone's cards. Tell your table.
 | `src/lib/rules/`  | Pure game rules (no Convex, no Svelte): cards, evaluator, chip bank, deck derivation, votes, the Hold'em reducer and views. Browser code may import only `src/lib/rules/client.ts`. |
 | `src/convex/`     | Convex schema and functions: rooms, games, votes, auth, crons.                                                                                                                      |
 | `src/lib/client/` | Browser helpers: auth wrapper, commit replay, quality, errors.                                                                                                                      |
-| `src/lib/ui/`     | Svelte components: table, seats, cards, chips, dealer, action bar.                                                                                                                  |
+| `src/lib/ui/`     | Svelte components. `table/` holds the poker table: geometry, chips, cards, seats, dock, menu, vote bar.                                                                             |
 | `src/routes/`     | Pages: home, create, `/t/[code]` room.                                                                                                                                              |
-| `static/art/`     | SVG art.                                                                                                                                                                            |
+| `static/`         | Baked textures (`art/felt.webp`, `art/wood.webp`, CC0) and the Lilita One / Nunito fonts (OFL).                                                                                     |
 | `e2e/`            | Headless Chromium smoke test.                                                                                                                                                       |
 
 ## Develop

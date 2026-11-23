@@ -7,15 +7,14 @@
 	import type { Auth } from '#lib/client/auth.svelte.ts';
 	import DevLogin from '#lib/ui/DevLogin.svelte';
 	import { call } from '#lib/client/call.svelte.ts';
-	import { quality, setLowEffects } from '#lib/client/quality.svelte.ts';
 	import { normalizeCode, type PublicView, type SeatView, type Vote } from '#lib/rules/client.ts';
 	import Bouncers from '#lib/ui/Bouncers.svelte';
-	import Emotes from '#lib/ui/Emotes.svelte';
 	import Lobby from '#lib/ui/Lobby.svelte';
 	import Results from '#lib/ui/Results.svelte';
 	import RulesSheet from '#lib/ui/RulesSheet.svelte';
 	import Table from '#lib/ui/Table.svelte';
-	import VoteBanner from '#lib/ui/VoteBanner.svelte';
+	import TableMenu from '#lib/ui/table/TableMenu.svelte';
+	import VoteBar from '#lib/ui/table/VoteBar.svelte';
 
 	const auth = getContext<Auth>('auth');
 	// Convex's view of auth: true only once the backend has accepted the token.
@@ -46,6 +45,12 @@
 	const names = $derived(new Map((r?.members ?? []).map((m) => [m.userId as string, m.name])));
 	let showRules = $state(false);
 	let showMenu = $state(false);
+	let menuTarget = $state<string | null>(null);
+	let showCode = $state(false);
+	const openMenu = (target: string | null = null) => {
+		menuTarget = target;
+		showMenu = true;
+	};
 
 	// Bouncers play when the lock flips while we are watching.
 	let lockSeen = $state<number | null>(null);
@@ -58,11 +63,6 @@
 			lockSeen = t;
 		});
 	});
-
-	async function voteSimple(type: 'end' | 'lock' | 'unlock') {
-		showMenu = false;
-		if (roomId) await call(api.votes.call, { roomId, type, target: null });
-	}
 </script>
 
 {#if auth.isLoading || (auth.isAuthenticated && convexAuth.isLoading)}
@@ -93,57 +93,66 @@
 {:else if !r}
 	<p class="p-8 text-center text-ink/60">Finding the table…</p>
 {:else}
-	<div
-		class="flex min-h-dvh flex-col bg-[url(/art/room.svg)] bg-cover bg-top"
-		class:low-effects={quality.low}
-	>
-		<header class="mx-auto flex w-full max-w-md items-center justify-between px-3 pt-2">
-			<a href="/" class="text-sm text-ink/60">←</a>
-			<span class="font-mono tracking-[0.25em] text-ink/70">
-				{r.room.code}{r.room.locked ? ' 🔒' : ''}
-			</span>
-			<div class="flex gap-2">
-				<button class="btn-ghost px-3 py-1 text-sm" onclick={() => (showRules = true)}>
-					Rules
-				</button>
-				<button
-					class="btn-ghost px-3 py-1 text-sm"
-					onclick={() => (showMenu = !showMenu)}
-					aria-label="Menu"
+	<div class="lounge flex h-dvh flex-col">
+		<header class="top">
+			<a href="/" class="ib" aria-label="Back">
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="#fff"
+					stroke-width="2.6"
+					stroke-linecap="round"
+					stroke-linejoin="round"
 				>
-					⋯
-				</button>
-			</div>
-		</header>
-
-		{#if showMenu}
-			<div class="panel mx-auto mt-2 flex w-[92%] max-w-md flex-col gap-2">
-				{#if r.room.status === 'playing'}
-					<button class="btn-ghost" onclick={() => voteSimple('end')}>Vote to end the game</button>
-					<button class="btn-ghost" onclick={() => voteSimple(r.room.locked ? 'unlock' : 'lock')}>
-						Vote to {r.room.locked ? 'unlock' : 'lock'} the door
-					</button>
-					{#if r.me.seat !== null}<button
-							class="btn-ghost"
-							onclick={() => {
-								showMenu = false;
-								call(api.rooms.standUp, { roomId: r.room._id });
-							}}
-						>
-							Leave my seat
-						</button>{/if}
+					<path d="M15 5l-7 7 7 7" />
+				</svg>
+			</a>
+			<div class="mid">
+				{#if r.room.vote?.status === 'open'}
+					<VoteBar
+						roomId={r.room._id}
+						vote={r.room.vote as Vote}
+						me={r.me.userId}
+						{names}
+						{avatars}
+					/>
 				{/if}
-				<button class="btn-ghost" onclick={() => setLowEffects(!quality.low)}>
-					{quality.low ? 'Turn effects back up' : 'Low effects (saves battery)'}
+			</div>
+			<button class="ib" aria-label="Share the room code" onclick={() => (showCode = !showCode)}>
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="#ffcf4a"
+					stroke-width="2.4"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5" />
+				</svg>
+			</button>
+			<button class="ib" aria-label="Menu" onclick={() => openMenu()}>
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="#fff"
+					stroke-width="2.4"
+					stroke-linecap="round"
+				>
+					<path d="M5 7h14M5 12h14M5 17h14" />
+				</svg>
+			</button>
+			{#if showCode}
+				<button
+					class="code"
+					onclick={() => (
+						navigator.clipboard?.writeText(`${location.origin}/t/${r.room.code}`),
+						(showCode = false)
+					)}
+				>
+					<b>{r.room.code}</b><span>tap to copy the link</span>
 				</button>
-			</div>
-		{/if}
-
-		{#if r.room.vote?.status === 'open'}
-			<div class="mx-auto mt-2 w-[94%] max-w-md">
-				<VoteBanner roomId={r.room._id} vote={r.room.vote as Vote} me={r.me.userId} {names} />
-			</div>
-		{/if}
+			{/if}
+		</header>
 
 		{#if r.room.status === 'playing' && view && table.data}
 			<Table
@@ -152,17 +161,14 @@
 				{view}
 				commits={table.data.commits}
 				seat={seatView}
-				seatCommits={mine.data?.commits ?? []}
 				meId={r.me.userId}
 				{avatars}
+				onseat={(id) => openMenu(id)}
 			/>
-			{#if r.me.seat === null}
-				<p class="pb-4 text-center text-sm text-ink/60">
-					You're watching. Tap the menu to leave, or wait for a free seat in the lobby.
-				</p>
-			{/if}
 		{:else}
-			<main class="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pt-20 pb-4">
+			<main
+				class="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-4"
+			>
 				<Lobby
 					roomId={r.room._id}
 					code={r.room.code}
@@ -176,9 +182,75 @@
 				{#if view?.phase === 'ended'}<Results {view} />{/if}
 			</main>
 		{/if}
-
-		<Emotes roomId={r.room._id} {names} />
 	</div>
+	{#if showMenu}
+		<TableMenu
+			roomId={r.room._id}
+			code={r.room.code}
+			locked={r.room.locked}
+			view={r.room.status === 'playing' ? view : null}
+			meId={r.me.userId}
+			{avatars}
+			canBorrow={seatView?.loan.canBorrow ?? false}
+			target={menuTarget}
+			onclose={() => (showMenu = false)}
+			onrules={() => (showRules = true)}
+		/>
+	{/if}
 	{#if showRules}<RulesSheet settings={r.room.settings} onclose={() => (showRules = false)} />{/if}
 	{#if bouncerKey}<Bouncers locked={r.room.locked} key={bouncerKey} />{/if}
 {/if}
+
+<style>
+	.top {
+		position: relative;
+		z-index: 20;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 10px 10px 0;
+		max-width: 480px;
+		width: 100%;
+		margin: 0 auto;
+	}
+	.mid {
+		flex: 1;
+		min-width: 0;
+	}
+	.ib {
+		width: 40px;
+		height: 40px;
+		flex: none;
+		border-radius: 13px;
+		background: rgba(22, 8, 24, 0.8);
+		border: 1.5px solid rgba(255, 255, 255, 0.16);
+		display: grid;
+		place-items: center;
+		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+	}
+	.ib svg {
+		width: 20px;
+		height: 20px;
+	}
+	.code {
+		position: absolute;
+		right: 10px;
+		top: 56px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 8px 16px;
+		border-radius: 14px;
+		background: rgba(24, 8, 30, 0.96);
+		border: 1.5px solid #ffcf4a;
+		color: #ffcf4a;
+	}
+	.code b {
+		font: 28px/1 var(--font-chunky);
+		letter-spacing: 6px;
+	}
+	.code span {
+		font: 800 11px var(--font-body);
+		color: rgba(255, 255, 255, 0.7);
+	}
+</style>
