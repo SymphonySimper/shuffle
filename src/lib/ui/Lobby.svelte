@@ -51,80 +51,76 @@
 </script>
 
 <div class="lobby">
-	<div class="table">
-		<div class="rail"></div>
-		<div class="felt">
-			<button class="code" onclick={share}>
-				<small>TABLE CODE</small>
-				<b>{code}</b>
-				<span>
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2.4"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					>
-						<path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5" />
-					</svg>
-					share
-				</span>
-			</button>
-			<p class="info">
-				{startingStack(settings)} chips · {settings.blinds
-					? `blinds ${settings.blinds.small}/${settings.blinds.big}`
-					: `ante ${settings.ante}`}{locked ? ' · 🔒' : ''}
-			</p>
+	<div class="mid">
+		<div class="table">
+			<div class="rail"></div>
+			<div class="felt">
+				<button class="code" onclick={share} aria-label="Share table code {code}">
+					<b>{code}</b>
+					<small>TAP TO SHARE</small>
+				</button>
+				<p class="info">
+					{startingStack(settings)} chips · {settings.blinds
+						? `blinds ${settings.blinds.small}/${settings.blinds.big}`
+						: `ante ${settings.ante}`}{locked ? ' · 🔒' : ''}
+				</p>
+			</div>
+			{#each { length: MAX_SEATS } as _, seat (seat)}
+				{@const m = bySeat.get(seat)}
+				{@const a = Math.PI / 2 + (seat / MAX_SEATS) * Math.PI * 2}
+				<button
+					class="seat"
+					class:mine={m?.userId === me.userId}
+					class:empty={!m}
+					style:left="{50 + Math.cos(a) * 47}%"
+					style:top="{50 + Math.sin(a) * 45}%"
+					disabled={!!m}
+					onclick={() => call(api.rooms.takeSeat, { roomId, seat })}
+					aria-label={m ? m.name : `Sit in seat ${seat + 1}`}
+				>
+					{#if m}
+						<span class="av" class:ready={m.ready}>
+							<Avatar name={m.name} userId={m.userId} photo={m.avatar} size={50} />
+							{#if m.ready}<i>✓</i>{/if}
+						</span>
+						<span class="nm">{m.name}</span>
+					{:else}
+						<span class="plus">+</span>
+					{/if}
+				</button>
+			{/each}
 		</div>
-		{#each { length: MAX_SEATS } as _, seat (seat)}
-			{@const m = bySeat.get(seat)}
-			{@const a = Math.PI / 2 + (seat / MAX_SEATS) * Math.PI * 2}
-			<button
-				class="seat"
-				class:mine={m?.userId === me.userId}
-				class:empty={!m}
-				style:left="{50 + Math.cos(a) * 47}%"
-				style:top="{50 + Math.sin(a) * 45}%"
-				disabled={!!m}
-				onclick={() => call(api.rooms.takeSeat, { roomId, seat })}
-				aria-label={m ? m.name : `Sit in seat ${seat + 1}`}
-			>
-				{#if m}
-					<span class="av" class:ready={m.ready}>
-						<Avatar name={m.name} userId={m.userId} photo={m.avatar} size={50} />
-						{#if m.ready}<i>✓</i>{/if}
-					</span>
-					<span class="nm">{m.name}</span>
-				{:else}
-					<span class="plus">+</span>
-				{/if}
-			</button>
-		{/each}
-	</div>
 
-	<div class="tools">
-		<button onclick={() => onrules('hands')}>Hands</button>
-		<button onclick={() => onrules('rules')}>Rules</button>
-		{#if me.isCreator}
-			<button onclick={() => call(api.rooms.setLock, { roomId, locked: !locked })}>
-				{locked ? 'Unlock' : 'Lock door'}
-			</button>
-		{/if}
-		{#if me.seat !== null}
-			<button onclick={() => call(api.rooms.standUp, { roomId })}>Stand up</button>
+		<div class="tools">
+			<button onclick={() => onrules('hands')}>Hands</button>
+			<button onclick={() => onrules('rules')}>Rules</button>
+			{#if me.isCreator}
+				<button onclick={() => call(api.rooms.setLock, { roomId, locked: !locked })}>
+					{locked ? 'Unlock' : 'Lock door'}
+				</button>
+			{/if}
+			{#if me.seat !== null}
+				<button onclick={() => call(api.rooms.standUp, { roomId })}>Stand up</button>
+			{/if}
+		</div>
+		{#if members.some((m) => m.seat === null)}
+			<p class="status">
+				Watching: {members
+					.filter((m) => m.seat === null)
+					.map((m) => m.name)
+					.join(', ')}
+			</p>
 		{/if}
 	</div>
-	{#if members.some((m) => m.seat === null)}
-		<p class="status">
-			Watching: {members
-				.filter((m) => m.seat === null)
-				.map((m) => m.name)
-				.join(', ')}
-		</p>
-	{/if}
 	<div class="bottom">
 		{#if me.seat !== null}
+			<p class="status">
+				{seated.length < 2
+					? 'Need at least two players.'
+					: notReady > 0
+						? `Waiting on ${notReady} to get ready.`
+						: 'Dealing…'}
+			</p>
 			<button
 				class="ready"
 				class:on={me.ready}
@@ -133,13 +129,6 @@
 			>
 				{!seedReady ? 'SHUFFLING…' : me.ready ? 'READY ✓' : "I'M READY"}
 			</button>
-			<p class="status">
-				{seated.length < 2
-					? 'Need at least two players.'
-					: notReady > 0
-						? `Waiting on ${notReady} to get ready.`
-						: 'Dealing…'}
-			</p>
 		{:else}
 			<p class="status big">Tap a seat to play, or just watch.</p>
 		{/if}
@@ -147,6 +136,15 @@
 </div>
 
 <style>
+	.mid {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 14px;
+		width: 100%;
+	}
 	.lobby {
 		flex: 1 0 auto;
 		display: flex;
@@ -213,37 +211,30 @@
 		justify-content: center;
 		gap: 10px;
 	}
+	/* the code is printed on the felt in gold, not a panel */
 	.code {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		padding: 8px 18px 10px;
-		border-radius: 16px;
-		background: rgba(22, 8, 24, 0.85);
-		border: 2px solid #ffcf4a;
-		color: #ffcf4a;
-		box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
-	}
-	.code small {
-		font: 800 10px var(--font-body);
-		letter-spacing: 1.5px;
-		color: rgba(255, 255, 255, 0.65);
+		gap: 2px;
+		background: none;
+		border: 0;
+		padding: 4px 8px;
 	}
 	.code b {
-		font: 34px/1.1 var(--font-chunky);
-		letter-spacing: 6px;
-		margin-right: -6px;
+		font: 40px/1 var(--font-chunky);
+		letter-spacing: 7px;
+		margin-right: -7px;
+		color: #ffd76a;
+		text-shadow:
+			0 0 10px rgba(255, 200, 80, 0.7),
+			0 0 26px rgba(255, 170, 40, 0.4),
+			0 3px 0 rgba(90, 50, 0, 0.5);
 	}
-	.code span {
-		display: flex;
-		align-items: center;
-		gap: 4px;
-		font: 800 11px var(--font-body);
-		color: rgba(255, 255, 255, 0.75);
-	}
-	.code svg {
-		width: 13px;
-		height: 13px;
+	.code small {
+		font: 12px var(--font-chunky);
+		letter-spacing: 2.5px;
+		color: rgba(255, 215, 106, 0.55);
 	}
 	.info {
 		margin: 0;

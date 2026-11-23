@@ -15,7 +15,7 @@
 	const me = useQuery(api.users.me, () => (convexAuth.isAuthenticated ? {} : 'skip'));
 	let code = $state('');
 	const clean = $derived(normalizeCode(code));
-	let input = $state<HTMLInputElement>();
+	let menu = $state(false);
 
 	function join(e: Event) {
 		e.preventDefault();
@@ -24,82 +24,66 @@
 	// A♠ and K♥ (suit * 13 + rank - 2)
 	const ACE_SPADES = 3 * 13 + 12;
 	const KING_HEARTS = 2 * 13 + 11;
+	const hour = new Date().getHours();
+	const greeting = hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening';
+	const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 </script>
 
 <main class="lounge min-h-dvh">
 	<div class="col">
-		{#if auth.isAuthenticated && me.data}
-			<div class="who">
-				<Avatar name={me.data.name} userId={me.data.userId} photo={me.data.avatar} size={36} />
-				<span>Evening, <b>{me.data.name}</b></span>
-				<button class="out" onclick={() => auth.signOut()}>Sign out</button>
-			</div>
-		{/if}
-
-		<div class="hero" aria-hidden="true">
-			<div class="fan">
-				<div class="c c1"><PCard card={null} w={74} /></div>
-				<div class="c c2"><PCard card={KING_HEARTS} w={74} /></div>
-				<div class="c c3"><PCard card={ACE_SPADES} w={74} /></div>
-			</div>
-			<div class="chips">
-				<span class="k1"><TrayChip d={50} size={40} /></span>
-				<span class="k2"><TrayChip d={25} size={40} /></span>
-				<span class="k3"><TrayChip d={5} size={40} /></span>
-			</div>
-		</div>
-		<h1>shuffle</h1>
-		<p class="tag">Cards with friends. No money, plenty of trash talk.</p>
-
-		{#if auth.isLoading}
-			<p class="note">Shuffling…</p>
-		{:else if !auth.isAuthenticated}
-			<p class="note small">
-				Whoever runs this site can see the database, cards included. Play nice.
-			</p>
-		{:else}
-			<form class="join" onsubmit={join}>
-				<label for="code">Got a code?</label>
-				<div class="row">
-					<div class="boxes">
-						<input
-							id="code"
-							bind:this={input}
-							bind:value={code}
-							maxlength={CODE_LENGTH + 2}
-							autocapitalize="characters"
-							autocomplete="off"
-							spellcheck="false"
-							aria-label="Table code"
-						/>
-						{#each { length: CODE_LENGTH } as _, i (i)}
-							<span class:filled={!!clean[i]} class:cursor={i === clean.length}>
-								{clean[i] ?? ''}
-							</span>
-						{/each}
-					</div>
-					<button class="go" disabled={!isValidCode(clean)} aria-label="Join">JOIN</button>
-				</div>
-			</form>
-
-			{#if me.data?.rooms.length}
-				<section class="tables">
-					<h2>Your tables</h2>
-					{#each me.data.rooms.toReversed() as r (r.roomId)}
-						<a href={`/t/${r.code}`}>
-							<b>{r.code}</b>
-							<span class="st" class:live={r.status === 'playing'}>
-								{r.status === 'playing' ? 'IN PLAY' : 'LOBBY'}
-							</span>
-						</a>
-					{/each}
-				</section>
+		<header class="top">
+			{#if auth.isAuthenticated && me.data}
+				<Avatar name={me.data.name} userId={me.data.userId} photo={me.data.avatar} size={40} />
+				<div class="hello"><small>{greeting},</small><b>{me.data.name}</b></div>
 			{/if}
-		{/if}
+			<button class="ib" aria-label="Menu" onclick={() => (menu = !menu)}>
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="#fff"
+					stroke-width="2.4"
+					stroke-linecap="round"
+				>
+					<path d="M5 7h14M5 12h14M5 17h14" />
+				</svg>
+			</button>
+			{#if menu}
+				<div class="scrim" role="presentation" onclick={() => (menu = false)}></div>
+				<nav class="pop">
+					<a href="/privacy">Privacy</a>
+					{#if auth.isAuthenticated}
+						<button onclick={() => ((menu = false), auth.signOut())}>Sign out</button>
+					{/if}
+				</nav>
+			{/if}
+		</header>
 
-		<div class="spacer"></div>
-		<div class="bottom">
-			{#if !auth.isLoading && !auth.isAuthenticated}
+		{#if auth.isLoading || (auth.isAuthenticated && !me.data)}
+			<div class="center"><p class="note">Shuffling…</p></div>
+		{:else if !auth.isAuthenticated}
+			<!-- sign in: the logo in the middle, the buttons at the bottom -->
+			<div class="center">
+				<div class="hero" aria-hidden="true">
+					<div class="fan">
+						<div class="c c1"><PCard card={null} w={74} /></div>
+						<div class="c c2"><PCard card={KING_HEARTS} w={74} /></div>
+						<div class="c c3"><PCard card={ACE_SPADES} w={74} /></div>
+					</div>
+					<div class="chips">
+						<span class="k1"><TrayChip d={50} size={40} /></span>
+						<span class="k2"><TrayChip d={25} size={40} /></span>
+						<span class="k3"><TrayChip d={5} size={40} /></span>
+					</div>
+				</div>
+				<h1>shuffle</h1>
+				<p class="tag">Cards with friends. No money, plenty of trash talk.</p>
+				<p class="note small">
+					Whoever runs this site can see the database, cards included. Play nice.
+				</p>
+			</div>
+			<div class="bottom">
+				<DevLogin {auth} />
+				{#if auth.error}<p class="err">{auth.error}</p>{/if}
 				<button class="google" disabled={auth.starting} onclick={() => auth.signInWithGoogle()}>
 					<svg viewBox="0 0 48 48" aria-hidden="true">
 						<path
@@ -118,13 +102,80 @@
 					</svg>
 					{auth.starting ? 'Off to Google…' : 'Sign in with Google'}
 				</button>
-				{#if auth.error}<p class="err">{auth.error}</p>{/if}
-				<DevLogin {auth} />
-			{:else if auth.isAuthenticated}
+			</div>
+		{:else if me.data}
+			<!-- home: your numbers and your tables; join and new table at the bottom -->
+			<div class="content">
+				<div class="stats">
+					<div class="stat">
+						<TrayChip d={50} size={34} />
+						<div>
+							<b class:up={me.data.lifetimeNet > 0} class:down={me.data.lifetimeNet < 0}>
+								{signed(me.data.lifetimeNet)}
+							</b><small>lifetime chips</small>
+						</div>
+					</div>
+					<div class="stat">
+						<div class="mini-cards" aria-hidden="true">
+							<PCard card={null} w={22} /><PCard card={null} w={22} />
+						</div>
+						<div><b>{me.data.gamesPlayed}</b><small>games played</small></div>
+					</div>
+				</div>
+
+				<h2>Your tables</h2>
+				{#if me.data.rooms.length}
+					<div class="tables">
+						{#each me.data.rooms.toReversed() as r (r.roomId)}
+							<a href={`/t/${r.code}`} class="tcard">
+								<div class="felt"><span>{r.code}</span></div>
+								<div class="meta">
+									<span class="st" class:live={r.status === 'playing'}>
+										{r.status === 'playing' ? 'IN PLAY' : 'LOBBY'}
+									</span>
+									<div class="faces">
+										{#each r.players as p (p.userId)}
+											<Avatar name={p.name} userId={p.userId} photo={p.avatar} size={26} />
+										{/each}
+										{#if r.seated > r.players.length}<em>+{r.seated - r.players.length}</em>{/if}
+									</div>
+									<small>{r.seated} seated</small>
+								</div>
+							</a>
+						{/each}
+					</div>
+				{:else}
+					<div class="empty">
+						<div class="felt big"><span>?????</span></div>
+						<p>No tables yet. Start one, or type a friend's code below.</p>
+					</div>
+				{/if}
+			</div>
+
+			<div class="bottom">
+				<form class="join" onsubmit={join}>
+					<div class="boxes">
+						<input
+							id="code"
+							bind:value={code}
+							maxlength={CODE_LENGTH + 2}
+							autocapitalize="characters"
+							autocomplete="off"
+							spellcheck="false"
+							aria-label="Table code"
+						/>
+						{#each { length: CODE_LENGTH } as _, i (i)}
+							<span class:filled={!!clean[i]} class:cursor={i === clean.length}>
+								{clean[i] ?? ''}
+							</span>
+						{/each}
+						{#if !clean}<label for="code">GOT A CODE?</label>{/if}
+					</div>
+					<button class="go" disabled={!isValidCode(clean)} aria-label="Join">JOIN</button>
+				</form>
 				<a class="new" href="/create">NEW TABLE</a>
-			{/if}
-			<a class="privacy" href="/privacy">Privacy</a>
-		</div>
+			</div>
+		{/if}
 	</div>
 </main>
 
@@ -135,36 +186,93 @@
 		max-width: 420px;
 		margin: 0 auto;
 		min-height: 100dvh;
-		padding: 18px 18px 0;
+		padding: 14px 18px 0;
 		display: flex;
 		flex-direction: column;
-		align-items: center;
-		gap: 14px;
 	}
-	.who {
-		align-self: stretch;
+	.top {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		font: 700 14px var(--font-body);
-		color: rgba(255, 255, 255, 0.85);
+		min-height: 44px;
 	}
-	.who b {
-		color: #ffcf4a;
+	.hello {
+		display: flex;
+		flex-direction: column;
+		line-height: 1.1;
 	}
-	.out {
-		margin-left: auto;
+	.hello small {
 		font: 800 12px var(--font-body);
 		color: rgba(255, 255, 255, 0.6);
+	}
+	.hello b {
+		font: 20px var(--font-chunky);
+		color: #ffcf4a;
+	}
+	.ib {
+		margin-left: auto;
+		width: 40px;
+		height: 40px;
+		border-radius: 13px;
+		background: rgba(22, 8, 24, 0.8);
+		border: 1.5px solid rgba(255, 255, 255, 0.16);
+		display: grid;
+		place-items: center;
+		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+	}
+	.ib svg {
+		width: 20px;
+		height: 20px;
+	}
+	.scrim {
+		position: fixed;
+		inset: 0;
+		z-index: 30;
+	}
+	.pop {
+		position: absolute;
+		right: 0;
+		top: 50px;
+		z-index: 31;
+		min-width: 160px;
+		display: flex;
+		flex-direction: column;
+		padding: 6px;
+		border-radius: 16px;
+		background: rgba(24, 8, 30, 0.97);
+		border: 1.5px solid rgba(255, 255, 255, 0.14);
+		box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+	}
+	.pop a,
+	.pop button {
+		padding: 10px 12px;
+		border-radius: 10px;
+		text-align: left;
+		font: 16px var(--font-chunky);
+		letter-spacing: 0.3px;
+		color: #fff;
 		background: none;
 		border: 0;
-		text-decoration: underline;
+		text-decoration: none;
+	}
+	.pop a:hover,
+	.pop button:hover {
+		background: rgba(255, 255, 255, 0.08);
+	}
+	.center {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		padding-bottom: 10px;
 	}
 	.hero {
 		position: relative;
 		width: 220px;
 		height: 170px;
-		margin-top: 18px;
 	}
 	.fan {
 		position: absolute;
@@ -225,19 +333,192 @@
 		text-align: center;
 	}
 	.note {
+		margin: 0;
 		font: 700 14px var(--font-body);
 		color: rgba(255, 255, 255, 0.6);
 		text-align: center;
 	}
 	.note.small {
 		font-size: 12px;
+		max-width: 280px;
 	}
 	.err {
+		margin: 0;
 		color: #ff8a96;
 		font: 700 14px var(--font-body);
 	}
+	.content {
+		flex: 1;
+		padding-top: 16px;
+	}
+	.stats {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 10px;
+	}
+	.stat {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 12px;
+		border-radius: 18px;
+		background: rgba(24, 8, 30, 0.85);
+		border: 1.5px solid rgba(255, 255, 255, 0.12);
+	}
+	.stat b {
+		display: block;
+		font: 26px/1 var(--font-chunky);
+		color: #fff;
+	}
+	.stat b.up {
+		color: #7fe6b0;
+	}
+	.stat b.down {
+		color: #ff8a96;
+	}
+	.stat small {
+		font: 800 11px var(--font-body);
+		color: rgba(255, 255, 255, 0.6);
+	}
+	.mini-cards {
+		display: flex;
+	}
+	.mini-cards :global(.card + .card) {
+		margin-left: -10px;
+		transform: rotate(10deg);
+	}
+	h2 {
+		margin: 20px 0 10px;
+		font: 18px var(--font-chunky);
+		color: #fff;
+		letter-spacing: 0.3px;
+	}
+	.tables {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		padding-bottom: 12px;
+	}
+	.tcard {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		padding: 10px 14px 10px 10px;
+		border-radius: 18px;
+		background: rgba(24, 8, 30, 0.85);
+		border: 1.5px solid rgba(255, 255, 255, 0.12);
+		color: #fff;
+		text-decoration: none;
+	}
+	.felt {
+		flex: none;
+		width: 104px;
+		height: 62px;
+		border-radius: 999px;
+		display: grid;
+		place-items: center;
+		background: url(/art/felt.webp) center / 100% 100%;
+		box-shadow:
+			0 0 0 4px #5a3418,
+			0 0 0 5.5px #12040a,
+			inset 0 0 14px rgba(0, 0, 0, 0.55);
+	}
+	.felt span {
+		font: 19px var(--font-chunky);
+		letter-spacing: 3px;
+		margin-right: -3px;
+		color: rgba(255, 215, 106, 0.92);
+		text-shadow:
+			0 1px 0 rgba(0, 0, 0, 0.45),
+			0 0 8px rgba(255, 200, 80, 0.35);
+	}
+	.felt.big {
+		width: 150px;
+		height: 90px;
+	}
+	.felt.big span {
+		color: rgba(255, 215, 106, 0.35);
+		font-size: 22px;
+	}
+	.meta {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 6px;
+	}
+	.st {
+		padding: 3px 10px;
+		border-radius: 999px;
+		font: 12px var(--font-chunky);
+		letter-spacing: 0.6px;
+		background: rgba(255, 255, 255, 0.1);
+		color: rgba(255, 255, 255, 0.75);
+	}
+	.st.live {
+		background: #159a5a;
+		color: #fff;
+	}
+	.faces {
+		display: flex;
+		align-items: center;
+	}
+	.faces :global(.avatar) {
+		border-width: 2px;
+		box-shadow: none;
+	}
+	.faces :global(.avatar + .avatar) {
+		margin-left: -8px;
+	}
+	.faces em {
+		margin-left: 6px;
+		font: 13px var(--font-chunky);
+		font-style: normal;
+		color: rgba(255, 255, 255, 0.7);
+	}
+	.meta small {
+		font: 800 11px var(--font-body);
+		color: rgba(255, 255, 255, 0.55);
+	}
+	.empty {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 14px;
+		padding: 22px 14px;
+		border-radius: 18px;
+		border: 2px dashed rgba(255, 255, 255, 0.16);
+	}
+	.empty p {
+		margin: 0;
+		text-align: center;
+		font: 700 14px var(--font-body);
+		color: rgba(255, 255, 255, 0.65);
+	}
+	.bottom {
+		position: sticky;
+		bottom: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		gap: 12px;
+		padding: 14px 0 calc(16px + env(safe-area-inset-bottom));
+		isolation: isolate;
+	}
+	/* the fade spans the whole screen width, not just the centred column */
+	.bottom::before {
+		content: '';
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 50%;
+		width: 100vw;
+		transform: translateX(-50%);
+		background: linear-gradient(180deg, rgba(30, 8, 48, 0), rgba(30, 8, 48, 0.92) 26px);
+		z-index: -1;
+		pointer-events: none;
+	}
 	.google {
-		align-self: stretch;
 		height: 60px;
 		border-radius: 18px;
 		border: 0;
@@ -255,35 +536,7 @@
 		width: 26px;
 		height: 26px;
 	}
-	.new {
-		align-self: stretch;
-		height: 64px;
-		border-radius: 20px;
-		display: grid;
-		place-items: center;
-		font: 26px var(--font-chunky);
-		letter-spacing: 1px;
-		color: #3a1d00;
-		background: linear-gradient(#ffe066, #ffb21e);
-		box-shadow:
-			0 6px 0 #a8650a,
-			inset 0 3px 0 rgba(255, 255, 255, 0.5);
-		text-decoration: none;
-	}
 	.join {
-		align-self: stretch;
-		padding: 14px;
-		border-radius: 20px;
-		background: rgba(24, 8, 30, 0.85);
-		border: 1.5px solid rgba(255, 255, 255, 0.12);
-	}
-	.join label {
-		display: block;
-		margin-bottom: 10px;
-		font: 800 13px var(--font-body);
-		color: rgba(255, 255, 255, 0.7);
-	}
-	.row {
 		display: flex;
 		gap: 10px;
 	}
@@ -299,10 +552,11 @@
 		opacity: 0;
 		width: 100%;
 		font-size: 16px;
+		z-index: 2;
 	}
 	.boxes span {
 		flex: 1;
-		height: 54px;
+		height: 52px;
 		border-radius: 12px;
 		background: rgba(0, 0, 0, 0.35);
 		border: 2px solid rgba(255, 255, 255, 0.14);
@@ -318,6 +572,19 @@
 	.boxes:focus-within span.cursor {
 		border-color: #fff;
 	}
+	.boxes label {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		font: 15px var(--font-chunky);
+		letter-spacing: 1px;
+		color: rgba(255, 255, 255, 0.55);
+		pointer-events: none;
+	}
+	.boxes:focus-within label {
+		display: none;
+	}
 	.go {
 		width: 78px;
 		border-radius: 14px;
@@ -330,75 +597,19 @@
 	.go:disabled {
 		opacity: 0.35;
 	}
-	.tables {
-		align-self: stretch;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-	.tables h2 {
-		margin: 6px 0 2px;
-		font: 800 13px var(--font-body);
-		color: rgba(255, 255, 255, 0.65);
-	}
-	.tables a {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: 12px 16px;
-		border-radius: 16px;
-		background: rgba(24, 8, 30, 0.85);
-		border: 1.5px solid rgba(255, 255, 255, 0.12);
-		color: #fff;
+	.new {
+		height: 64px;
+		border-radius: 20px;
+		display: grid;
+		place-items: center;
+		font: 26px var(--font-chunky);
+		letter-spacing: 1px;
+		color: #3a1d00;
+		background: linear-gradient(#ffe066, #ffb21e);
+		box-shadow:
+			0 6px 0 #a8650a,
+			inset 0 3px 0 rgba(255, 255, 255, 0.5);
 		text-decoration: none;
-	}
-	.tables b {
-		font: 22px var(--font-chunky);
-		letter-spacing: 4px;
-		color: #ffcf4a;
-	}
-	.st {
-		padding: 3px 10px;
-		border-radius: 999px;
-		font: 12px var(--font-chunky);
-		letter-spacing: 0.6px;
-		background: rgba(255, 255, 255, 0.1);
-		color: rgba(255, 255, 255, 0.75);
-	}
-	.st.live {
-		background: #159a5a;
-		color: #fff;
-	}
-	.spacer {
-		flex: 1;
-	}
-	.bottom {
-		position: sticky;
-		bottom: 0;
-		align-self: stretch;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 10px;
-		padding: 14px 0 calc(6px + env(safe-area-inset-bottom));
-		isolation: isolate;
-	}
-	/* the fade spans the whole screen width, not just the centred column */
-	.bottom::before {
-		content: '';
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		left: 50%;
-		width: 100vw;
-		transform: translateX(-50%);
-		background: linear-gradient(180deg, rgba(30, 8, 48, 0), rgba(30, 8, 48, 0.92) 26px);
-		z-index: -1;
-		pointer-events: none;
-	}
-	.privacy {
-		font: 700 12px var(--font-body);
-		color: rgba(255, 255, 255, 0.45);
 	}
 	@keyframes wiggle {
 		50% {

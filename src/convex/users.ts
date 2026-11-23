@@ -2,7 +2,7 @@ import { vGoogleProfile } from '@convex-dev/auth/methods/google/server';
 import { v } from 'convex/values';
 import { internalMutation } from './_generated/server';
 import { userMutation, userQuery } from './model/fn';
-import { fail } from './model/util';
+import { fail, membersOf } from './model/util';
 
 const vGoogleMethod = v.object({ name: v.literal('google'), profile: vGoogleProfile });
 
@@ -47,9 +47,31 @@ const me_ = userQuery({}, async (ctx, userId) => {
 	const rooms = [];
 	for (const m of memberships.slice(-10)) {
 		const room = await ctx.db.get(m.roomId);
-		if (room) rooms.push({ roomId: room._id, code: room.code, status: room.status });
+		if (!room) continue;
+		const seated = (await membersOf(ctx, room._id)).filter((x) => x.seat !== null);
+		rooms.push({
+			roomId: room._id,
+			code: room.code,
+			status: room.status,
+			/** Up to five seated players, for the avatars on the home screen. */
+			players: seated
+				.slice(0, 5)
+				.map((x) => ({ userId: x.userId, name: x.name, avatar: x.avatar ?? null })),
+			seated: seated.length
+		});
 	}
-	return { userId, name: user.name, avatar: user.avatar ?? null, rooms };
+	const games = await ctx.db
+		.query('results')
+		.withIndex('by_user', (q) => q.eq('userId', userId))
+		.take(500);
+	return {
+		userId,
+		name: user.name,
+		avatar: user.avatar ?? null,
+		lifetimeNet: user.lifetimeNet,
+		gamesPlayed: games.length,
+		rooms
+	};
 });
 export const me = me_.pub;
 
