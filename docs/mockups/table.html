@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-state="normal">
+<html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -181,6 +181,62 @@ body { font-family: Nunito, system-ui, sans-serif; font-variant-numeric: tabular
 .round svg { width: 22px; height: 22px; }
 .round.fold { background: rgba(216,31,54,.18); border-color: rgba(255,110,125,.7); }
 .flying { position: absolute; pointer-events: none; z-index: 20; }
+/* showdown */
+.card.win { box-shadow: 0 0 0 2px #ffd23a, 0 0 16px 5px rgba(255,205,60,.8), 0 5px 9px rgba(0,0,0,.4); }
+.card.lose { filter: brightness(.55) saturate(.6); }
+.shown .c1 { transform: translate(-66px, -44px) rotateZ(-7deg) rotateY(180deg); }
+.shown .c2 { transform: translate(4px, -42px) rotateZ(6deg) rotateY(180deg); }
+.shown .mine .front { box-shadow: 0 0 0 2.5px #ffd23a, 0 0 18px 6px rgba(255,205,60,.85); }
+.handname { position: absolute; left: 50%; transform: translateX(-50%) rotate(-2deg); padding: 4px 16px 5px; font: 20px/1 'Lilita One'; letter-spacing: 1px; color: #3a1d00;
+	background: linear-gradient(#ffe066, #ffb21e); border-radius: 8px; box-shadow: 0 4px 0 #a8650a, 0 0 24px 6px rgba(255,200,60,.45); white-space: nowrap; }
+.winrays { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; pointer-events: none;
+	background: repeating-conic-gradient(rgba(255,220,110,.55) 0 10deg, transparent 10deg 24deg); -webkit-mask: radial-gradient(circle, #000 20%, transparent 70%); mask: radial-gradient(circle, #000 20%, transparent 70%); animation: spin 8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.trail { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; }
+.noact .btn { opacity: .35; filter: grayscale(.6); pointer-events: none; }
+.noact .round.fold { opacity: .35; }
+.winme .me .avatar { box-shadow: 0 0 0 3px #ffd23a, 0 0 22px 8px rgba(255,205,60,.75); }
+/* folded / waiting */
+.out .mine { opacity: 0; }
+.out .me .avatar { filter: grayscale(1); opacity: .7; }
+.out .btn, .out .tray { opacity: .3; pointer-events: none; }
+.acting .avatar { box-shadow: 0 0 0 3px #fff, 0 0 0 6px rgba(255,255,255,.25), 0 0 20px 6px rgba(255,255,255,.35) !important; animation: pulse 1.4s ease-in-out infinite; }
+/* raise sheet */
+.sheet { position: absolute; left: 8px; right: 8px; bottom: 164px; padding: 8px 12px 10px; border-radius: 20px; background: rgba(24,8,30,.96); border: 1.5px solid rgba(255,255,255,.14); box-shadow: 0 10px 30px rgba(0,0,0,.5); color: #fff; z-index: 30; }
+.sheet .row { display: flex; align-items: center; gap: 10px; }
+.sheet .val { width: 62px; text-align: center; font: 26px/1 'Lilita One'; color: #7fe6b0; letter-spacing: 1px; flex: none; }
+.track { position: relative; flex: 1; height: 34px; margin: 0 4px 6px; }
+.track::before { content: ''; position: absolute; left: 0; right: 0; top: 14px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.15); }
+.track .fill { position: absolute; left: 0; top: 14px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #3fd68a, #159a5a); }
+.track .thumb { position: absolute; top: 3px; width: 28px; height: 28px; margin-left: -14px; border-radius: 50%; background: #fff; box-shadow: 0 3px 0 rgba(0,0,0,.35), 0 0 0 4px rgba(63,214,138,.35); }
+.track .lo, .track .hi { position: absolute; top: 24px; font: 800 11px Nunito; color: rgba(255,255,255,.55); } .track .hi { right: 0; }
+.presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.presets b { text-align: center; padding: 6px 0; border-radius: 12px; font: 14px 'Lilita One'; letter-spacing: .4px; background: rgba(255,255,255,.08); border: 1.5px solid rgba(255,255,255,.12); }
+.presets b.on { background: rgba(63,214,138,.2); border-color: #3fd68a; color: #7fe6b0; }
+/* table menu */
+.scrim { position: absolute; inset: 0; background: rgba(8,2,12,.55); z-index: 40; }
+.menu { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 14px 22px; border-radius: 24px 24px 0 0; background: #1e0a26; border-top: 1.5px solid rgba(255,255,255,.14); z-index: 41; }
+.menu .grab { width: 44px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.25); margin: 0 auto 14px; }
+.menu .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tile { height: 84px; border-radius: 18px; background: rgba(255,255,255,.07); border: 1.5px solid rgba(255,255,255,.1); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; color: #fff; font: 800 13px Nunito; }
+.tile svg { width: 28px; height: 28px; }
+.tile.red { color: #ff8a96; border-color: rgba(255,110,125,.35); }
+.menu .sub { margin-top: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.menu .sub b { text-align: center; padding: 9px 0; border-radius: 12px; font: 14px 'Lilita One'; letter-spacing: .4px; color: #fff; background: rgba(255,255,255,.06); border: 1.5px dashed rgba(255,255,255,.2); }
+/* vote banner */
+.vote { position: absolute; left: 60px; right: 60px; top: 8px; height: 52px; border-radius: 18px; padding: 0 6px 0 8px; display: flex; align-items: center; gap: 8px; z-index: 30;
+	background: rgba(24,8,30,.95); border: 1.5px solid rgba(255,207,74,.55); box-shadow: 0 6px 18px rgba(0,0,0,.45); color: #fff; }
+.vote .who { position: relative; width: 36px; height: 36px; border-radius: 10px; border: 2px solid #fff; display: grid; place-items: center; font: 16px 'Lilita One'; flex: none; }
+.vote .who svg { position: absolute; right: -8px; bottom: -6px; width: 18px; height: 18px; }
+.vote .mid { flex: 1; min-width: 0; }
+.vote .mid b { display: block; font: 15px/1 'Lilita One'; letter-spacing: .5px; }
+.pips { display: flex; gap: 4px; margin-top: 5px; } .pips i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.2); } .pips i.y { background: #3fd68a; } .pips i.n { background: #ff5a6a; }
+.vbtn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.vbtn svg { width: 20px; height: 20px; }
+.vbtn.yes { background: #159a5a; box-shadow: 0 3px 0 #0c5a33; } .vbtn.no { background: rgba(255,255,255,.08); border: 1.5px solid rgba(255,110,125,.6); }
+.ring { position: relative; width: 30px; height: 30px; flex: none; } .ring svg { width: 30px; height: 30px; transform: rotate(-90deg); } .ring span { position: absolute; inset: 0; display: grid; place-items: center; font: 11px 'Lilita One'; color: var(--gold); }
+.zz { position: absolute; right: -8px; top: -10px; padding: 1px 6px; border-radius: 8px; background: #2a1f33; border: 1.5px solid rgba(255,255,255,.35); font: 12px 'Lilita One'; color: #c9b8ff; z-index: 2; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
@@ -258,14 +314,14 @@ body { font-family: Nunito, system-ui, sans-serif; font-variant-numeric: tabular
 		</div>
 	</div>
 </div>
-<script>
+<script>document.documentElement.dataset.state = new URLSearchParams(location.search).get('state') || 'normal';
 const W = 412, H = 820;
 const TW = 320, TH = 560, TOP = 336, ANG = 46 * Math.PI / 180, P = 900, OX = 206, OY = 160;
 function project(u, v) {
 	const dx = u - TW / 2, dy = v - TH / 2, y = dy * Math.cos(ANG), z = dy * Math.sin(ANG), k = P / (P - z);
 	return [OX + dx * k, OY + (TOP + y - OY) * k, k];
 }
-const hash = location.hash, FIRE = false, ALLIN = document.documentElement.dataset.state === 'allin';
+const ST = document.documentElement.dataset.state, hash = location.hash, FIRE = false, ALLIN = ST === 'allin' || ST === 'showdown', SHOW = ST === 'showdown';
 const phone = document.getElementById('phone');
 if (FIRE) phone.classList.add('fire');
 const on = document.getElementById('on'), chipsL = document.getElementById('chipsL'), seatsL = document.getElementById('seatsL'), fx = document.getElementById('fx');
@@ -324,10 +380,10 @@ const [px_, py_] = [160, 318];
 
 add(`<div class="potnum" style="left:${px_}px;top:${py_}px">80</div>`);
 back(160, 40, 0, 40); back(162, 37, 3, 40); back(164, 34, 6, 40);
-back(146, 92, -6); back(160, 90, 6); back(66, 140, -18); back(80, 136, -4); back(240, 136, 4); back(254, 140, 18); back(286, 318, 70); back(280, 336, 104);
+if (!SHOW) { back(146, 92, -6); back(160, 90, 6); back(66, 140, -18); back(80, 136, -4); back(240, 136, 4); back(254, 140, 18); back(286, 318, 70); back(280, 336, 104); }
 tableStack(146, 368, [5, 5, 5, 5]); tableStack(176, 372, [10, 10, 10, 10]); tableStack(126, 384, [5]); tableStack(160, 392, [5]); tableStack(196, 388, [10]);   // pot: six 5 antes + five 10 calls = 80
-tableStack(226, 186, [25]); amt(226, 196, '25');                                            // Arun
-if (ALLIN) { tableStack(240, 304, [50, 50, 50]); tableStack(258, 312, [25, 5]); amt(250, 322, '180'); }
+if (!SHOW) { tableStack(226, 186, [25]); amt(226, 196, '25'); }                              // Arun
+if (SHOW) {} else if (ALLIN) { tableStack(240, 304, [50, 50, 50]); tableStack(258, 312, [25, 5]); amt(250, 322, '180'); }
 else { tableStack(248, 308, [25]); amt(248, 318, '25'); }
 
 // fire licking up around a 54px avatar: flame blobs born along its edges, rising and shrinking
@@ -356,11 +412,11 @@ function seat(u, v, o) {
 	if (o.cls === 'allin') document.getElementById('fireL').insertAdjacentHTML('beforeend', `<div style="position:absolute;left:${x}px;top:${y - 15}px">${burn()}</div>`);
 	seatsL.insertAdjacentHTML('beforeend', `<div class="seat ${o.cls || ''}" style="left:${x}px;top:${y}px"><div style="position:relative;width:54px;height:54px;margin:0 auto"><div class="avatar" style="position:relative;z-index:1;background:${o.bg}">${o.name[0]}</div></div><div class="plate"><span>${o.name}</span>${o.stack ? `<span class="st">${o.stack}</span>` : ''}</div></div>`);
 }
-seat(160, -40, { name: 'Meera', stack: '285', bg: 'linear-gradient(135deg,#3a7a9a,#1a2a4a)' });
-seat(14, 92, { name: 'Kabir', stack: '310', bg: 'linear-gradient(135deg,#9a6a3a,#3a1a1a)' });
-seat(306, 92, { name: 'Arun', stack: '165', bg: 'linear-gradient(135deg,#6a4a9a,#2a1a3a)' });
+seat(160, -40, { name: 'Meera', stack: '285', bg: 'linear-gradient(135deg,#3a7a9a,#1a2a4a)', cls: SHOW ? 'folded' : '' });
+seat(14, 92, { name: 'Kabir', stack: '310', bg: 'linear-gradient(135deg,#9a6a3a,#3a1a1a)', cls: SHOW ? 'folded' : '' });
+seat(306, 92, { name: 'Arun', stack: '165', bg: 'linear-gradient(135deg,#6a4a9a,#2a1a3a)', cls: SHOW ? 'folded' : '' });
 seat(-6, 292, { name: 'Zoya', stack: '340', bg: 'linear-gradient(135deg,#9a3a5a,#3a1a2a)', cls: 'folded' });
-seat(326, 292, ALLIN ? { name: 'Dev', stack: '', bg: 'linear-gradient(135deg,#4a8a6a,#1a3a2a)', cls: 'allin' } : { name: 'Dev', stack: '155', bg: 'linear-gradient(135deg,#4a8a6a,#1a3a2a)' });
+seat(326, 292, SHOW ? { name: 'Dev', stack: '0', bg: 'linear-gradient(135deg,#4a8a6a,#1a3a2a)', cls: 'folded' } : ALLIN ? { name: 'Dev', stack: '', bg: 'linear-gradient(135deg,#4a8a6a,#1a3a2a)', cls: 'allin' } : { name: 'Dev', stack: '155', bg: 'linear-gradient(135deg,#4a8a6a,#1a3a2a)' });
 { const [x, y] = project(92, 176); seatsL.insertAdjacentHTML('beforeend', `<div class="dealerbtn" style="left:${x}px;top:${y}px">D</div>`); }
 { const [x, y] = project(160, -40); seatsL.insertAdjacentHTML('beforeend', `<div class="emote" style="left:${x + 32}px;top:${y - 48}px">${ALLIN ? 'NOOO 😱' : 'lol 😂'}</div>`); }
 
@@ -500,8 +556,73 @@ let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 21474836
 
 // ---------- states for screenshots ----------
 if (document.documentElement.dataset.state === 'peek') phone.classList.add('peek');
+const ui = document.getElementById('fx');
+const seatAvatar = (name) => [...document.querySelectorAll('.seat')].find((el) => el.textContent.includes(name))?.querySelector('.avatar');
+const ICON = {
+	vote: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>',
+	loan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>',
+	sit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg>',
+	rules: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h6M8 11h6"/></svg>',
+	share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5"/></svg>',
+	leave: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg>',
+	skip: '<svg viewBox="0 0 24 24" fill="#ffcf4a" stroke="#2a1f33" stroke-width="1.5"><path d="M4 5l9 7-9 7zM13 5l9 7-9 7z"/></svg>',
+	yes: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>',
+	no: '<svg viewBox="0 0 24 24" fill="none" stroke="#ff8a96" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+};
+
+if (ST === 'showdown') {
+	// river: 9♦ 2♠. You (K♣ 7♦) called Dev's all-in (Q♠ Q♥); everyone else folded. Kings and nines wins.
+	face(214, 236, '9', 'd'); face(268, 236, '2', 's');
+	const fc = (u, v, r, s0, rot) => { face(u, v, r, s0); const el = on.lastElementChild; el.style.transform = `translate(-50%,-50%) rotate(${rot}deg)`; return el; };
+	const q1 = fc(232, 322, 'Q', 's', -8), q2 = fc(260, 330, 'Q', 'h', 10);
+	const faces = [...on.querySelectorAll('.card.face')];
+	[0, 1, 3].forEach((i) => faces[i].classList.add('win'));
+	[2, 4].forEach((i) => faces[i].classList.add('lose'));
+	q1.classList.add('lose'); q2.classList.add('lose');
+	phone.classList.add('shown', 'noact', 'winme');
+	phone.classList.remove('turn');
+	document.querySelector('.potnum').textContent = '465';   // 80 + Arun's 25 + Dev 180 + your 180
+	document.getElementById('mystack').textContent = '495';
+	// the pot slides to you: a stream of chips mid-flight from the pot to your avatar
+	const me = document.querySelector('.me .avatar').getBoundingClientRect(), ph = phone.getBoundingClientRect();
+	const [px0, py0] = project(160, 380), tx = me.left - ph.left + me.width / 2, ty = me.top - ph.top + me.height / 2;
+	[5, 10, 50, 25, 5, 50, 10].forEach((d, i) => {
+		// arc out to the left of your cards, then down to your avatar
+		const t = 0.16 + i * 0.12, cx = 28, cy = 470, x = (1 - t) ** 2 * px0 + 2 * (1 - t) * t * cx + t * t * tx, y = (1 - t) ** 2 * py0 + 2 * (1 - t) * t * cy + t * t * ty;
+		ui.insertAdjacentHTML('beforeend', `<div class="trail chip ch${d}" style="left:${x}px;top:${y}px;width:${22 + t * 10}px;height:${22 + t * 10}px;opacity:${0.45 + t * 0.55};transform:rotate(${i * 50}deg)"><span>${d}</span></div>`);
+	});
+	ui.insertAdjacentHTML('beforeend', `<div class="winrays" style="left:${tx}px;top:${ty}px"></div>`);
+	ui.insertAdjacentHTML('beforeend', `<div class="handname" style="top:${me.top - ph.top - 118}px">KINGS &amp; NINES</div>`);
+}
+if (ST === 'folded') {
+	phone.classList.add('out'); phone.classList.remove('turn');
+	seatAvatar('Arun')?.closest('.seat').classList.add('acting');
+}
+if (ST === 'raisesheet') {
+	for (const d of [50, 50, 5]) { rack[d]--; const [u, v] = landingSpot(); addStaged(d, u, v); } drawRack();
+	const lo = 50, hi = 210, v = 105, f = ((v - lo) / (hi - lo)) * 100;
+	phone.insertAdjacentHTML('beforeend', `<div class="sheet"><div class="row"><div class="val">${v}</div>
+		<div class="track"><div class="fill" style="width:${f}%"></div><div class="thumb" style="left:${f}%"></div><span class="lo">${lo}</span><span class="hi">${hi}</span></div></div>
+		<div class="presets"><b>MIN</b><b class="on">½ POT</b><b>POT</b><b>ALL IN</b></div></div>`);
+}
+if (ST === 'menu' || ST === 'menuvote') {
+	const t = (ic, label, cls = '') => `<div class="tile ${cls}">${ICON[ic]}${label}</div>`;
+	phone.insertAdjacentHTML('beforeend', `<div class="scrim"></div><div class="menu"><div class="grab"></div>
+		<div class="grid">${t('vote', 'Vote')}${t('loan', 'Loan')}${t('sit', 'Sit out')}${t('rules', 'Rules')}${t('share', 'Invite')}${t('leave', 'Leave', 'red')}</div>
+		${ST === 'menuvote' ? '<div class="sub"><b>KICK</b><b>SKIP</b><b>END</b><b>LOCK</b></div>' : ''}</div>`);
+}
+if (ST === 'vote') {
+	const av = seatAvatar('Arun'); av.style.position = 'relative'; av.insertAdjacentHTML('beforeend', '<span class="zz">z z</span>');
+	av.style.overflow = 'visible';
+	const R = 12, C = 2 * Math.PI * R, left = 42 / 60;
+	phone.insertAdjacentHTML('beforeend', `<div class="vote">
+		<div class="who" style="background:linear-gradient(135deg,#6a4a9a,#2a1a3a)">A${ICON.skip}</div>
+		<div class="mid"><b>SKIP ARUN?</b><div class="pips"><i class="y"></i><i class="y"></i><i class="y"></i><i class="n"></i><i></i></div></div>
+		<div class="ring"><svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="${R}" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="3"/><circle cx="15" cy="15" r="${R}" fill="none" stroke="#ffcf4a" stroke-width="3" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - left)}"/></svg><span>42</span></div>
+		<div class="vbtn no">${ICON.no}</div><div class="vbtn yes">${ICON.yes}</div></div>`);
+}
 if (document.documentElement.dataset.state === 'raise') { for (const d of [25, 25, 10]) { rack[d]--; const [u, v] = landingSpot(); addStaged(d, u, v); } drawRack(); }
 document.body.dataset.ready = '1';
 </script>
-</body>
+<nav style="display:flex;flex-wrap:wrap;gap:6px;padding:10px;max-width:412px;font:13px system-ui"><a style="color:#ffcf4a" href="?state=normal">normal</a><a style="color:#ffcf4a" href="?state=raise">raise</a><a style="color:#ffcf4a" href="?state=raisesheet">raisesheet</a><a style="color:#ffcf4a" href="?state=allin">allin</a><a style="color:#ffcf4a" href="?state=showdown">showdown</a><a style="color:#ffcf4a" href="?state=folded">folded</a><a style="color:#ffcf4a" href="?state=vote">vote</a><a style="color:#ffcf4a" href="?state=menuvote">menuvote</a></nav></body>
 </html>

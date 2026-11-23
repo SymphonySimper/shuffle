@@ -1,8 +1,10 @@
 # Mockups
 
 Approved look for the poker table (self-contained HTML; open in a browser).
-`table.html` shows a normal hand: tap or flick chips from the tray, tap a
-thrown chip to take it back, hold your cards to peek.
+`table.html` has a state picker under the phone: normal hand, chips staged,
+raise strip, all-in, showdown, folded, vote in progress, table menu. In the
+normal hand, tap or flick chips from the tray, tap a thrown chip to take it
+back, and hold your cards to peek.
 
 Decisions this mockup settles:
 
@@ -17,5 +19,16 @@ Decisions this mockup settles:
   Tapping or flicking a chip throws it onto the felt; Raise shows the staged
   total.
 - All-in: the all-in player's avatar burns (fire animation still to polish).
+- Raise: a compact strip above the buttons (amount, slider from min raise to
+  all-in, Min / ½ Pot / Pot / All in); the slider stages matching chips.
+- Showdown: remaining hands flip face up, the winning five cards glow, others
+  dim, a gold ribbon names the hand, the pot arcs into the winner's avatar;
+  folded hands are cleared.
+- Folded: your cards vanish, your avatar and dock grey out; a pulsing white
+  ring marks whoever is acting.
+- Vote: a compact bar replaces the top row (target tile with action badge,
+  question, vote pips, 60 s ring, no/yes); the idle player shows "z z".
+- Table menu (☰): Vote (Kick / Skip / End / Lock), Loan, Sit out, Rules,
+  Invite, Leave.
 - Production bakes textures and chip sprites into images and animates only
   transform and opacity, so it stays smooth on a Moto G52.
