@@ -116,6 +116,20 @@
 	);
 	const slotIndex = (userId: string) => slotMap.get(userId) ?? 0;
 	const slotOfPlayer = (userId: string) => SLOTS[slotIndex(userId)]!;
+	/**
+	 * A player's chips as up to four short columns side by side (5s, 10s, 25s,
+	 * 50s), capped in height so a big stack stays tidy.
+	 */
+	function stackColumns(stack: Chips) {
+		const cols = DENOMS.map((d, i) => ({ d, n: Math.min(stack[i]!, 8) })).filter((c) => c.n > 0);
+		// a 2 x 2 block: small denominations at the back, big ones in front
+		return cols.map((c, i) => ({
+			d: c.d,
+			chips: Array(c.n).fill(c.d) as number[],
+			du: cols.length === 1 ? 0 : i % 2 ? 9 : -9,
+			dv: cols.length <= 2 ? 0 : i < 2 ? -9 : 9
+		}));
+	}
 	const buttonHolder = $derived(
 		view.players.find((p) => p.seat !== null && p.seat === view.button) ?? null
 	);
@@ -595,6 +609,20 @@
 								seed={b.amount}
 							/>
 						{/each}
+						<!-- each opponent's own chips, one column per denomination -->
+						{#each others as p (p.userId)}
+							{@const s = slotOfPlayer(p.userId)}
+							{#each stackColumns(p.stack) as col, ci (col.d)}
+								<ChipPile
+									u={s.stack[0] + col.du}
+									v={s.stack[1] + col.dv}
+									chips={col.chips}
+									size={0.62}
+									seed={ci + 3}
+									label={false}
+								/>
+							{/each}
+						{/each}
 						<!-- opponents' cards -->
 						{#each others as p (p.userId)}
 							{#if p.inHand && !p.folded}
@@ -669,6 +697,13 @@
 
 			<!-- flat overlay -->
 			<div class="overlay">
+				{#each others as p (p.userId)}
+					{#if p.stackValue > 0}
+						{@const s = slotOfPlayer(p.userId)}
+						{@const [x, y] = project(s.stack[0], s.stack[1] + 20)}
+						<div class="stk" style:left="{x}px" style:top="{y}px">{p.stackValue}</div>
+					{/if}
+				{/each}
 				{#each bets as b (b.userId)}
 					{@const [x, y] = project(b.at[0], b.at[1] + 10)}
 					<div class="amt" style:left="{x}px" style:top="{y}px">{b.amount}</div>
@@ -694,7 +729,7 @@
 						name={p.name}
 						userId={p.userId}
 						photo={avatars.get(p.userId) ?? null}
-						stack={p.allIn && handLive ? null : p.stackValue}
+						stack={null}
 						acting={view.toAct === p.userId}
 						idle={view.toAct === p.userId && now - view.turnStartedAt > SKIP_WAIT_MS}
 						folded={p.inHand && p.folded && handLive}
@@ -991,6 +1026,17 @@
 	}
 	.overlay > :global(*) {
 		pointer-events: auto;
+	}
+	/* a player's chip count, at the base of their stack */
+	.stk {
+		position: absolute;
+		transform: translate(-50%, 0);
+		padding: 0 6px;
+		border-radius: 7px;
+		background: rgba(22, 8, 24, 0.82);
+		color: #ffcf4a;
+		font: 12px/16px var(--font-chunky);
+		pointer-events: none !important;
 	}
 	.amt {
 		position: absolute;

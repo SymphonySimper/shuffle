@@ -11,8 +11,17 @@
 		v,
 		chips,
 		seed = 1,
-		label = true
-	}: { u: number; v: number; chips: number[]; seed?: number; label?: boolean } = $props();
+		label = true,
+		size = 1
+	}: {
+		u: number;
+		v: number;
+		chips: number[];
+		seed?: number;
+		label?: boolean;
+		/** 1 = full-size chips; smaller for players' stacks around the rail. */
+		size?: number;
+	} = $props();
 
 	const T = 6.5;
 	const layers = $derived.by(() => {
@@ -29,7 +38,12 @@
 </script>
 
 {#if n}
-	<div class="pile" style:left="{u}px" style:top="{v}px">
+	<div
+		class="pile"
+		style:left="{u}px"
+		style:top="{v}px"
+		style:transform={size === 1 ? undefined : `scale3d(${size}, ${size}, ${size})`}
+	>
 		<div
 			class="shadow cast"
 			style:width="{30 + n * 1.2}px"

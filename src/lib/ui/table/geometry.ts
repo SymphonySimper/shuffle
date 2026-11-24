@@ -41,6 +41,8 @@ export interface Slot {
 	rot: number;
 	/** Where this player's bet sits. */
 	bet: Pt;
+	/** Where this player's own chips sit (their stack), beside their cards. */
+	stack: Pt;
 }
 
 /**
@@ -49,14 +51,14 @@ export interface Slot {
  * spectators, who have no dock.
  */
 export const SLOTS: Slot[] = [
-	{ avatar: [160, 610], cards: [160, 520], rot: 0, bet: [160, 450] },
-	{ avatar: [24, 478], cards: [56, 436], rot: -62, bet: [86, 410] },
-	{ avatar: [-6, 292], cards: [36, 318], rot: -78, bet: [74, 302] },
-	{ avatar: [14, 92], cards: [92, 150], rot: -12, bet: [112, 196] },
-	{ avatar: [160, -40], cards: [153, 91], rot: 0, bet: [196, 122] },
-	{ avatar: [306, 92], cards: [228, 150], rot: 12, bet: [212, 196] },
-	{ avatar: [326, 292], cards: [284, 326], rot: 80, bet: [248, 306] },
-	{ avatar: [296, 478], cards: [266, 436], rot: 62, bet: [236, 410] }
+	{ avatar: [160, 610], cards: [160, 520], rot: 0, bet: [160, 450], stack: [110, 560] },
+	{ avatar: [14, 436], cards: [58, 390], rot: -66, bet: [108, 392], stack: [36, 346] },
+	{ avatar: [-6, 262], cards: [58, 302], rot: -84, bet: [102, 352], stack: [98, 298] },
+	{ avatar: [14, 92], cards: [92, 150], rot: -12, bet: [126, 184], stack: [56, 176] },
+	{ avatar: [160, -40], cards: [150, 90], rot: 0, bet: [160, 170], stack: [196, 86] },
+	{ avatar: [306, 92], cards: [228, 150], rot: 12, bet: [194, 184], stack: [264, 176] },
+	{ avatar: [326, 262], cards: [262, 302], rot: 84, bet: [218, 352], stack: [222, 298] },
+	{ avatar: [306, 436], cards: [262, 390], rot: 66, bet: [212, 392], stack: [284, 346] }
 ];
 export const MAX_SEATS = 8;
 

@@ -59,6 +59,29 @@ describe('rooms', () => {
 		expect(tv?.view.potValue).toBe(15);
 	});
 
+	it('asks for the shuffle seed again when it never arrived', async () => {
+		const t = convexTest(schema, modules);
+		const u = await t.mutation(internal.users.createForTest, { name: 'A' });
+		const { roomId, code } = await t.mutation(internal.rooms.createAsUser, {
+			asUser: u,
+			settings: { ...DEFAULT_SETTINGS, startingChips: [...DEFAULT_SETTINGS.startingChips] },
+			locked: false,
+			...build
+		});
+		// The first request is lost (as if the action failed); opening the room asks again.
+		await t.run(async (ctx) => {
+			for (const j of await ctx.db.system.query('_scheduled_functions').collect())
+				await ctx.scheduler.cancel(j._id);
+		});
+		await t.mutation(internal.rooms.joinAsUser, { asUser: u, code, ...build });
+		const pending = await t.run(async (ctx) =>
+			(await ctx.db.system.query('_scheduled_functions').collect()).filter(
+				(j) => j.name.includes('seed') && j.state.kind === 'pending'
+			)
+		);
+		expect(pending).toHaveLength(1);
+		expect(roomId).toBeTruthy();
+	});
 	it('a locked room turns away newcomers but lets members back in', async () => {
 		const { t, users, roomId, code } = await setup(2);
 		await t.run(async (ctx) => ctx.db.patch(roomId, { locked: true }));

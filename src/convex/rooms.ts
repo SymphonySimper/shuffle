@@ -84,6 +84,16 @@ export const storeSeed = internalMutation({
 	}
 });
 
+/**
+ * Ask for the room's shuffle seed again if it never arrived (the action that
+ * draws it can fail, for example across a backend restart). Storing a seed is
+ * idempotent, so an extra request is harmless.
+ */
+async function ensureSeed(ctx: MutationCtx, room: Doc<'rooms'>) {
+	if (!room.seedReady)
+		await ctx.scheduler.runAfter(0, internal.seed.generate, { roomId: room._id });
+}
+
 const join_ = userMutation(
 	{ code: v.string(), clientBuild: v.number() },
 	async (ctx, userId, a) => {
@@ -96,6 +106,7 @@ const join_ = userMutation(
 				.withIndex('by_code', (q) => q.eq('code', code))
 				.first()) ?? fail('ROOM_NOT_FOUND');
 		// Existing members always get back in, even when the room is locked.
+		await ensureSeed(ctx, room);
 		const existing = await getMember(ctx, room._id, userId);
 		if (existing) return { roomId: room._id, code };
 		const now = Date.now();
@@ -170,6 +181,7 @@ const takeSeat_ = userMutation(
 		const room = await getRoom(ctx, roomId);
 		const me = await requireMember(ctx, roomId, userId);
 		if (!Number.isInteger(seat) || seat < 0 || seat >= MAX_SEATS) fail('BAD_SEAT');
+		await ensureSeed(ctx, room);
 		if (me.seat === seat) return null;
 		const members = await membersOf(ctx, roomId);
 		if (members.some((m) => m.seat === seat)) fail('SEAT_TAKEN');
