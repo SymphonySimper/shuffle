@@ -1339,7 +1339,7 @@
 					>
 						<div class="sdboard">
 							{#each view.board as c (c)}
-								<PCard card={c} w={34} win={best.has(c)} lose={!best.has(c)} />
+								<PCard card={c} w={44} win={best.has(c)} lose={!best.has(c)} />
 							{/each}
 						</div>
 						<div class="hands">
@@ -1347,7 +1347,7 @@
 								<div class="hand" class:won={h.won > 0} style:--i={i}>
 									<div class="pair">
 										{#each h.cards as c (c)}
-											<PCard card={c} w={32} win={best.has(c) && h.won > 0} />
+											<PCard card={c} w={42} win={best.has(c) && h.won > 0} />
 										{/each}
 									</div>
 									<b class="who">{h.name}</b>
@@ -1373,7 +1373,7 @@
 												name={p.name}
 												userId={p.userId}
 												photo={avatars.get(p.userId) ?? null}
-												size={22}
+												size={30}
 											/>
 											{#if done}<i in:popIn>✓</i>{/if}
 										</span>
@@ -1765,12 +1765,12 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 4px;
+		gap: 6px;
 		margin-top: -2px;
 	}
 	.votes {
 		display: flex;
-		gap: 5px;
+		gap: 7px;
 	}
 	.voter {
 		position: relative;
@@ -1782,51 +1782,51 @@
 	}
 	.voter i {
 		position: absolute;
-		right: -4px;
-		bottom: -4px;
-		width: 13px;
-		height: 13px;
+		right: -5px;
+		bottom: -5px;
+		width: 17px;
+		height: 17px;
 		border-radius: 50%;
 		background: #3ddc84;
 		color: #062012;
-		font: 900 9px/13px var(--font-body);
+		font: 900 11px/17px var(--font-body);
 		font-style: normal;
 		text-align: center;
 	}
 	.skips small {
-		font: 800 10px/1 var(--font-body);
+		font: 800 12px/1 var(--font-body);
 		color: rgba(255, 255, 255, 0.6);
 		letter-spacing: 0.3px;
 	}
 	.lineup {
 		position: absolute;
-		width: 268px;
+		width: 348px;
 		transform: translate(-50%, -50%);
-		padding: 12px 10px 10px;
-		border-radius: 22px;
+		padding: 16px 12px 14px;
+		border-radius: 26px;
 		background: rgba(26, 10, 32, 0.94);
 		box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 10px;
+		gap: 12px;
 		pointer-events: none !important;
 	}
 	.sdboard {
 		display: flex;
-		gap: 4px;
+		gap: 6px;
 	}
 	.hands {
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: center;
-		gap: 6px;
+		gap: 8px;
 	}
 	.hand {
 		position: relative;
-		width: 78px;
-		padding: 7px 4px 6px;
-		border-radius: 14px;
+		width: 102px;
+		padding: 9px 5px 8px;
+		border-radius: 16px;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -1844,25 +1844,25 @@
 		margin-bottom: 4px;
 	}
 	.pair :global(.card + .card) {
-		margin-left: -8px;
+		margin-left: -10px;
 		transform: rotate(6deg) translateY(1px);
 	}
 	.pair :global(.card:first-child) {
 		transform: rotate(-4deg);
 	}
 	.who {
-		max-width: 80px;
+		max-width: 96px;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font: 13px/1.1 var(--font-chunky);
+		font: 16px/1.15 var(--font-chunky);
 		letter-spacing: 0.3px;
 		color: #fff;
 	}
 	.what {
-		max-width: 82px;
+		max-width: 98px;
 		text-align: center;
-		font: 800 10px/1.15 var(--font-body);
+		font: 800 12px/1.2 var(--font-body);
 		color: rgba(255, 255, 255, 0.7);
 	}
 	.won .what {
@@ -1872,9 +1872,9 @@
 		position: absolute;
 		top: -9px;
 		right: -6px;
-		padding: 2px 7px;
+		padding: 2px 8px;
 		border-radius: 999px;
-		font: 13px/1.1 var(--font-chunky);
+		font: 16px/1.15 var(--font-chunky);
 		color: #3a1d00;
 		background: linear-gradient(#ffe066, #ffb21e);
 		box-shadow: 0 2px 0 #a8650a;
@@ -1882,7 +1882,7 @@
 	}
 	/* time left until the next deal */
 	.next {
-		width: 120px;
+		width: 160px;
 		height: 4px;
 		border-radius: 2px;
 		background: rgba(255, 255, 255, 0.5);
