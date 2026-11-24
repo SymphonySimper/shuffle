@@ -1,5 +1,6 @@
 <!-- Asks before moving you: one table at a time, so starting or joining another leaves this one. -->
 <script lang="ts">
+	import CodeSign from './kit/CodeSign.svelte';
 	import Sheet from './kit/Sheet.svelte';
 
 	let {
@@ -23,7 +24,7 @@
 </script>
 
 <Sheet title="Leave your table?" {onclose}>
-	<div class="felt"><span>{from}</span></div>
+	<div class="sign"><CodeSign code={from} size={14} /></div>
 	<p>
 		{#if playing}
 			You're still in a game at <b>{from}</b>. Leaving folds your hand and gives up your seat; your
@@ -41,25 +42,10 @@
 </Sheet>
 
 <style>
-	.felt {
-		width: 120px;
-		height: 72px;
-		margin: 8px auto 14px;
-		border-radius: 999px;
-		display: grid;
-		place-items: center;
-		background: url(/art/felt.webp) center / 100% 100%;
-		box-shadow:
-			0 0 0 4px #5a3418,
-			0 0 0 5.5px #12040a,
-			inset 0 0 14px rgba(0, 0, 0, 0.55);
-	}
-	.felt span {
-		font: 21px var(--font-chunky);
-		letter-spacing: 3px;
-		margin-right: -3px;
-		color: rgba(255, 215, 106, 0.92);
-		text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+	.sign {
+		display: flex;
+		justify-content: center;
+		margin: 6px 0 16px;
 	}
 	p {
 		margin: 0 4px 18px;

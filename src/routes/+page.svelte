@@ -7,6 +7,7 @@
 	import { felt, knownRooms, ready } from '#lib/client/transition.svelte.ts';
 	import { CODE_LENGTH, isValidCode, normalizeCode } from '#lib/rules/client.ts';
 	import DevLogin from '#lib/ui/DevLogin.svelte';
+	import CodeSign from '#lib/ui/kit/CodeSign.svelte';
 	import MenuSheet from '#lib/ui/kit/MenuSheet.svelte';
 	import TrayChip from '#lib/ui/kit/TrayChip.svelte';
 	import { ago } from '#lib/client/time.ts';
@@ -202,9 +203,7 @@
 							knownRooms.set(r.code, r.roomId);
 						}}
 					>
-						<div class="felt" style:view-transition-name={felt.code === r.code ? 'felt' : null}>
-							<span>{r.code}</span>
-						</div>
+						<CodeSign code={r.code} size={12} vt={felt.code === r.code ? 'felt' : null} />
 						<div class="meta">
 							<span class="st" class:live={r.status === 'playing'}>
 								{r.status === 'playing' ? 'IN PLAY' : 'LOBBY'}
@@ -244,7 +243,7 @@
 					</div>
 				{:else if !me.data.table}
 					<div class="empty">
-						<div class="felt big"><span>?????</span></div>
+						<CodeSign code="?????" size={15} dim />
 						<p>No games yet. Start a table, or type a friend's code below.</p>
 					</div>
 				{/if}
@@ -593,36 +592,6 @@
 		background: rgba(24, 8, 30, 0.85);
 		color: #fff;
 		text-decoration: none;
-	}
-	.felt {
-		flex: none;
-		width: 104px;
-		height: 62px;
-		border-radius: 999px;
-		display: grid;
-		place-items: center;
-		background: url(/art/felt.webp) center / 100% 100%;
-		box-shadow:
-			0 0 0 4px #5a3418,
-			0 0 0 5.5px #12040a,
-			inset 0 0 14px rgba(0, 0, 0, 0.55);
-	}
-	.felt span {
-		font: 19px var(--font-chunky);
-		letter-spacing: 3px;
-		margin-right: -3px;
-		color: rgba(255, 215, 106, 0.92);
-		text-shadow:
-			0 1px 0 rgba(0, 0, 0, 0.45),
-			0 0 8px rgba(255, 200, 80, 0.35);
-	}
-	.felt.big {
-		width: 150px;
-		height: 90px;
-	}
-	.felt.big span {
-		color: rgba(255, 215, 106, 0.35);
-		font-size: 22px;
 	}
 	.meta {
 		flex: 1;

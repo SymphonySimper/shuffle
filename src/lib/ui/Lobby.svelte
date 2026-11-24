@@ -3,6 +3,7 @@
 	order, who's watching, and sit / stand / ready at the bottom.
 -->
 <script lang="ts">
+	import CodeSign from './kit/CodeSign.svelte';
 	import { api } from '#convex/_generated/api.js';
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import { call } from '#lib/client/call.svelte.ts';
@@ -64,9 +65,7 @@
 
 <div class="lobby">
 	<button class="codecard" class:copied onclick={share} aria-label="Share table code {code}">
-		<span class="felt">
-			<b>{code}</b>
-		</span>
+		<CodeSign {code} size={16} vt="felt" />
 		<span class="meta">
 			<small>TABLE CODE{locked ? ' · 🔒' : ''}</small>
 			<span>
@@ -234,29 +233,6 @@
 		background: rgba(24, 8, 30, 0.85);
 		box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
 	}
-	.codecard .felt {
-		view-transition-name: felt;
-		flex: none;
-		width: 150px;
-		height: 74px;
-		border-radius: 999px;
-		display: grid;
-		place-items: center;
-		background: url(/art/felt.webp) center / 100% 100%;
-		box-shadow:
-			0 0 0 5px #5a3418,
-			0 0 0 6.5px #12040a,
-			inset 0 0 16px rgba(0, 0, 0, 0.55);
-	}
-	.codecard .felt b {
-		font: 28px var(--font-chunky);
-		letter-spacing: 4px;
-		margin-right: -4px;
-		color: #ffd76a;
-		text-shadow:
-			0 0 10px rgba(255, 200, 80, 0.6),
-			0 2px 0 rgba(90, 50, 0, 0.5);
-	}
 	.meta {
 		flex: 1;
 		display: flex;
@@ -302,7 +278,7 @@
 	.codecard:focus-visible {
 		box-shadow: 0 0 0 3px #ffcf4a;
 	}
-	.copied .felt {
+	.copied :global(.sign) {
 		animation: glow 0.6s ease-out;
 	}
 	@keyframes pop {
@@ -310,13 +286,14 @@
 			transform: scale(0.8);
 		}
 	}
+	/* a green flash around the sign when the link is copied */
 	@keyframes glow {
 		30% {
 			box-shadow:
-				0 0 0 5px #5a3418,
-				0 0 0 6.5px #12040a,
-				0 0 24px 8px rgba(63, 214, 138, 0.6),
-				inset 0 0 16px rgba(0, 0, 0, 0.55);
+				inset 0 0 0 0.12em rgba(255, 210, 140, 0.25),
+				inset 0 0 0 0.3em rgba(40, 16, 4, 0.5),
+				0 0.25em 0 #2a1406,
+				0 0 24px 8px rgba(63, 214, 138, 0.6);
 		}
 	}
 	.meta em svg {

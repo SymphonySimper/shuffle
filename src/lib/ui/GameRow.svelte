@@ -2,6 +2,7 @@
 <script lang="ts">
 	import type { FunctionReturnType } from 'convex/server';
 	import type { api } from '#convex/_generated/api.js';
+	import CodeSign from './kit/CodeSign.svelte';
 	import Avatar from './table/Avatar.svelte';
 
 	type Game = NonNullable<FunctionReturnType<typeof api.users.history>>[number];
@@ -13,7 +14,7 @@
 </script>
 
 <button class="row" {onclick} aria-label="Results of the game at {game.code ?? 'a table'}, {when}">
-	<div class="felt"><span>{game.code ?? '·····'}</span></div>
+	<CodeSign code={game.code} size={7} />
 	<div class="mid">
 		<b class:up={game.net > 0} class:down={game.net < 0}>
 			{game.net === 0 ? 'Even' : signed(game.net)}
@@ -47,26 +48,6 @@
 	}
 	.row:active {
 		transform: scale(0.98);
-	}
-	.felt {
-		flex: none;
-		width: 62px;
-		height: 36px;
-		border-radius: 999px;
-		display: grid;
-		place-items: center;
-		background: url(/art/felt.webp) center / 100% 100%;
-		box-shadow:
-			0 0 0 3px #5a3418,
-			0 0 0 4px #12040a,
-			inset 0 0 8px rgba(0, 0, 0, 0.55);
-	}
-	.felt span {
-		font: 12px var(--font-chunky);
-		letter-spacing: 1.5px;
-		margin-right: -1.5px;
-		color: rgba(255, 215, 106, 0.9);
-		text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
 	}
 	.mid {
 		flex: 1;
