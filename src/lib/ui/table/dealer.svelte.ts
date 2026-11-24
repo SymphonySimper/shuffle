@@ -191,18 +191,20 @@ export class Dealer {
 			return;
 		}
 		const calm = this.low();
+		// Now and then, not all the time: the clock's hand goes round once, then it
+		// rests for a good while, yawns once, rests again, and starts over.
 		const tl = gsap.timeline({ repeat: -1 });
-		for (let lap = 0; lap < 2; lap++)
-			for (let i = 0; i < 4; i++)
-				tl.call(() => void (this.face = `clock${i}` as Face), [], '+=0.5');
-		tl.call(() => void (this.face = 'yawn'), [], '+=0.5');
+		for (let i = 0; i < 4; i++) tl.call(() => void (this.face = `clock${i}` as Face), [], '+=0.8');
+		tl.call(() => void (this.face = 'idle'), [], '+=0.8');
+		tl.call(() => void (this.face = 'yawn'), [], '+=12');
 		if (!calm)
 			tl.to(this.pose, { hop: -5, sq: 1.08, spin: -4, duration: 0.7, ease: 'sine.inOut' }, '<').to(
 				this.pose,
 				{ hop: 0, sq: 1, spin: 0, duration: 0.6, ease: 'sine.inOut' }
 			);
 		else tl.to({}, { duration: 1.3 });
-		tl.call(() => void (this.face = 'blink'), [], '+=0.2');
+		tl.call(() => void (this.face = 'idle'), [], '+=0.2');
+		tl.to({}, { duration: 14 });
 		this.dozing = tl;
 	}
 	/** Tapped: it jumps, and pulls a face (a surprise, a grin or heart eyes). */

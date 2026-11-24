@@ -446,7 +446,7 @@
 	// ---- the dealer: a floating TV that does everything with a beam ----
 	const dealer = new Dealer(() => quality.low);
 	/** How long a turn goes before the dealer starts to look at the clock. */
-	const STALL_MS = 9_000;
+	const STALL_MS = 15_000;
 	onMount(() => dealer.start());
 	/** Card backs, for things crumbling into the dealer's screen. */
 	const BACKS = ['#2a3f9a', '#16225a', '#fff6e6', '#ffcf4a'];
