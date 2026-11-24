@@ -120,7 +120,6 @@
 		position: absolute;
 		inset: 7px;
 		border-radius: 50%;
-		border: 1px solid rgba(255, 255, 255, 0.55);
 	}
 	.shadow {
 		position: absolute;

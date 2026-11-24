@@ -91,7 +91,6 @@
 		padding: 10px 12px 12px;
 		border-radius: 16px;
 		background: rgba(255, 255, 255, 0.05);
-		border: 1.5px solid rgba(255, 255, 255, 0.08);
 	}
 	.title {
 		display: flex;

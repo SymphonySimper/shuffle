@@ -6,7 +6,7 @@
 
 {#if auth.devLoginEnabled}
 	<form
-		class="panel flex w-full flex-col gap-2 border-dashed"
+		class="panel flex w-full flex-col gap-2"
 		onsubmit={(e) => {
 			e.preventDefault();
 			auth.devSignIn(name);
@@ -18,7 +18,7 @@
 				id="devname"
 				bind:value={name}
 				placeholder="Name"
-				class="min-w-0 flex-1 rounded-xl border-[1.5px] border-white/20 bg-black/40 px-3 py-2 text-white"
+				class="min-w-0 flex-1 rounded-xl bg-black/40 px-3 py-2 text-white"
 			/>
 			<button class="btn-ghost" disabled={!name.trim()}>Enter</button>
 		</div>

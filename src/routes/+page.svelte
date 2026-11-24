@@ -216,7 +216,6 @@
 		height: 40px;
 		border-radius: 13px;
 		background: rgba(22, 8, 24, 0.8);
-		border: 1.5px solid rgba(255, 255, 255, 0.16);
 		display: grid;
 		place-items: center;
 		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
@@ -241,7 +240,6 @@
 		padding: 6px;
 		border-radius: 16px;
 		background: rgba(24, 8, 30, 0.97);
-		border: 1.5px solid rgba(255, 255, 255, 0.14);
 		box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
 	}
 	.pop a,
@@ -363,7 +361,6 @@
 		padding: 12px;
 		border-radius: 18px;
 		background: rgba(24, 8, 30, 0.85);
-		border: 1.5px solid rgba(255, 255, 255, 0.12);
 	}
 	.stat b {
 		display: block;
@@ -406,7 +403,6 @@
 		padding: 10px 14px 10px 10px;
 		border-radius: 18px;
 		background: rgba(24, 8, 30, 0.85);
-		border: 1.5px solid rgba(255, 255, 255, 0.12);
 		color: #fff;
 		text-decoration: none;
 	}
@@ -487,7 +483,6 @@
 		gap: 14px;
 		padding: 22px 14px;
 		border-radius: 18px;
-		border: 2px dashed rgba(255, 255, 255, 0.16);
 	}
 	.empty p {
 		margin: 0;
@@ -559,7 +554,6 @@
 		height: 52px;
 		border-radius: 12px;
 		background: rgba(0, 0, 0, 0.35);
-		border: 2px solid rgba(255, 255, 255, 0.14);
 		display: grid;
 		place-items: center;
 		font: 26px var(--font-chunky);
@@ -567,10 +561,10 @@
 		pointer-events: none;
 	}
 	.boxes span.filled {
-		border-color: rgba(255, 207, 74, 0.6);
+		background: rgba(255, 207, 74, 0.14);
 	}
 	.boxes:focus-within span.cursor {
-		border-color: #fff;
+		box-shadow: inset 0 0 0 2px #fff;
 	}
 	.boxes label {
 		position: absolute;

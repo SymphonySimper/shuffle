@@ -253,7 +253,6 @@
 		padding: 10px 14px calc(18px + env(safe-area-inset-bottom));
 		border-radius: 24px 24px 0 0;
 		background: #1e0a26;
-		border-top: 1.5px solid rgba(255, 255, 255, 0.14);
 		z-index: 41;
 		color: #fff;
 	}
@@ -273,7 +272,6 @@
 		height: 84px;
 		border-radius: 18px;
 		background: rgba(255, 255, 255, 0.07);
-		border: 1.5px solid rgba(255, 255, 255, 0.1);
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -287,12 +285,12 @@
 		height: 28px;
 	}
 	.tile.on {
-		border-color: #ffcf4a;
+		background: rgba(255, 207, 74, 0.16);
 		color: #ffcf4a;
 	}
 	.tile.red {
 		color: #ff8a96;
-		border-color: rgba(255, 110, 125, 0.35);
+		background: rgba(216, 31, 54, 0.14);
 	}
 	.tile:disabled {
 		opacity: 0.35;
@@ -310,11 +308,9 @@
 		letter-spacing: 0.4px;
 		color: #fff;
 		background: rgba(255, 255, 255, 0.06);
-		border: 1.5px dashed rgba(255, 255, 255, 0.2);
 	}
 	.sub button.on {
-		border-style: solid;
-		border-color: #ffcf4a;
+		background: rgba(255, 207, 74, 0.16);
 		color: #ffcf4a;
 	}
 	.people {
@@ -344,16 +340,12 @@
 		margin-top: 14px;
 		border-radius: 18px;
 		background: rgba(255, 255, 255, 0.05);
-		border: 1.5px solid rgba(255, 255, 255, 0.08);
 	}
 	.pref {
 		display: flex;
 		align-items: center;
 		gap: 12px;
 		padding: 12px 14px;
-	}
-	.pref + .pref {
-		border-top: 1px solid rgba(255, 255, 255, 0.06);
 	}
 	.pref span {
 		flex: 1;

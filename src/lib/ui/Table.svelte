@@ -1113,7 +1113,6 @@
 		padding: 3px 10px;
 		border-radius: 999px;
 		background: rgba(22, 8, 24, 0.9);
-		border: 1.5px solid #ffcf4a;
 		color: #ffcf4a;
 		font: 14px var(--font-chunky);
 		white-space: nowrap;

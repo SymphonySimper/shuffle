@@ -279,7 +279,6 @@
 		flex: none;
 		border-radius: 13px;
 		background: rgba(22, 8, 24, 0.8);
-		border: 1.5px solid rgba(255, 255, 255, 0.16);
 		display: grid;
 		place-items: center;
 		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);

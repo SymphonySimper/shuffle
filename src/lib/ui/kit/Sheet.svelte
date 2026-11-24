@@ -46,7 +46,6 @@
 		flex-direction: column;
 		border-radius: 24px 24px 0 0;
 		background: #1e0a26;
-		border-top: 1.5px solid rgba(255, 255, 255, 0.14);
 		z-index: 51;
 		color: #fff;
 	}
@@ -77,7 +76,6 @@
 		display: grid;
 		place-items: center;
 		background: rgba(255, 255, 255, 0.08);
-		border: 1.5px solid rgba(255, 255, 255, 0.14);
 	}
 	header svg {
 		width: 18px;

@@ -171,11 +171,10 @@
 		padding: 10px 14px;
 		border-radius: 18px;
 		background: rgba(24, 8, 30, 0.85);
-		border: 1.5px solid rgba(255, 207, 74, 0.45);
 		box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 	}
 	.banner.go {
-		border-color: #3fd68a;
+		background: rgba(21, 154, 90, 0.35);
 	}
 	.banner b {
 		font: 22px/1 var(--font-chunky);
@@ -198,11 +197,9 @@
 		height: 12px;
 		border-radius: 50%;
 		background: rgba(255, 255, 255, 0.18);
-		border: 1.5px solid rgba(255, 255, 255, 0.25);
 	}
 	.pips i.on {
 		background: #3fd68a;
-		border-color: #a8f0c8;
 	}
 	.watchers {
 		display: flex;
@@ -248,7 +245,6 @@
 		border-radius: 18px;
 		color: #fff;
 		background: rgba(22, 8, 24, 0.85);
-		border: 1.5px solid rgba(255, 255, 255, 0.2);
 		box-shadow: 0 5px 0 rgba(0, 0, 0, 0.4);
 	}
 	.stand svg {

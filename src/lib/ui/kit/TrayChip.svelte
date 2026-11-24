@@ -45,7 +45,6 @@
 		position: absolute;
 		inset: calc(var(--s) * 0.24);
 		border-radius: 50%;
-		border: 1.5px solid rgba(255, 255, 255, 0.55);
 	}
 	.v {
 		position: relative;

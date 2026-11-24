@@ -72,13 +72,13 @@ html {
 	@apply btn bg-linear-to-b from-[#ffe066] to-[#ffb21e] text-[#3a1d00] shadow-[0_4px_0_#a8650a,inset_0_3px_0_rgba(255,255,255,0.5)];
 }
 @utility btn-ghost {
-	@apply btn border-[1.5px] border-white/16 bg-[rgba(22,8,24,0.8)] text-white shadow-[0_3px_0_rgba(0,0,0,0.4)];
+	@apply btn bg-[rgba(22,8,24,0.8)] text-white shadow-[0_3px_0_rgba(0,0,0,0.4)];
 }
 @utility btn-red {
 	@apply btn bg-linear-to-b from-[#ff5a6a] to-[#d0213a] text-white shadow-[0_4px_0_#7d1020];
 }
 @utility panel {
-	@apply rounded-[18px] border-[1.5px] border-white/12 bg-[rgba(24,8,30,0.9)] p-4 shadow-[0_8px_24px_rgba(0,0,0,0.35)];
+	@apply rounded-[18px] bg-[rgba(24,8,30,0.9)] p-4 shadow-[0_8px_24px_rgba(0,0,0,0.35)];
 }
 
 @media (prefers-reduced-motion: reduce) {

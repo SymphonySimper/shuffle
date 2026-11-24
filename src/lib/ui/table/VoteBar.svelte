@@ -131,7 +131,6 @@
 		align-items: center;
 		gap: 8px;
 		background: rgba(24, 8, 30, 0.95);
-		border: 1.5px solid rgba(255, 207, 74, 0.55);
 		box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 		color: #fff;
 	}
@@ -219,6 +218,5 @@
 	}
 	.vbtn.no {
 		background: rgba(255, 255, 255, 0.08);
-		border: 1.5px solid rgba(255, 110, 125, 0.6);
 	}
 </style>

@@ -419,7 +419,6 @@
 		place-items: center;
 		flex: none;
 		background: rgba(255, 255, 255, 0.1);
-		border: 1.5px solid rgba(255, 255, 255, 0.2);
 	}
 	.round svg {
 		width: 22px;
@@ -427,7 +426,6 @@
 	}
 	.round.fold {
 		background: rgba(216, 31, 54, 0.18);
-		border-color: rgba(255, 110, 125, 0.7);
 	}
 	.me {
 		position: relative;
@@ -479,7 +477,6 @@
 		padding: 7px 8px;
 		border-radius: 16px;
 		background: rgba(0, 0, 0, 0.32);
-		border: 1.5px solid rgba(255, 255, 255, 0.12);
 	}
 	.chip {
 		width: 46px;
@@ -513,7 +510,6 @@
 		position: absolute;
 		inset: 11px;
 		border-radius: 50%;
-		border: 1.5px solid rgba(255, 255, 255, 0.55);
 	}
 	.chip span {
 		position: relative;
@@ -552,7 +548,6 @@
 		padding: 8px;
 		border-radius: 16px;
 		background: rgba(24, 8, 30, 0.96);
-		border: 1.5px solid rgba(255, 255, 255, 0.14);
 		z-index: 5;
 	}
 	.picker button {
@@ -568,7 +563,6 @@
 		padding: 8px 12px 10px;
 		border-radius: 20px;
 		background: rgba(24, 8, 30, 0.96);
-		border: 1.5px solid rgba(255, 255, 255, 0.14);
 		box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
 		color: #fff;
 		z-index: 4;
@@ -603,11 +597,9 @@
 		letter-spacing: 0.4px;
 		color: #fff;
 		background: rgba(255, 255, 255, 0.08);
-		border: 1.5px solid rgba(255, 255, 255, 0.12);
 	}
 	.presets button.on {
 		background: rgba(63, 214, 138, 0.2);
-		border-color: #3fd68a;
 		color: #7fe6b0;
 	}
 	.note {

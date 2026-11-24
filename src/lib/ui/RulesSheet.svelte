@@ -133,7 +133,6 @@
 		margin-bottom: 12px;
 		border-radius: 16px;
 		background: rgba(255, 255, 255, 0.05);
-		border: 1.5px solid rgba(255, 255, 255, 0.08);
 	}
 	h3 {
 		margin: 0 0 8px;
@@ -194,7 +193,6 @@
 	}
 	.pill.fold {
 		color: #ff8a96;
-		border: 1.5px solid rgba(255, 110, 125, 0.7);
 		background: rgba(216, 31, 54, 0.18);
 	}
 	.pill.call {

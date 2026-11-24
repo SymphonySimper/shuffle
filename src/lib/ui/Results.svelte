@@ -110,7 +110,6 @@
 		display: grid;
 		place-items: center;
 		background: linear-gradient(rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04));
-		border: 1.5px solid rgba(255, 255, 255, 0.14);
 		border-bottom: 0;
 	}
 	.block span {
@@ -120,7 +119,6 @@
 	.p1 .block {
 		height: 70px;
 		background: linear-gradient(rgba(255, 207, 74, 0.45), rgba(255, 207, 74, 0.08));
-		border-color: rgba(255, 207, 74, 0.6);
 	}
 	.p1 .block span {
 		color: #ffcf4a;
@@ -152,7 +150,6 @@
 		list-style: none;
 		margin: 0;
 		padding: 12px 0 4px;
-		border-top: 1.5px solid rgba(255, 255, 255, 0.1);
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
@@ -194,7 +191,6 @@
 	}
 	.house {
 		margin-top: 4px;
-		border: 1.5px dashed rgba(255, 255, 255, 0.14);
 		background: none;
 	}
 	.chip {

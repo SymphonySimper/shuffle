@@ -172,7 +172,6 @@
 		height: 40px;
 		border-radius: 13px;
 		background: rgba(22, 8, 24, 0.8);
-		border: 1.5px solid rgba(255, 255, 255, 0.16);
 		display: grid;
 		place-items: center;
 		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
@@ -185,7 +184,6 @@
 		padding: 6px 14px;
 		border-radius: 20px;
 		background: rgba(24, 8, 30, 0.88);
-		border: 1.5px solid rgba(255, 255, 255, 0.12);
 	}
 	.head {
 		display: flex;
@@ -207,7 +205,6 @@
 		align-items: center;
 		gap: 12px;
 		padding: 10px 0;
-		border-top: 1px solid rgba(255, 255, 255, 0.06);
 	}
 	.head + .line,
 	section > .line:first-child {
@@ -240,7 +237,6 @@
 		font: 24px/1 var(--font-chunky);
 		color: #fff;
 		background: rgba(255, 255, 255, 0.08);
-		border: 1.5px solid rgba(255, 255, 255, 0.18);
 	}
 	.step button:active {
 		transform: scale(0.92);

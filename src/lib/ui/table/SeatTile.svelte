@@ -85,7 +85,6 @@
 		max-width: 118px;
 		border-radius: 9px;
 		background: rgba(22, 8, 24, 0.9);
-		border: 1.5px solid rgba(255, 255, 255, 0.14);
 		color: #fff;
 		font: 800 12px/1.2 var(--font-body);
 		box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
@@ -133,7 +132,6 @@
 		padding: 1px 6px;
 		border-radius: 8px;
 		background: #2a1f33;
-		border: 1.5px solid rgba(255, 255, 255, 0.35);
 		font: 12px var(--font-chunky);
 		color: #c9b8ff;
 	}
