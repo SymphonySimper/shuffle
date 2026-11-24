@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { DEALER_NAME } from '#lib/rules/client.ts';
 	import './layout.css';
 	import { setupAuth, setupConvex, useConvexClient } from 'convex-svelte';
 	import { PUBLIC_CONVEX_URL } from '$app/env/public';
@@ -54,7 +55,7 @@
 	</main>
 {:else if outdated.value}
 	<main class="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
-		<p class="font-display text-2xl text-lamp">The house got new cards.</p>
+		<p class="font-display text-2xl text-lamp">{DEALER_NAME} got new cards.</p>
 		<button class="btn-brass" onclick={() => location.reload()}>Tap to reload</button>
 	</main>
 {:else}

@@ -1,4 +1,5 @@
 import { ConvexError } from 'convex/values';
+import { DEALER_NAME } from '#lib/rules/client.ts';
 
 const MESSAGES: Record<string, string> = {
 	NOT_SIGNED_IN: 'Sign in first.',
@@ -17,7 +18,7 @@ const MESSAGES: Record<string, string> = {
 	INSUFFICIENT_CHIPS: "You don't have that many chips.",
 	CHIPS_MISMATCH: "Those chips don't cover it.",
 	LOAN_NOT_ALLOWED: 'Loans only between hands, when you are broke.',
-	LOAN_OVER_CAP: 'The dealer will not lend you that much.',
+	LOAN_OVER_CAP: `${DEALER_NAME} will not lend you that much.`,
 	VOTE_ACTIVE: 'A vote is already running.',
 	VOTE_COOLDOWN: 'Wait a bit before calling another vote.',
 	TOO_SOON: 'Give them 60 seconds before voting to skip.',
@@ -27,7 +28,7 @@ const MESSAGES: Record<string, string> = {
 	VOTE_CLOSED: 'That vote is over.',
 	GAME_NOT_RUNNING: 'No game is running.',
 	GAME_RUNNING: 'A game is already running.',
-	SEED_NOT_READY: 'The dealer is still unwrapping the cards. One moment.',
+	SEED_NOT_READY: `${DEALER_NAME} is still unwrapping the cards. One moment.`,
 	CLIENT_OUTDATED: 'A new version is out.'
 };
 
@@ -47,5 +48,5 @@ export function errorData(e: unknown): Record<string, unknown> {
 /** Any unknown failure is shown as the dealer being on break (it covers the free-plan cap too). */
 export function errorMessage(e: unknown): string {
 	const code = errorCode(e);
-	return (code && MESSAGES[code]) ?? 'The dealer is on break. Try again in a bit.';
+	return (code && MESSAGES[code]) ?? `${DEALER_NAME} is on break. Try again in a bit.`;
 }

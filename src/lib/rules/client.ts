@@ -22,6 +22,7 @@ export type { PublicView, PublicPlayer, SeatView } from './holdem/views';
 export type { Vote, VoteType } from './votes';
 export { VOTE_MS, SKIP_WAIT_MS } from './votes';
 export {
+	DEALER_NAME,
 	DEFAULT_SETTINGS,
 	IDLE_END_MS,
 	INTEREST_PERCENT,

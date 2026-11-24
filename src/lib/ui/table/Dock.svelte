@@ -12,7 +12,8 @@
 		type Intent,
 		type PublicPlayer,
 		type PublicView,
-		type SeatView
+		type SeatView,
+		DEALER_NAME
 	} from '#lib/rules/client.ts';
 	import Num from '../kit/Num.svelte';
 	import { driftOut, fadeOut, popIn, popOut, slideUp } from '../motion';
@@ -179,7 +180,9 @@
 					aria-label="Borrow"
 				/>
 			</div>
-			<p class="note">The house spots you. 2% a hand; half of each pot's profit pays it back.</p>
+			<p class="note">
+				{DEALER_NAME} spots you. 2% a hand; half of each pot's profit pays it back.
+			</p>
 		</div>
 	{/if}
 

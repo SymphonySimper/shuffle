@@ -1,6 +1,8 @@
 import { DEFAULT_STARTING_CHIPS, isValidAmount, valueOf, type Chips } from '../chips';
 import type { Settings } from './types';
 
+/** The dealer's name: the walnut TV that runs every table. */
+export const DEALER_NAME = 'Telly';
 export const MAX_SEATS = 8;
 export const MIN_PLAYERS = 2;
 /** Pause before the next hand after everyone else folded. */

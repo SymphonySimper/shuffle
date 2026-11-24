@@ -13,7 +13,7 @@ import {
 	results,
 	startHand
 } from '../../lib/rules/holdem/engine';
-import { IDLE_END_MS, nextHandDelay } from '../../lib/rules/holdem/settings';
+import { DEALER_NAME, IDLE_END_MS, nextHandDelay } from '../../lib/rules/holdem/settings';
 import type { GameEvent, HoldemState, Result, Settings } from '../../lib/rules/holdem/types';
 import { publicView, seatView } from '../../lib/rules/holdem/views';
 import { fail, membersOf } from './util';
@@ -189,7 +189,7 @@ export async function finishGame(ctx: MutationCtx, room: Doc<'rooms'>, now: numb
 		roomId: room._id,
 		gameId: game._id,
 		userId: null,
-		name: 'The Dealer',
+		name: DEALER_NAME,
 		finalStack: 0,
 		debt: 0,
 		borrowed: 0,

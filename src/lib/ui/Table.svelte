@@ -24,7 +24,8 @@
 		type GameEvent,
 		type Intent,
 		type PublicView,
-		type SeatView
+		type SeatView,
+		DEALER_NAME
 	} from '#lib/rules/client.ts';
 	import BeamLayer from './table/BeamLayer.svelte';
 	import Carry from './table/Carry.svelte';
@@ -1133,7 +1134,7 @@
 				break;
 			}
 			case 'pocket':
-				say(deckPt(), `the house pockets ${e.amount}`);
+				say(deckPt(), `${DEALER_NAME} pockets ${e.amount}`);
 				break;
 			case 'loan':
 				say(avatarAt(e.userId), `+${e.amount} loan`);
@@ -1330,7 +1331,7 @@
 				<Tv {dealer} />
 				<button
 					class="poke"
-					aria-label="Poke the dealer"
+					aria-label="Poke {DEALER_NAME}"
 					style:left="{TV_PIVOT[0]}px"
 					style:top="{TV_PIVOT[1] - 6}px"
 					onclick={() => dealer.poke()}

@@ -1,4 +1,4 @@
-<!-- End of a game: a podium for the top three, everyone's net, and what the house made. -->
+<!-- End of a game: a podium for the top three, everyone's net, and what the dealer made. -->
 <script lang="ts" module>
 	export type ResultRow = {
 		userId: string;
@@ -12,13 +12,14 @@
 </script>
 
 <script lang="ts">
-	import TrayChip from './kit/TrayChip.svelte';
+	import { DEALER_NAME } from '#lib/rules/client.ts';
+	import DealerAvatar from './table/DealerAvatar.svelte';
 	import Avatar from './table/Avatar.svelte';
 
 	let { players }: { players: ResultRow[] } = $props();
 
 	const rows = $derived(players.toSorted((a, b) => b.net - a.net));
-	// Every chip a player is up came from someone: whatever is left over went to the house.
+	// Every chip a player is up came from someone: whatever is left over went to the dealer.
 	const dealerNet = $derived(-rows.reduce((a, r) => a + r.net, 0));
 	const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 	// Podium order on screen: 2nd, 1st, 3rd.
@@ -55,11 +56,12 @@
 	{/each}
 	<li class="house">
 		<span class="pos"></span>
-		<span class="chip"><TrayChip d={50} size={34} /></span>
+		<!-- his face says how the house did -->
+		<DealerAvatar face={dealerNet > 0 ? 'cash' : dealerNet < 0 ? 'wow' : 'idle'} size={34} />
 		<span class="who">
-			<b>The house</b>
+			<b>{DEALER_NAME}</b>
 			<small>
-				{dealerNet > 0
+				the dealer · {dealerNet > 0
 					? 'interest and odd chips'
 					: dealerNet < 0
 						? 'got stiffed on loans'
@@ -189,8 +191,5 @@
 	.house {
 		margin-top: 4px;
 		background: none;
-	}
-	.chip {
-		display: grid;
 	}
 </style>

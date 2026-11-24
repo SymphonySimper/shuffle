@@ -1,6 +1,13 @@
 /** Display helpers that are safe for the browser: rules text, effect tiers, tray labels. */
 import { CATEGORY_NAMES, type Category } from '../evaluator';
-import { IDLE_END_MS, INTEREST_PERCENT, loanCap, minBet, startingStack } from './settings';
+import {
+	DEALER_NAME,
+	IDLE_END_MS,
+	INTEREST_PERCENT,
+	loanCap,
+	minBet,
+	startingStack
+} from './settings';
 import type { GameEvent, Settings } from './types';
 import type { LegalActions } from './engine';
 
@@ -87,9 +94,9 @@ export function rulesSummary(s: Settings): RulesSection[] {
 		{
 			title: 'Loans',
 			lines: [
-				`Out of chips? Borrow from the dealer between hands, up to ${loanCap(s)} owed at once.`,
+				`Out of chips? Borrow from ${DEALER_NAME}, the dealer, between hands, up to ${loanCap(s)} owed at once.`,
 				`Interest: ${INTEREST_PERCENT}% of what you owe each hand you play, charged in 5s.`,
-				'Half of the profit from every pot you win goes back to the dealer until you are clear.',
+				`Half of the profit from every pot you win goes back to ${DEALER_NAME} until you are clear.`,
 				'Debt left at the end of the game counts against your result.'
 			]
 		},
