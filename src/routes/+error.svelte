@@ -60,11 +60,12 @@
 		justify-content: center;
 		text-align: center;
 	}
-	/* the TV's stage is 412 wide; only its middle has the TV, so it is clipped to that */
+	/* the TV's stage is 412 wide; only its middle has the TV. Tall enough that the
+	   TV's floor shadow lands in the gap under it, not on the heading. */
 	.box {
 		position: relative;
 		width: 220px;
-		height: 210px;
+		height: 250px;
 	}
 	.stage {
 		position: absolute;
