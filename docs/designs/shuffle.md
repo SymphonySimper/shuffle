@@ -33,8 +33,8 @@ The group plays a few times a month, usually about 7 people at once. They want:
     who shuffles and deals, and moments that get a reaction (all-in, bust,
     royal flush, the dealer pocketing a leftover chip).
 2.  **Their house rules**: real chip denominations with change, a 5-chip ante
-    instead of blinds, house loans with interest, and votes instead of a host
-    with powers.
+    instead of blinds, house loans with interest, and votes for everything
+    during play; the host only sets the table up and deals the first hand.
 3.  **Something that runs on their phones**: whatever phone they bring, older
     and budget Android phones included (a Moto G52, Snapdragon 680, is the
     kind of phone to test on, not a target to design around), and a tablet or
@@ -91,8 +91,9 @@ Two constraints shape the solution:
     loans, pokes and Web Push in v1.
 *   Turn timers or automatic actions chosen by the server for an idle player.
     (A passed skip vote is a decision by the table, not by the server.)
-*   Room-creator powers during play. The creator picks settings and the lock
-    before the game starts.
+*   Host powers during play. The host (whoever opened the table) picks
+    settings and the lock, and deals the first hand; after that the table
+    votes.
 *   Hiding hands from whoever can open the Convex dashboard. The group is told.
 *   Native apps; very old browsers.
 
@@ -217,7 +218,7 @@ argument) and goes through one wrapper that checks room membership.
 ### Shuffling
 
 When a room is created, an internal Node action draws a 32-byte seed from
-`node:crypto` and stores it in `roomSecrets`. Ready is disabled until the seed
+`node:crypto` and stores it in `roomSecrets`. Ready and Deal are disabled until the seed
 exists. Each hand's deck is derived inside the mutation: Fisher-Yates where
 each random index comes from HMAC-SHA-256(seed, `game:hand:counter`) with
 rejection sampling. The same inputs always give the same deck, so Convex's
@@ -279,8 +280,11 @@ deck as an input; tests pass fixed decks.
 
 ### Seats, joining and leaving
 
-*   Before the first hand everyone seated taps Ready; the game starts when at
-    least 2 are seated and all of them are ready.
+*   Before the first hand everyone seated taps Ready, and the host taps Deal
+    once at least 2 are seated and all of them are ready. Being ready never
+    starts the game by itself, so a host waiting for a friend is not dealt in
+    early. If the host leaves the room, the member who joined next becomes
+    host.
 *   A player who joins during a game spectates, may take a free seat, and is
     dealt in from the next hand with the starting stack (booked against the
     dealer balance).
@@ -294,7 +298,10 @@ deck as an input; tests pass fixed decks.
 ### Voting
 
 *   **Types**: kick, skip, end game, lock, unlock. One active vote per room.
-    Before the game starts, the creator locks and unlocks directly.
+    Before the game starts, the host locks and unlocks directly.
+*   While an end-game vote is open the next hand waits, so nobody antes into
+    a hand that is about to be called off. If the vote fails, the hand is
+    dealt then. Ending mid-hand refunds what each player put in.
 *   **Voters**: every seated player except the target. The caller votes yes.
 *   **Passes early** when yes votes are more than half of the voters.
     **Fails early** when that can no longer happen.
@@ -439,7 +446,7 @@ until the monthly reset.
 *   **3D rendering, painted art**: cost on older phones and art production.
     Rejected for v1.
 *   **An existing free poker site**: no atmosphere or house rules. Rejected.
-*   **Guest accounts, allowlist membership, in-site invites, host powers, turn
+*   **Guest accounts, allowlist membership, in-site invites, host powers in play, turn
     timers, blinds by default, value-only chips, rebuy counter instead of
     loans, player-to-player loans**: rejected or deferred by the author.
 *   **Views computed inside the query instead of stored view documents**:

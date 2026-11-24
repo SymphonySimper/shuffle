@@ -28,6 +28,9 @@ const MESSAGES: Record<string, string> = {
 	VOTE_CLOSED: 'That vote is over.',
 	GAME_NOT_RUNNING: 'No game is running.',
 	GAME_RUNNING: 'A game is already running.',
+	NOT_CREATOR: 'Only the host can do that.',
+	NEED_PLAYERS: 'Need at least two at the table.',
+	NOT_ALL_READY: 'Wait until everyone seated is ready.',
 	SEED_NOT_READY: `${DEALER_NAME} is still unwrapping the cards. One moment.`,
 	CLIENT_OUTDATED: 'A new version is out.'
 };

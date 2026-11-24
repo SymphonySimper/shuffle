@@ -21,6 +21,7 @@
 		locked,
 		seedReady,
 		members,
+		host,
 		me
 	}: {
 		roomId: Id<'rooms'>;
@@ -29,6 +30,7 @@
 		locked: boolean;
 		seedReady: boolean;
 		members: Member[];
+		host: string;
 		me: { userId: string; seat: number | null; ready: boolean; isCreator: boolean };
 	} = $props();
 
@@ -36,7 +38,11 @@
 		members.filter((m) => m.seat !== null).toSorted((a, b) => a.seat! - b.seat!)
 	);
 	const watchers = $derived(members.filter((m) => m.seat === null));
-	const notReady = $derived(seated.filter((m) => !m.ready).length);
+	const isReady = (m: Member) => m.ready || m.userId === host;
+	const notReady = $derived(seated.filter((m) => !isReady(m)).length);
+	const hostName = $derived(members.find((m) => m.userId === host)?.name ?? 'the host');
+	const canDeal = $derived(seedReady && seated.length >= 2 && notReady === 0);
+	const deal = () => call(api.rooms.start, { roomId });
 	const freeSeats = $derived(
 		Array.from({ length: MAX_SEATS }, (_, i) => i).filter((i) => !seated.some((m) => m.seat === i))
 	);
@@ -109,10 +115,12 @@
 		{:else if notReady > 0}
 			<b>{seated.length - notReady} / {seated.length} READY</b>
 			<div class="pips">
-				{#each seated as m (m.userId)}<i class:on={m.ready}></i>{/each}
+				{#each seated as m (m.userId)}<i class:on={isReady(m)}></i>{/each}
 			</div>
 		{:else}
-			<b>DEALING…</b><span>Everyone's in</span>
+			<b>EVERYONE'S IN</b><span>
+				{me.isCreator ? "Deal when you're set" : `Waiting for ${hostName} to deal`}
+			</span>
 		{/if}
 	</div>
 
@@ -122,8 +130,10 @@
 				<Avatar name={m.name} userId={m.userId} photo={m.avatar} size={40} />
 				<span class="nm">{m.name}</span>
 				{#if m.userId === me.userId}<span class="you">YOU</span>{/if}
-				<span class="state" class:ready={m.ready}>
-					{#if m.ready}
+				<span class="state" class:ready={isReady(m)}>
+					{#if m.userId === host}
+						<span class="lbl">HOST</span>
+					{:else if m.ready}
 						<svg
 							viewBox="0 0 24 24"
 							fill="none"
@@ -192,14 +202,29 @@
 					</svg>
 					<span>STAND</span>
 				</button>
-				<button
-					class={['main', me.ready ? 'btn-green' : 'btn-brass']}
-					disabled={!seedReady}
-					onclick={() => call(api.rooms.setReady, { roomId, ready: !me.ready })}
-				>
-					{!seedReady ? 'SHUFFLING…' : me.ready ? 'READY ✓' : "I'M READY"}
-				</button>
+				{#if me.isCreator}
+					<button class="main btn-brass" disabled={!canDeal} onclick={deal}>
+						{seedReady ? 'DEAL' : 'SHUFFLING…'}
+					</button>
+				{:else}
+					<button
+						class={['main', me.ready ? 'btn-green' : 'btn-brass']}
+						disabled={!seedReady}
+						onclick={() => call(api.rooms.setReady, { roomId, ready: !me.ready })}
+					>
+						{!seedReady ? 'SHUFFLING…' : me.ready ? 'READY ✓' : "I'M READY"}
+					</button>
+				{/if}
 			</div>
+		{:else if me.isCreator}
+			{#if freeSeats.length}
+				<button class="main btn-ghost" aria-label="Sit in seat {freeSeats[0]! + 1}" onclick={sit}>
+					TAKE A SEAT
+				</button>
+			{/if}
+			<button class="main btn-brass" disabled={!canDeal} onclick={deal}>
+				{seedReady ? 'DEAL' : 'SHUFFLING…'}
+			</button>
 		{:else if freeSeats.length}
 			<button class="main btn-brass" aria-label="Sit in seat {freeSeats[0]! + 1}" onclick={sit}>
 				TAKE A SEAT

@@ -29,6 +29,7 @@
 		onemote,
 		emote = null,
 		side = false,
+		button = false,
 		face = $bindable()
 	}: {
 		view: PublicView;
@@ -44,6 +45,7 @@
 		onemote: (emote: string) => void;
 		emote?: { id: string; char: string } | null;
 		side?: boolean;
+		button?: boolean;
 		face?: HTMLElement;
 	} = $props();
 
@@ -295,6 +297,7 @@
 			<span class="face" bind:this={face}>
 				<Avatar name={me.name} userId={me.userId} {photo} size={42} />
 			</span>
+			{#if button}<span class="puck" aria-label="Dealer button">D</span>{/if}
 			{#if emote}
 				{#key emote.id}
 					<span class="bubble" in:popIn out:driftOut>{emote.char}</span>
@@ -467,6 +470,19 @@
 	.face {
 		display: block;
 		margin-bottom: 4px;
+	}
+	.puck {
+		position: absolute;
+		top: -6px;
+		right: -4px;
+		width: 22px;
+		height: 22px;
+		border-radius: 50%;
+		background: #fff;
+		color: #1a0f14;
+		font: 13px/22px var(--font-chunky);
+		text-align: center;
+		box-shadow: 0 3px 0 #b6a789;
 	}
 	.bubble {
 		position: absolute;

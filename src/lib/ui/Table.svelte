@@ -19,7 +19,8 @@
 		type Intent,
 		type PublicView,
 		type SeatView,
-		DEALER_NAME
+		DEALER_NAME,
+		describeShowdown
 	} from '#lib/rules/client.ts';
 	import BeamLayer from './table/BeamLayer.svelte';
 	import Carry from './table/Carry.svelte';
@@ -215,17 +216,22 @@
 	const lineup = $derived.by(() => {
 		if (!result || result.uncontested) return [];
 		const won = new Map(result.winners.map((w) => [w.userId, w.amount]));
-		return result.revealed
-			.map((r) => {
-				const p = view.players.find((x) => x.userId === r.userId);
-				return {
-					userId: r.userId,
-					name: r.userId === me?.userId ? 'You' : (p?.name ?? ''),
-					cards: r.cards,
-					hand: p?.shownName ?? '',
-					won: won.get(r.userId) ?? 0
-				};
-			})
+		const shown = result.revealed.map((r) => ({
+			r,
+			p: view.players.find((x) => x.userId === r.userId)
+		}));
+		const full = shown.filter(({ p }) => p?.shownBest);
+		const named = new Map(
+			describeShowdown(full.map(({ p }) => p!.shownBest!)).map((n, i) => [full[i]!.r.userId, n])
+		);
+		return shown
+			.map(({ r, p }) => ({
+				userId: r.userId,
+				name: r.userId === me?.userId ? 'You' : (p?.name ?? ''),
+				cards: r.cards,
+				hand: named.get(r.userId) ?? p?.shownName ?? '',
+				won: won.get(r.userId) ?? 0
+			}))
 			.sort((a, b) => b.won - a.won);
 	});
 	let hiddenHand = $state(-1);
@@ -1374,14 +1380,12 @@
 						{/each}
 					</div>
 				{/if}
-				{#if buttonHolder}
-					{@const mine = buttonHolder.userId === me?.userId}
-					{@const [bx, by] = mine ? HAND : avatarAt(buttonHolder.userId)}
+				{#if buttonHolder && buttonHolder.userId !== me?.userId}
+					{@const [bx, by] = avatarAt(buttonHolder.userId)}
 					<div
 						class="dealerbtn"
-						style:transform="translate({mine ? bx - 94 : bx - sideOf(buttonHolder.userId) * 30}px, {mine
-							? by - 26
-							: by - 36}px)"
+						aria-label="Dealer button"
+						style:transform="translate({bx - sideOf(buttonHolder.userId) * 30}px, {by - 36}px)"
 					>
 						D
 					</div>
@@ -1418,6 +1422,9 @@
 								/>
 							{/each}
 						</div>
+						{#if lineup.filter((h) => h.won > 0).length > 1}
+							<p class="split">SPLIT POT</p>
+						{/if}
 						<div class="hands">
 							{#each lineup as h, i (h.userId)}
 								<div class="hand" class:won={h.won > 0} style:--i={i}>
@@ -1515,6 +1522,7 @@
 			onemote={(emote) => call(api.social.emote, { roomId, emote })}
 			emote={myBubble ? { id: String(myBubble.id), char: EMOJI[myBubble.emote] ?? '' } : null}
 			{side}
+			button={!!me && buttonHolder?.userId === me.userId}
 			bind:face={myFace}
 		/>
 	{/if}
@@ -1905,6 +1913,13 @@
 	.sdboard {
 		display: flex;
 		gap: 6px;
+	}
+	.split {
+		margin: -4px 0 -2px;
+		font: 15px var(--font-chunky);
+		letter-spacing: 1.5px;
+		color: #ffcf4a;
+		text-shadow: 0 2px 0 #a8650a;
 	}
 	.hands {
 		display: flex;

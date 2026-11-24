@@ -14,7 +14,7 @@ import {
 	type VoteContext
 } from '../lib/rules/votes';
 import { userMutation } from './model/fn';
-import { finishGame, loadGame, writeGame } from './model/game';
+import { finishGame, loadGame, tryNextHand, writeGame } from './model/game';
 import { checkBuild, fail, getRoom, membersOf, requireMember } from './model/util';
 import { vacateSeat } from './rooms';
 
@@ -61,8 +61,12 @@ async function settle(ctx: MutationCtx, room: Doc<'rooms'>, vote: Vote, now: num
 		vote: closed,
 		recentVotes: [...room.recentVotes, closed].slice(-10)
 	});
-	if (result !== 'passed') return;
 	const fresh = (await ctx.db.get(room._id))!;
+	if (result !== 'passed') {
+		if (vote.type === 'end' && fresh.status === 'playing' && fresh.currentGameId)
+			await tryNextHand(ctx, fresh.currentGameId, now);
+		return;
+	}
 	switch (vote.type) {
 		case 'lock':
 		case 'unlock':

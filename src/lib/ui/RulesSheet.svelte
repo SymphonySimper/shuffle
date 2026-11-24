@@ -47,7 +47,10 @@
 			data-dir="left"
 		>
 			<HandRankings />
-			<p class="foot">Best five of your two + the five on the table. Ties split the pot.</p>
+			<p class="foot">
+				Best five of your two + the five on the table. Same hand? The rest of those five (the
+				kickers) decide. All five the same splits the pot.
+			</p>
 		</div>
 		<div
 			class="pane"
@@ -73,6 +76,10 @@
 					{/each}
 				</div>
 				<p>A betting round after each. Last one in, or the best hand at the end, wins.</p>
+				<p>
+					The <span class="puck">D</span> puck marks the button: betting starts with the player after
+					it, and it moves one seat each hand.
+				</p>
 			</section>
 
 			<section>
@@ -117,6 +124,7 @@
 					<ul>
 						<li>Kick, skip (60 s wait), end, lock</li>
 						<li>Passes at over half yes, or more yes than no at 60 s</li>
+						<li>The next hand waits while an end vote is open</li>
 						<li>Ends itself after {IDLE_END_MS / 3_600_000} h idle</li>
 					</ul>
 				</div>
@@ -126,6 +134,17 @@
 </Sheet>
 
 <style>
+	.puck {
+		display: inline-block;
+		width: 18px;
+		height: 18px;
+		border-radius: 50%;
+		background: #fff;
+		color: #1a0f14;
+		font: 11px/18px var(--font-chunky);
+		text-align: center;
+		box-shadow: 0 2px 0 #b6a789;
+	}
 	.panes {
 		display: grid;
 	}

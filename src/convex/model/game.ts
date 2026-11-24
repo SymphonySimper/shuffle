@@ -143,6 +143,7 @@ export async function tryNextHand(ctx: MutationCtx, gameId: Id<'games'>, now: nu
 	const state = game.state as HoldemState;
 	if (!canStartHand(state)) return;
 	const room = (await ctx.db.get(game.roomId))!;
+	if (room.vote?.status === 'open' && room.vote.type === 'end') return;
 	const seed = await seedOf(ctx, room._id);
 	const r = startHand(state, deriveDeck(seed, game.gameNo, state.handNo + 1), now);
 	if (!r.ok) return;

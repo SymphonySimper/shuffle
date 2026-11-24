@@ -59,9 +59,14 @@ try {
 		step(`${name} joined and sat down`);
 	}
 	const all = [alice, ...others];
-	for (const p of all)
+	for (const p of others)
 		await p.getByRole('button', { name: "I'm ready" }).click({ timeout: 15_000 });
 	step('everyone ready');
+	await alice.waitForTimeout(1_500);
+	if (await alice.locator('.mine').count()) errors.push('the game started before the host dealt');
+	await alice.screenshot({ path: `${SHOTS}/1-lobby-ready.png` });
+	await alice.getByRole('button', { name: 'DEAL', exact: true }).click({ timeout: 15_000 });
+	step('the host dealt');
 
 	await alice.locator('.mine').waitFor({ state: 'attached', timeout: 15_000 });
 	step('cards dealt');

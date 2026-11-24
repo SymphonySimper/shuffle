@@ -170,16 +170,23 @@ const get_ = userQuery({ roomId: v.id('rooms') }, async (ctx, userId, { roomId }
 export const get = get_.pub;
 export const getAsUser = get_.asUser;
 
-async function maybeStart(ctx: MutationCtx, room: Doc<'rooms'>, now: number) {
-	const seated = (await membersOf(ctx, room._id)).filter((m) => m.seat !== null);
-	if (
-		room.status === 'lobby' &&
-		room.seedReady &&
-		seated.length >= 2 &&
-		seated.every((m) => m.ready)
-	)
-		await startGame(ctx, room, now);
-}
+const start_ = userMutation(
+	{ roomId: v.id('rooms'), clientBuild: v.number() },
+	async (ctx, userId, { roomId, clientBuild }) => {
+		checkBuild(clientBuild);
+		const room = await getRoom(ctx, roomId);
+		if (room.creatorId !== userId) fail('NOT_CREATOR');
+		if (room.status !== 'lobby') fail('GAME_RUNNING');
+		if (!room.seedReady) fail('SEED_NOT_READY');
+		const seated = (await membersOf(ctx, roomId)).filter((m) => m.seat !== null);
+		if (seated.length < 2) fail('NEED_PLAYERS');
+		if (seated.some((m) => !m.ready && m.userId !== userId)) fail('NOT_ALL_READY');
+		await startGame(ctx, room, Date.now());
+		return null;
+	}
+);
+export const start = start_.pub;
+export const startAsUser = start_.asUser;
 
 const takeSeat_ = userMutation(
 	{ roomId: v.id('rooms'), seat: v.number(), clientBuild: v.number() },
@@ -263,7 +270,11 @@ async function removeMember(
 		.query('members')
 		.withIndex('by_room', (q) => q.eq('roomId', room._id))
 		.first();
-	if (someoneLeft) return;
+	if (someoneLeft) {
+		if (room.creatorId === member.userId)
+			await ctx.db.patch(room._id, { creatorId: someoneLeft.userId });
+		return;
+	}
 	const fresh = (await ctx.db.get(room._id))!;
 	if (fresh.status === 'playing') await finishGame(ctx, fresh, now);
 	await deleteRoom(ctx, room._id);
@@ -322,9 +333,7 @@ const setReady_ = userMutation(
 		const me = await requireMember(ctx, roomId, userId);
 		if (me.seat === null) fail('NOT_SEATED');
 		await ctx.db.patch(me._id, { ready });
-		const now = Date.now();
-		await ctx.db.patch(roomId, { lastActivityAt: now });
-		if (ready) await maybeStart(ctx, (await ctx.db.get(roomId))!, now);
+		await ctx.db.patch(roomId, { lastActivityAt: Date.now() });
 		return null;
 	}
 );

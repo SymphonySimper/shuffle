@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { cardName, parseCards } from './cards';
-import { bestHand, compareScores, describeHand, describeHolding } from './evaluator';
+import {
+	bestHand,
+	compareScores,
+	describeHand,
+	describeHolding,
+	describeShowdown
+} from './evaluator';
 
 const cat = (s: string) => bestHand(parseCards(s)).category;
 const cmp = (a: string, b: string) =>
@@ -67,5 +73,33 @@ describe('describeHand', () => {
 		expect(describeHolding(parseCards('7d Kc'), [])).toBe('King-seven');
 		expect(describeHolding(parseCards('7d Kc'), parseCards('Ks 9h 4c'))).toBe('Pair of kings');
 		expect(describeHolding([], [])).toBeNull();
+	});
+});
+
+describe('describeShowdown', () => {
+	const best = (hole: string, board: string) => bestHand(parseCards(`${hole} ${board}`)).cards;
+	const board = '7d Qs Kc Jc 9d';
+
+	it('a shared pair with board kickers is a tie, and says which cards play', () => {
+		const you = best('4h Jd', board);
+		const them = best('2s Js', board);
+		expect(compareScores(bestHand(you).score, bestHand(them).score)).toBe(0);
+		expect(describeShowdown([you, them])).toEqual(['Pair of jacks, K Q 9', 'Pair of jacks, K Q 9']);
+	});
+
+	it('names the kickers when a kicker decides it', () => {
+		const labels = describeShowdown([best('Ah Jd', board), best('2s Js', board)]);
+		expect(labels).toEqual(['Pair of jacks, A K Q', 'Pair of jacks, K Q 9']);
+	});
+
+	it('leaves different hands, and hands without kickers, as they are', () => {
+		expect(describeShowdown([best('Jd Js', board), best('Ts 8h', board)])).toEqual([
+			'Three jacks',
+			'Straight, king high'
+		]);
+		expect(describeShowdown([best('Th 8c', board), best('Ts 8h', board)])).toEqual([
+			'Straight, king high',
+			'Straight, king high'
+		]);
 	});
 });

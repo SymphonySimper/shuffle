@@ -38,26 +38,91 @@ async function setup(n = 3) {
 	return { t, users, roomId, code };
 }
 
-async function startGame(n = 3) {
-	const s = await setup(n);
-	for (const u of s.users)
+async function readyUp(s: Awaited<ReturnType<typeof setup>>) {
+	for (const u of s.users.slice(1))
 		await s.t.mutation(internal.rooms.setReadyAsUser, {
 			asUser: u,
 			roomId: s.roomId,
 			ready: true,
 			...build
 		});
+}
+
+async function startGame(n = 3) {
+	const s = await setup(n);
+	await readyUp(s);
+	await s.t.mutation(internal.rooms.startAsUser, {
+		asUser: s.users[0]!,
+		roomId: s.roomId,
+		...build
+	});
 	return s;
 }
 
+const statusOf = async (s: Awaited<ReturnType<typeof setup>>) =>
+	(await s.t.query(internal.rooms.getAsUser, { asUser: s.users[0]!, roomId: s.roomId }))!.room!
+		.status;
+
 describe('rooms', () => {
-	it('starts a game when everyone seated is ready', async () => {
+	it('the host deals once everyone seated is ready', async () => {
 		const { t, users, roomId } = await startGame(3);
 		const room = await t.query(internal.rooms.getAsUser, { asUser: users[0]!, roomId });
 		expect(room?.room?.status).toBe('playing');
 		const tv = await t.query(internal.games.tableViewAsUser, { asUser: users[1]!, roomId });
 		expect(tv?.view.handNo).toBe(1);
 		expect(tv?.view.potValue).toBe(15);
+	});
+
+	it('everyone being ready does not start the game; only the host does', async () => {
+		const s = await setup(3);
+		await readyUp(s);
+		await s.t.mutation(internal.rooms.setReadyAsUser, {
+			asUser: s.users[0]!,
+			roomId: s.roomId,
+			ready: true,
+			...build
+		});
+		expect(await statusOf(s)).toBe('lobby');
+		await expect(
+			s.t.mutation(internal.rooms.startAsUser, { asUser: s.users[1]!, roomId: s.roomId, ...build })
+		).rejects.toThrow(/NOT_CREATOR/);
+		expect(await statusOf(s)).toBe('lobby');
+	});
+
+	it('the host waits for everyone seated to be ready, and for a second player', async () => {
+		const s = await setup(3);
+		await s.t.mutation(internal.rooms.setReadyAsUser, {
+			asUser: s.users[1]!,
+			roomId: s.roomId,
+			ready: true,
+			...build
+		});
+		const start = () =>
+			s.t.mutation(internal.rooms.startAsUser, { asUser: s.users[0]!, roomId: s.roomId, ...build });
+		await expect(start()).rejects.toThrow(/NOT_ALL_READY/);
+		const alone = await setup(1);
+		await expect(
+			alone.t.mutation(internal.rooms.startAsUser, {
+				asUser: alone.users[0]!,
+				roomId: alone.roomId,
+				...build
+			})
+		).rejects.toThrow(/NEED_PLAYERS/);
+	});
+
+	it('when the host leaves, the next one to have joined becomes host', async () => {
+		const s = await setup(3);
+		await s.t.mutation(internal.rooms.leaveRoomAsUser, {
+			asUser: s.users[0]!,
+			roomId: s.roomId,
+			...build
+		});
+		const room = await s.t.query(internal.rooms.getAsUser, {
+			asUser: s.users[1]!,
+			roomId: s.roomId
+		});
+		expect(room!.room!.creatorId).toBe(s.users[1]);
+		expect(room!.me!.isCreator).toBe(true);
 	});
 
 	it('asks for the shuffle seed again when it never arrived', async () => {
@@ -231,6 +296,33 @@ describe('votes and game end', () => {
 		const rows = await t.run(async (ctx) => ctx.db.query('results').collect());
 		expect(rows).toHaveLength(4);
 		expect(rows.reduce((sum, r) => sum + r.net, 0)).toBe(0);
+	});
+
+	it('the next hand waits while an end vote is open, and deals once it fails', async () => {
+		const { t, users, roomId } = await startGame(3);
+		const view = async () =>
+			(await t.query(internal.games.tableViewAsUser, { asUser: users[0]!, roomId }))!.view;
+		await t.mutation(internal.votes.callAsUser, {
+			asUser: users[0]!,
+			roomId,
+			type: 'end',
+			target: null,
+			...build
+		});
+		for (let v = await view(); v.phase !== 'between'; v = await view())
+			await t.mutation(internal.games.actAsUser, {
+				asUser: v.toAct as Id<'users'>,
+				roomId,
+				turnNo: v.turnNo,
+				intent: { kind: 'fold' },
+				...build
+			});
+		vi.advanceTimersByTime(20_000);
+		await t.finishInProgressScheduledFunctions();
+		expect((await view()).handNo).toBe(1);
+		vi.advanceTimersByTime(45_000);
+		await t.finishInProgressScheduledFunctions();
+		expect((await view()).handNo).toBe(2);
 	});
 
 	it('a lone yes vote fails at 60 seconds', async () => {

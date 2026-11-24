@@ -3,7 +3,7 @@
 Card games with friends in the browser, built for phones. Version 1 is
 No-Limit Texas Hold'em with house rules: real chip denominations with change,
 a 5-chip ante (blinds optional), house loans from a loan-shark dealer, and
-table votes instead of host powers.
+table votes instead of host powers (the host only deals the first hand).
 
 - Design: [docs/designs/shuffle.md](docs/designs/shuffle.md)
 - Stack: SvelteKit 3 (static SPA) + Tailwind 4 on Vercel, Convex backend,

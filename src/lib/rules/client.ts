@@ -1,7 +1,7 @@
 export type { Card } from './cards';
 export { cardName, parseCard, rankOf, suitOf, rankLabel } from './cards';
 export { DENOMS, valueOf, countOf, type Chips } from './chips';
-export { CATEGORY_NAMES, type Category } from './evaluator';
+export { CATEGORY_NAMES, describeShowdown, type Category } from './evaluator';
 export { CODE_ALPHABET, CODE_LENGTH, isValidCode, normalizeCode } from './joinCode';
 export type {
 	GameEvent,

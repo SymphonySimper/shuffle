@@ -1,4 +1,4 @@
-import { rankOf, suitOf, type Card } from './cards';
+import { rankLabel, rankOf, suitOf, type Card } from './cards';
 
 export const CATEGORIES = [
 	'highCard',
@@ -147,6 +147,27 @@ export function describeHand(v: HandValue): string {
 		case 'royalFlush':
 			return 'Royal flush';
 	}
+}
+
+const NAMED_BY: Partial<Record<Category, number>> = {
+	highCard: 1,
+	pair: 1,
+	twoPair: 2,
+	threeOfAKind: 1,
+	fourOfAKind: 1,
+	flush: 1
+};
+
+export function describeShowdown(bests: Card[][]): string[] {
+	const values = bests.map((b) => bestHand(b));
+	const names = values.map(describeHand);
+	return values.map((v, i) => {
+		const shared = names.some((n, j) => j !== i && n === names[i]);
+		const named = NAMED_BY[v.category];
+		if (!shared || named === undefined) return names[i]!;
+		const kickers = v.score.slice(1 + named);
+		return `${names[i]}, ${kickers.map((r) => (r === 10 ? '10' : rankLabel(r))).join(' ')}`;
+	});
 }
 
 export function describeHolding(hole: Card[], board: Card[]): string | null {

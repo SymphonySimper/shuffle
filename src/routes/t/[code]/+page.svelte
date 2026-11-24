@@ -266,6 +266,7 @@
 							locked={r.room.locked}
 							seedReady={r.room.seedReady}
 							members={r.members}
+							host={r.room.creatorId}
 							me={r.me}
 						/>
 					</div>
