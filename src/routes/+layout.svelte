@@ -59,8 +59,58 @@
 	{@render children()}
 {/if}
 
-<div class="pointer-events-none fixed inset-x-0 top-3 z-50 flex flex-col items-center gap-2 px-4">
+<div class="toasts" aria-live="polite">
 	{#each toasts as t (t.id)}
-		<div class="rounded-full bg-black/80 px-4 py-2 text-sm text-ink shadow-lg">{t.text}</div>
+		<div class="toast" class:error={t.kind === 'error'}>
+			<span class="ic" aria-hidden="true">{t.kind === 'error' ? '!' : '✓'}</span>{t.text}
+		</div>
 	{/each}
 </div>
+
+<style>
+	.toasts {
+		position: fixed;
+		left: 0;
+		right: 0;
+		top: 64px;
+		z-index: 70;
+		display: flex;
+		justify-content: center;
+		padding: 0 16px;
+		pointer-events: none;
+	}
+	.toast {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		max-width: 380px;
+		padding: 8px 16px 8px 8px;
+		border-radius: 16px;
+		background: rgba(24, 8, 30, 0.96);
+		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+		color: #fff;
+		font: 15px var(--font-chunky);
+		letter-spacing: 0.3px;
+		animation: toast-in 0.28s cubic-bezier(0.2, 1.3, 0.4, 1);
+	}
+	.ic {
+		width: 26px;
+		height: 26px;
+		flex: none;
+		display: grid;
+		place-items: center;
+		border-radius: 50%;
+		font: 15px var(--font-chunky);
+		color: #fff;
+		background: #159a5a;
+	}
+	.error .ic {
+		background: #d0213a;
+	}
+	@keyframes toast-in {
+		from {
+			opacity: 0;
+			transform: translateY(-10px) scale(0.9);
+		}
+	}
+</style>

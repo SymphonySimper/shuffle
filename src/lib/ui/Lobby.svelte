@@ -6,7 +6,6 @@
 	import { api } from '#convex/_generated/api.js';
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import { call } from '#lib/client/call.svelte.ts';
-	import { toast } from '#lib/client/toast.svelte.ts';
 	import { MAX_SEATS, startingStack, type Settings } from '#lib/rules/client.ts';
 	import Avatar from './table/Avatar.svelte';
 
@@ -45,21 +44,26 @@
 	);
 	const sit = () => freeSeats.length && call(api.rooms.takeSeat, { roomId, seat: freeSeats[0]! });
 
+	// The share button itself confirms: "COPIED" in green for a moment.
+	let copied = $state(false);
+	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 	async function share() {
 		const url = `${location.origin}/t/${code}`;
-		if (navigator.share)
+		if (navigator.share) {
 			await navigator
 				.share({ title: 'shuffle', text: `Pull up a chair: ${code}`, url })
 				.catch(() => {});
-		else {
-			await navigator.clipboard?.writeText(url);
-			toast('Link copied');
+			return;
 		}
+		await navigator.clipboard?.writeText(url).catch(() => {});
+		copied = true;
+		clearTimeout(copiedTimer);
+		copiedTimer = setTimeout(() => (copied = false), 1600);
 	}
 </script>
 
 <div class="lobby">
-	<button class="codecard" onclick={share} aria-label="Share table code {code}">
+	<button class="codecard" class:copied onclick={share} aria-label="Share table code {code}">
 		<span class="felt">
 			<b>{code}</b>
 		</span>
@@ -70,18 +74,32 @@
 					? `blinds ${settings.blinds.small}/${settings.blinds.big}`
 					: `ante ${settings.ante}`}
 			</span>
-			<em>
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2.4"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				>
-					<path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5" />
-				</svg>
-				SHARE
+			<em class:ok={copied}>
+				{#if copied}
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="3"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					>
+						<path d="M5 12l5 5 9-10" />
+					</svg>
+					LINK COPIED
+				{:else}
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2.4"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					>
+						<path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5" />
+					</svg>
+					SHARE
+				{/if}
 			</em>
 		</span>
 	</button>
@@ -266,6 +284,39 @@
 		letter-spacing: 0.6px;
 		color: #3a1d00;
 		background: linear-gradient(#ffe066, #ffb21e);
+	}
+	.meta em.ok {
+		color: #fff;
+		background: linear-gradient(#3fd68a, #159a5a);
+		animation: pop 0.3s cubic-bezier(0.2, 1.4, 0.4, 1);
+	}
+	.codecard {
+		outline: none;
+		-webkit-tap-highlight-color: transparent;
+		transition: transform 0.12s;
+	}
+	.codecard:active {
+		transform: scale(0.98);
+	}
+	.codecard:focus-visible {
+		box-shadow: 0 0 0 3px #ffcf4a;
+	}
+	.copied .felt {
+		animation: glow 0.6s ease-out;
+	}
+	@keyframes pop {
+		from {
+			transform: scale(0.8);
+		}
+	}
+	@keyframes glow {
+		30% {
+			box-shadow:
+				0 0 0 5px #5a3418,
+				0 0 0 6.5px #12040a,
+				0 0 24px 8px rgba(63, 214, 138, 0.6),
+				inset 0 0 16px rgba(0, 0, 0, 0.55);
+		}
 	}
 	.meta em svg {
 		width: 13px;
