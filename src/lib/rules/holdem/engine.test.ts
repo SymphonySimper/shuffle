@@ -152,6 +152,29 @@ describe('a hand with antes only', () => {
 	});
 });
 
+describe('nobody left to bet against', () => {
+	it('runs out the board when the only other player is all-in from the ante', () => {
+		let s = game(2);
+		setStack(s, 'b', 5);
+		s = ok(startHand(s, deriveDeck('ab'.repeat(32), 1, 1), T));
+		expect(s.phase).toBe('between');
+		expect(s.toAct).toBeNull();
+		expect(s.lastHand!.uncontested).toBe(false);
+	});
+
+	it('gives the big blind no option when everyone else is all-in or folded', () => {
+		let s = game(3, { ...DEFAULT_SETTINGS, blinds: { small: 5, big: 10 } });
+		setStack(s, 'a', 15);
+		s = ok(startHand(s, deriveDeck('ab'.repeat(32), 1, 1), T));
+		expect(s.toAct).toBe('a');
+		s = play(s, 'a', { kind: 'allIn' });
+		s = play(s, 'b', { kind: 'fold' });
+		expect(s.phase).toBe('between');
+		expect(s.board).toHaveLength(5);
+		expect(stackOf(s, 'c')).toBeGreaterThan(0);
+	});
+});
+
 describe('side pots, splits and odd chips', () => {
 	it('builds pots from contributions', () => {
 		expect(

@@ -321,7 +321,8 @@ export function startHand(state: HoldemState, deck: Card[], now: number): Result
 const live = (s: HoldemState) => s.players.filter((p) => p.inHand && !p.folded);
 const canAct = (p: Player) => p.inHand && !p.folded && !p.allIn;
 const needsToAct = (s: HoldemState, p: Player) =>
-	canAct(p) && (p.needsAction || p.streetBet < s.currentBet);
+	canAct(p) &&
+	(p.streetBet < s.currentBet || (p.needsAction && s.players.filter(canAct).length >= 2));
 
 function setTurn(s: HoldemState, userId: string | null, now: number) {
 	if (s.toAct !== userId) s.turnNo += 1;
