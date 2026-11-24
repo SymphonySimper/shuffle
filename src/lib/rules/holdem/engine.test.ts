@@ -121,6 +121,20 @@ describe('a hand with antes only', () => {
 		expect(everyoneSkipped(s)).toBe(true);
 	});
 
+	it('makes change out of the pot, keeping the thrown chip in it', () => {
+		let s = game(3);
+		s = ok(startHand(s, deriveDeck('c'.repeat(64), 1, 1), T)); // three 5s anted
+		s = play(s, s.toAct!, { kind: 'bet', amount: 5, chips: [1, 0, 0, 0] });
+		const r = act(s, s.toAct!, { kind: 'call', chips: [0, 1, 0, 0] }, T);
+		expect(r.ok).toBe(true);
+		if (!r.ok) return;
+		expect(r.value.pot).toEqual([3, 1, 0, 0]); // four 5s in, one back as change; the 10 stays
+		expect(r.events.find((e) => e.t === 'chips' && e.reason === 'change')).toMatchObject({
+			from: 'pot',
+			chips: [1, 0, 0, 0]
+		});
+	});
+
 	it('pays with tossed chips and returns change', () => {
 		let s = game(2);
 		s = ok(startHand(s, deriveDeck('c'.repeat(64), 1, 1), T));

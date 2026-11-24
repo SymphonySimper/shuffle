@@ -34,17 +34,17 @@
 	onMount(() =>
 		dealer.onFrame(() => {
 			const p = dealer.pose;
-			const bob = dealer.calm ? 0 : p.bob;
+			const bob = (dealer.calm ? 0 : p.bob) + p.hop;
 			const sway = dealer.calm ? 0 : p.sway;
 			body?.setAttribute(
 				'transform',
-				`translate(${p.dx.toFixed(2)} ${bob.toFixed(2)}) rotate(${p.tilt.toFixed(2)} ${PX} ${PY}) translate(200 194) scale(${(2 - p.sq).toFixed(3)} ${p.sq.toFixed(3)}) translate(-200 -194)`
+				`translate(${p.dx.toFixed(2)} ${bob.toFixed(2)}) rotate(${(p.tilt + p.spin).toFixed(2)} ${PX} ${PY}) translate(200 194) scale(${(2 - p.sq).toFixed(3)} ${p.sq.toFixed(3)}) translate(-200 -194)`
 			);
 			antL?.setAttribute('transform', `rotate(${(p.antL + sway).toFixed(2)} 186 134)`);
 			antR?.setAttribute('transform', `rotate(${(p.antR - sway).toFixed(2)} 214 134)`);
 			tip?.setAttribute('opacity', p.tip.toFixed(3));
 			glow?.setAttribute('opacity', p.flash.toFixed(3));
-			shadow?.setAttribute('rx', (24 * (1 + bob / 14)).toFixed(1));
+			shadow?.setAttribute('rx', Math.max(10, 24 * (1 + bob / 14)).toFixed(1));
 			shadow?.setAttribute('cx', (200 + p.dx + p.tilt * 0.8).toFixed(1));
 		})
 	);

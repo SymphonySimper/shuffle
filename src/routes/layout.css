@@ -45,6 +45,19 @@ input {
 	touch-action: manipulation;
 }
 
+/* it's a game, not a page: nothing gets selected or pops a callout, however it's
+   pressed (typing in a box still works) */
+* {
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+input,
+textarea {
+	-webkit-user-select: text;
+	user-select: text;
+}
+
 /* thin, themed scrollbars everywhere (sheets, lobby, long pages) */
 html {
 	color-scheme: dark;

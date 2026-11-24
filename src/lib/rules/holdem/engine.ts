@@ -5,6 +5,7 @@
 import type { Card } from '../cards';
 import {
 	add,
+	choosePayment,
 	fromAmount,
 	isValidAmount,
 	noChips,
@@ -207,17 +208,28 @@ function commit(
 ): boolean {
 	const payment = pay(p.stack, amount, tossed);
 	if (!payment) return false;
-	p.stack = payment.stackAfter;
-	s.pot = add(s.pot, payment.received);
+	const over = valueOf(payment.change);
+	// Change comes out of the pot when it holds the right chips, like a real
+	// dealer's would, so the chips thrown in stay as thrown; otherwise the
+	// dealer swaps them from the tray.
+	const inPot = over > 0 ? choosePayment(s.pot, over) : null;
+	const fromPot = inPot !== null && valueOf(inPot) === over;
+	if (fromPot) {
+		p.stack = add(sub(p.stack, payment.tossed), inPot);
+		s.pot = add(sub(s.pot, inPot), payment.tossed);
+	} else {
+		p.stack = payment.stackAfter;
+		s.pot = add(s.pot, payment.received);
+	}
 	p.contributed += amount;
 	if (countsTowardBet) p.streetBet += amount;
 	events.push({ t: 'chips', from: p.userId, to: 'pot', chips: payment.tossed, reason });
-	if (valueOf(payment.change) > 0)
+	if (over > 0)
 		events.push({
 			t: 'chips',
-			from: 'dealer',
+			from: fromPot ? 'pot' : 'dealer',
 			to: p.userId,
-			chips: payment.change,
+			chips: fromPot ? inPot : payment.change,
 			reason: 'change'
 		});
 	if (valueOf(p.stack) === 0) p.allIn = true;

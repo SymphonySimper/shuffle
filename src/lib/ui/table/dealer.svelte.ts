@@ -69,7 +69,20 @@ const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
 export class Dealer {
 	face = $state<Face>('idle');
 	/** The TV's pose. */
-	readonly pose = { bob: 0, tilt: 0, dx: 0, sq: 1, sway: 0, antL: 0, antR: 0, flash: 0, tip: 0 };
+	readonly pose = {
+		bob: 0,
+		tilt: 0,
+		dx: 0,
+		sq: 1,
+		sway: 0,
+		antL: 0,
+		antR: 0,
+		flash: 0,
+		tip: 0,
+		/** Extra lift and turn for reactions (a hop when poked, a stretch when yawning). */
+		hop: 0,
+		spin: 0
+	};
 	clock = 0;
 	private beams = new Set<Beam>();
 	private bits: Bit[] = [];
@@ -156,6 +169,66 @@ export class Dealer {
 		if (['idle', 'left', 'right', 'down', 'blink'].includes(this.face) && !this.revert)
 			this.face = x < TV_PIVOT[0] - 50 ? 'left' : x > TV_PIVOT[0] + 50 ? 'right' : 'down';
 	}
+	// ---- waiting and being poked -----------------------------------------------------------
+
+	private dozing: gsap.core.Timeline | null = null;
+	/**
+	 * Someone is taking their time: the screen becomes a clock whose hand ticks
+	 * round, and every so often the TV stretches and yawns. Off goes back to idle.
+	 */
+	doze(on: boolean) {
+		this.wantDoze = on;
+		this.dozeNow(on);
+	}
+	private wantDoze = false;
+	private dozeNow(on: boolean) {
+		if (on === !!this.dozing) return;
+		this.dozing?.kill();
+		this.dozing = null;
+		if (!on) {
+			if (this.face.startsWith('clock') || this.face === 'yawn') this.face = 'idle';
+			gsap.to(this.pose, { hop: 0, spin: 0, duration: 0.3 });
+			return;
+		}
+		const calm = this.low();
+		const tl = gsap.timeline({ repeat: -1 });
+		for (let lap = 0; lap < 2; lap++)
+			for (let i = 0; i < 4; i++)
+				tl.call(() => void (this.face = `clock${i}` as Face), [], '+=0.5');
+		tl.call(() => void (this.face = 'yawn'), [], '+=0.5');
+		if (!calm)
+			tl.to(this.pose, { hop: -5, sq: 1.08, spin: -4, duration: 0.7, ease: 'sine.inOut' }, '<').to(
+				this.pose,
+				{ hop: 0, sq: 1, spin: 0, duration: 0.6, ease: 'sine.inOut' }
+			);
+		else tl.to({}, { duration: 1.3 });
+		tl.call(() => void (this.face = 'blink'), [], '+=0.2');
+		this.dozing = tl;
+	}
+	/** Tapped: it jumps, and pulls a face (a surprise, a grin or heart eyes). */
+	poke() {
+		const wasDozing = !!this.dozing;
+		this.dozeNow(false);
+		const faces: Face[] = wasDozing ? ['wow'] : ['wow', 'happy', 'love'];
+		this.show(faces[Math.floor(Math.random() * faces.length)]!, 1.3);
+		beam('reach', { volume: 0.35 });
+		if (wasDozing) gsap.delayedCall(1.6, () => this.wantDoze && this.dozeNow(true));
+		if (this.low()) return;
+		this.kick(1.3);
+		gsap.fromTo(
+			this.pose,
+			{ hop: -16 },
+			{ hop: 0, duration: 0.9, ease: 'bounce.out', overwrite: 'auto' }
+		);
+		gsap.fromTo(
+			this.pose,
+			{ spin: (Math.random() < 0.5 ? -1 : 1) * 12 },
+			{ spin: 0, duration: 1.2, ease: 'elastic.out(1.3,.3)' }
+		);
+		const [x, y] = this.source();
+		for (let i = 0; i < 6; i++) this.spark([x + rnd(-30, 30), y - rnd(10, 60)]);
+	}
+
 	/** Back to the middle, idle face. */
 	rest() {
 		this.look(TV_PIVOT[0]);

@@ -45,13 +45,15 @@
 		style:transform={size === 1 ? undefined : `scale3d(${size}, ${size}, ${size})`}
 		style:--fs={size < 1 ? `${(11 / size ** 0.6).toFixed(1)}px` : undefined}
 	>
+		<!-- the lamp is high above: a taller pile's shadow reaches a little further, never far -->
 		<div
 			class="shadow cast"
-			style:width="{30 + n * 1.2}px"
-			style:height="{30 + n * 1.2}px"
-			style:margin="{-(30 + n * 1.2) / 2}px 0 0 {-(30 + n * 1.2) / 2}px"
-			style:transform="translate3d({(5 + n * 3.4) * 0.8}px, {5 + n * 3.4}px, 0.1px)"
-			style:--a={0.75 - n * 0.03}
+			style:width="{32 + n * 1.4}px"
+			style:height="{32 + n * 1.4}px"
+			style:margin="{-(32 + n * 1.4) / 2}px 0 0 {-(32 + n * 1.4) / 2}px"
+			style:transform="translate3d({2 + Math.min(n, 8) * 0.9}px, {4 + Math.min(n, 8) * 1.7}px,
+			0.1px)"
+			style:--a={0.6 - Math.min(n, 8) * 0.02}
 		></div>
 		<div class="shadow contact"></div>
 		{#each layers as c, i (i)}

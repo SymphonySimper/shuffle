@@ -30,7 +30,7 @@
 	import Carry from './table/Carry.svelte';
 	import ChipPile from './table/ChipPile.svelte';
 	import { chipList, CHIP_COLOR, looksLike, pilesAround, seeded, without } from './table/chips';
-	import { Dealer } from './table/dealer.svelte';
+	import { Dealer, TV_PIVOT } from './table/dealer.svelte';
 	import Dock from './table/Dock.svelte';
 	import {
 		BOARD,
@@ -198,8 +198,12 @@
 			potWas = m;
 		});
 	});
+	/** Chips still flying onto each player's bet: their pile waits for them, so they're never drawn twice. */
+	let landing = $state<Record<string, number>>({});
 	const shownBets = $derived([
-		...bets,
+		...bets
+			.map((b) => ({ ...b, amount: b.amount - (landing[b.userId] ?? 0) }))
+			.filter((b) => b.amount > 0),
 		...held.filter((h) => !bets.some((b) => b.userId === h.userId))
 	]);
 
@@ -271,6 +275,65 @@
 	/** Screen position of your cards, for the dim's clear pool. */
 	let peekAt = $state<Pt>([0, 0]);
 	const [myX, myY] = HAND;
+
+	// ---- flick your cards onto the felt to fold --------------------------------------
+	// Holding still peeks (after a beat, so a flick doesn't flash them); dragging up
+	// lifts the cards with your finger; let go fast or far enough and they're thrown
+	// onto the felt, which folds (on your turn; otherwise they spring back).
+	let fling: { y0: number; t0: number; peek: ReturnType<typeof setTimeout> } | null = null;
+	/** How far your cards are dragged or thrown (stage px). */
+	let flingAt = $state<Pt>([0, 0]);
+	let dragging = $state(false);
+	let flung = $state(false);
+	/** The hand whose cards you flicked away (they're already gone; the fold needn't throw them). */
+	let flungHand = -1;
+	function cardsDown(e: PointerEvent) {
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+		peekAt = toScreen([myX, myY - 40]);
+		const peek = setTimeout(() => {
+			peeking = true;
+			play('peek', { volume: 0.3 });
+		}, 90);
+		fling = { y0: e.clientY, t0: performance.now(), peek };
+	}
+	function cardsMove(e: PointerEvent) {
+		if (!fling) return;
+		const dy = e.clientY - fling.y0;
+		if (dy > -8) return;
+		clearTimeout(fling.peek);
+		peeking = false;
+		dragging = true;
+		flingAt = [0, dy / scale];
+	}
+	function cardsUp(e: PointerEvent) {
+		if (!fling) return;
+		clearTimeout(fling.peek);
+		const dy = e.clientY - fling.y0;
+		const speed = dy / Math.max(1, performance.now() - fling.t0);
+		fling = null;
+		peeking = false;
+		dragging = false;
+		const flick = dy < -70 * scale || (dy < -24 && speed < -0.45);
+		if (flick && seat?.legal) {
+			// onto the felt where the dealt pair lay, then fold
+			const [fx, fy] = project(...MY_CARDS);
+			flingAt = [fx - myX, fy - (myY - 50)];
+			flung = true;
+			flungHand = view.handNo;
+			play('fold', { volume: 0.75 });
+			send({ kind: 'fold' }).catch(() => {
+				flung = false;
+				flingAt = [0, 0];
+			});
+		} else flingAt = [0, 0];
+	}
+	$effect(() => {
+		void view.handNo;
+		untrack(() => {
+			flung = false;
+			flingAt = [0, 0];
+		});
+	});
 
 	// ---- chips you throw onto the felt ------------------------------------------------
 	interface Tossed {
@@ -382,9 +445,16 @@
 	let shuffling = $state(false);
 	// ---- the dealer: a floating TV that does everything with a beam ----
 	const dealer = new Dealer(() => quality.low);
+	/** How long a turn goes before the dealer starts to look at the clock. */
+	const STALL_MS = 9_000;
 	onMount(() => dealer.start());
 	/** Card backs, for things crumbling into the dealer's screen. */
 	const BACKS = ['#2a3f9a', '#16225a', '#fff6e6', '#ffcf4a'];
+	// Someone taking a long time over their move: the dealer's screen turns into a
+	// ticking clock and it yawns now and then.
+	const stalled = $derived(!!view.toAct && handLive && now - view.turnStartedAt > STALL_MS);
+	$effect(() => dealer.doze(stalled));
+	onMount(() => () => dealer.doze(false));
 	// Between jobs it turns to whoever is acting.
 	$effect(() => {
 		const who = view.toAct;
@@ -580,6 +650,11 @@
 	/** A folded hand is thrown back onto the felt. */
 	function toss(userId: string) {
 		if (!holding(userId) || (userId !== me?.userId && !slotMap.has(userId))) return;
+		// flicked away already: they only need taking back
+		if (userId === me?.userId && flungHand === view.handNo) {
+			muck(userId);
+			return;
+		}
 		const h = handOf(userId);
 		pickups.push({
 			id: nextId++,
@@ -706,9 +781,17 @@
 			});
 	}
 	/** Stage-space flight helper for server events (chips the size of an opponent's). */
-	function flyStage(kind: 'chip' | 'card', d: number, from: Pt, to: Pt, delay = 0) {
-		if (!stageEl || flights.length > 24) return;
+	function flyStage(
+		kind: 'chip' | 'card',
+		d: number,
+		from: Pt,
+		to: Pt,
+		delay = 0,
+		done?: () => void
+	): boolean {
+		if (!stageEl || flights.length > 24) return false;
 		flights.push({
+			done,
 			id: nextId++,
 			kind,
 			d,
@@ -718,6 +801,27 @@
 			endScale: 0.75 * BET_K * scale,
 			delay
 		});
+		return true;
+	}
+	/**
+	 * Chips on their way into the middle: until they land, a bet's pile (or the pot)
+	 * leaves them out. Returns the call for when the last one lands.
+	 */
+	function arriving(e: Extract<GameEvent, { t: 'chips' }>): () => void {
+		const v = e.chips.reduce((s, n, i) => s + n * DENOMS[i]!, 0);
+		if (e.to !== 'pot' || !v) return () => {};
+		const bet = e.reason === 'bet';
+		if (bet) landing[e.from] = (landing[e.from] ?? 0) + v;
+		else inbound += v;
+		let landed = false;
+		const done = () => {
+			if (landed) return;
+			landed = true;
+			if (bet) landing[e.from] = Math.max(0, (landing[e.from] ?? 0) - v);
+			else inbound = Math.max(0, inbound - v);
+		};
+		setTimeout(done, 2500); // whatever happens to the flights
+		return done;
 	}
 
 	// ---- floating labels for rare events (loans, busts, the dealer's pocket) ----------
@@ -920,6 +1024,8 @@
 					const dest = toScreen([bx, by]);
 					const thrown = committed && Date.now() - committed.at < 4000 ? committed.chips : null;
 					committed = null;
+					const land = arriving(e);
+					const before = flights.length;
 					if (thrown) {
 						thrown.forEach((t, i) => {
 							const [x, y, k] = project(t.u, t.v);
@@ -932,7 +1038,8 @@
 								startScale: 0.75 * k * scale,
 								endScale: 0.75 * bk * scale,
 								slide: true,
-								delay: i * 40
+								delay: i * 40,
+								done: i === thrown.length - 1 ? land : undefined
 							});
 						});
 					} else {
@@ -953,7 +1060,9 @@
 										delay: i * 60
 									});
 							});
+						if (flights.length > before) flights.at(-1)!.done = land;
 					}
+					if (flights.length === before) land();
 					break;
 				}
 				if (me && e.to === me.userId && stageEl) {
@@ -989,7 +1098,11 @@
 					carries.push({ id: nextId++, pick: a, drop, chip: d, delay: 0 });
 					break;
 				}
-				for (let i = 0; i < n; i++) flyStage('chip', d, a, b, i * 60);
+				const land = arriving(e);
+				let flew = false;
+				for (let i = 0; i < n; i++)
+					flew = flyStage('chip', d, a, b, i * 60, i === n - 1 ? land : undefined) || flew;
+				if (!flew) land();
 				break;
 			}
 			case 'board':
@@ -1006,7 +1119,8 @@
 					play('allIn', { volume: 0.8 });
 					play('pot', { volume: 0.7, delay: 120 });
 				} else if (e.kind === 'fold') {
-					play('fold', { volume: 0.75 });
+					// (your flicked cards already made their sound)
+					if (e.userId !== me?.userId || flungHand !== view.handNo) play('fold', { volume: 0.75 });
 					toss(e.userId);
 				} else if (e.kind === 'check') play('check', { volume: 0.8 });
 				break;
@@ -1051,6 +1165,7 @@
 	};
 	const recent = useQuery(api.social.recentEmotes, () => ({ roomId }));
 	const bubbles = $derived((recent.data ?? []).filter((e) => now - e.at < 4_000));
+	const myBubble = $derived(bubbles.findLast((b) => b.userId === me?.userId) ?? null);
 	let heardEmote = 0;
 	$effect(() => {
 		const latest = Math.max(0, ...(recent.data ?? []).map((e) => e.at));
@@ -1213,6 +1328,13 @@
 			<div class="overlay">
 				<BeamLayer {dealer} height={stageH} {scale} />
 				<Tv {dealer} />
+				<button
+					class="poke"
+					aria-label="Poke the dealer"
+					style:left="{TV_PIVOT[0]}px"
+					style:top="{TV_PIVOT[1] - 6}px"
+					onclick={() => dealer.poke()}
+				></button>
 				{#each carries as c (c.id)}
 					<Carry {dealer} {...c} ondone={() => (carries = carries.filter((x) => x.id !== c.id))} />
 				{/each}
@@ -1297,6 +1419,9 @@
 						class:peek={peeking}
 						class:shown={!!myShown}
 						class:lined={lineup.some((h) => h.userId === me?.userId)}
+						class:dragging
+						class:flung
+						style:translate="{flingAt[0]}px {flingAt[1]}px"
 						style:left="{HAND[0]}px"
 						style:top="{HAND[1]}px"
 					>
@@ -1327,19 +1452,18 @@
 				{#if buttonHolder}
 					{@const mine = buttonHolder.userId === me?.userId}
 					{@const [bx, by] = mine ? HAND : avatarAt(buttonHolder.userId)}
-					<!-- on the button holder's tile, on the side towards the table (left of your hand) -->
+					<!-- on the button holder's tile, on the side towards the table (right of your hand) -->
 					<div
 						class="dealerbtn"
-						style:transform="translate({mine ? bx - 94 : bx - sideOf(buttonHolder.userId) * 30}px, {mine
+						style:transform="translate({mine ? bx + 86 : bx - sideOf(buttonHolder.userId) * 30}px, {mine
 							? by - 26
 							: by - 36}px)"
 					>
 						D
 					</div>
 				{/if}
-				{#each bubbles as b (b.id)}
-					{@const [x, y] =
-						b.userId === me?.userId ? ([60, STAGE_H - 10] as Pt) : avatarAt(b.userId)}
+				{#each bubbles.filter((b) => b.userId !== me?.userId) as b (b.id)}
+					{@const [x, y] = avatarAt(b.userId)}
 					<div class="bubble" style:left="{x + 30}px" style:top="{y - 50}px" in:popIn out:driftOut>
 						{EMOJI[b.emote] ?? ''}
 					</div>
@@ -1443,14 +1567,10 @@
 						aria-label="Hold to see your cards"
 						style:left="{myX - 72}px"
 						style:top="{myY - 86}px"
-						onpointerdown={(e) => {
-							(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-							peekAt = toScreen([myX, myY - 40]);
-							peeking = true;
-							play('peek', { volume: 0.3 });
-						}}
-						onpointerup={() => (peeking = false)}
-						onpointercancel={() => (peeking = false)}
+						onpointerdown={cardsDown}
+						onpointermove={cardsMove}
+						onpointerup={cardsUp}
+						onpointercancel={cardsUp}
 						oncontextmenu={(e) => e.preventDefault()}
 					></div>
 				{/if}
@@ -1471,6 +1591,7 @@
 			onpreview={(a) => (preview = a && a > 0 ? a : null)}
 			{send}
 			onemote={(emote) => call(api.social.emote, { roomId, emote })}
+			emote={myBubble ? { id: String(myBubble.id), char: EMOJI[myBubble.emote] ?? '' } : null}
 		/>
 	{/if}
 </div>
@@ -1632,7 +1753,18 @@
 		/* letting go: the cards turn face down at once, then settle */
 		transition:
 			transform 0.14s ease-out 0.08s,
-			opacity 0.3s;
+			opacity 0.3s,
+			translate 0.3s cubic-bezier(0.3, 1.4, 0.5, 1);
+	}
+	/* dragged up by your finger, or thrown onto the felt to fold */
+	.mine.dragging {
+		transition: none;
+	}
+	.mine.flung {
+		opacity: 0;
+		transition:
+			translate 0.28s cubic-bezier(0.3, 0.6, 0.5, 1),
+			opacity 0.2s ease-in 0.12s;
 	}
 	/* your hand is in the showdown lineup; don't show it twice */
 	.mine.lined {
@@ -1711,6 +1843,18 @@
 	}
 	.privacy.on {
 		opacity: 1;
+	}
+	/* a tap on the TV makes it react */
+	.poke {
+		position: absolute;
+		width: 96px;
+		height: 86px;
+		margin: -43px 0 0 -48px;
+		border: 0;
+		padding: 0;
+		background: none;
+		border-radius: 22px;
+		cursor: pointer;
 	}
 	.overlay {
 		position: absolute;

@@ -15,7 +15,7 @@
 		type SeatView
 	} from '#lib/rules/client.ts';
 	import Num from '../kit/Num.svelte';
-	import { fadeOut, popIn, popOut, slideUp } from '../motion';
+	import { driftOut, fadeOut, popIn, popOut, slideUp } from '../motion';
 	import Avatar from './Avatar.svelte';
 	import { CHIP_COLOR } from './chips';
 
@@ -30,7 +30,8 @@
 		onclear,
 		onpreview,
 		send,
-		onemote
+		onemote,
+		emote = null
 	}: {
 		view: PublicView;
 		seat: SeatView | null;
@@ -45,6 +46,8 @@
 		onpreview: (amount: number | null) => void;
 		send: (intent: Intent) => Promise<void>;
 		onemote: (emote: string) => void;
+		/** The emote you just sent, shown over your own avatar. */
+		emote?: { id: string; char: string } | null;
 	} = $props();
 
 	const legal = $derived(seat?.legal ?? null);
@@ -297,6 +300,11 @@
 	<div class="row2">
 		<div class="me" class:turn={!!legal}>
 			<Avatar name={me.name} userId={me.userId} {photo} size={42} />
+			{#if emote}
+				{#key emote.id}
+					<span class="bubble" in:popIn out:driftOut>{emote.char}</span>
+				{/key}
+			{/if}
 			<span class="stack"><Num value={me.stackValue} /></span>
 			{#if me.debt > 0}<em class="debt">owes {me.debt}</em>{/if}
 		</div>
@@ -447,6 +455,30 @@
 	}
 	.me :global(.avatar) {
 		margin-bottom: 4px;
+	}
+	/* your emote, popping out of the top of your avatar */
+	.bubble {
+		position: absolute;
+		left: 6px;
+		bottom: calc(100% + 6px);
+		z-index: 6;
+		padding: 4px 8px;
+		border-radius: 14px;
+		background: #fff;
+		font-size: 24px;
+		line-height: 1;
+		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3);
+		transform: rotate(-5deg);
+		pointer-events: none;
+	}
+	.bubble::after {
+		content: '';
+		position: absolute;
+		left: 12px;
+		bottom: -7px;
+		border: 7px solid transparent;
+		border-top-color: #fff;
+		border-bottom: 0;
 	}
 	.me.turn :global(.avatar) {
 		box-shadow:
