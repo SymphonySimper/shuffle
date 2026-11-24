@@ -6,10 +6,10 @@
 	import { api } from '#convex/_generated/api.js';
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import type { Auth } from '#lib/client/auth.svelte.ts';
-	import DevLogin from '#lib/ui/DevLogin.svelte';
 	import { call } from '#lib/client/call.svelte.ts';
 	import { knownRooms, ready } from '#lib/client/transition.svelte.ts';
 	import { normalizeCode, type PublicView, type SeatView, type Vote } from '#lib/rules/client.ts';
+	import CodeSign from '#lib/ui/kit/CodeSign.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
 	import LockMoment from '#lib/ui/LockMoment.svelte';
 	import Lobby from '#lib/ui/Lobby.svelte';
@@ -17,6 +17,7 @@
 	import Sheet from '#lib/ui/kit/Sheet.svelte';
 	import SwitchTable from '#lib/ui/SwitchTable.svelte';
 	import RulesSheet from '#lib/ui/RulesSheet.svelte';
+	import SignInBar from '#lib/ui/SignInBar.svelte';
 	import Table from '#lib/ui/Table.svelte';
 	import TableMenu from '#lib/ui/table/TableMenu.svelte';
 	import VoteBar from '#lib/ui/table/VoteBar.svelte';
@@ -132,20 +133,16 @@
 {#if auth.isLoading || (auth.isAuthenticated && convexAuth.isLoading)}
 	<main class="lounge flex min-h-dvh"><Loading /></main>
 {:else if !auth.isAuthenticated}
-	<main
-		class="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-5 p-6 text-center"
-	>
-		<p class="text-ink/70">You've been invited to table</p>
-		<p class="font-mono text-4xl tracking-[0.3em] text-lamp">{code}</p>
-		<button
-			class="btn-brass w-full py-3 text-lg"
-			disabled={auth.starting}
-			onclick={() => auth.signInWithGoogle()}
-		>
-			Sign in with Google to sit down
-		</button>
-		{#if auth.error}<p class="text-cherry">{auth.error}</p>{/if}
-		<DevLogin {auth} />
+	<!-- an invite: the table's sign in the middle, signing in at the bottom (like home) -->
+	<main class="lounge min-h-dvh">
+		<div class="invite">
+			<div class="center">
+				<p class="kicker">YOU'RE INVITED TO</p>
+				<CodeSign {code} size={22} />
+				<p class="tag">Sign in to pull up a chair.</p>
+			</div>
+			<SignInBar {auth} />
+		</div>
 	</main>
 {:else if joinError || room.data?.error}
 	<main class="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
@@ -313,6 +310,37 @@
 {/if}
 
 <style>
+	.invite {
+		position: relative;
+		z-index: 1;
+		max-width: 420px;
+		min-height: 100dvh;
+		margin: 0 auto;
+		padding: 14px 18px 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.invite .center {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 14px;
+		text-align: center;
+	}
+	.kicker {
+		margin: 0;
+		font: 18px var(--font-chunky);
+		letter-spacing: 1.5px;
+		color: #ffcf4a;
+		text-shadow: 0 2px 0 #a8650a;
+	}
+	.tag {
+		margin: 0;
+		font: 700 15px var(--font-body);
+		color: rgba(255, 246, 230, 0.8);
+	}
 	.col {
 		flex: 1;
 		min-height: 0;
