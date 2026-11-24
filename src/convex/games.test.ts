@@ -338,9 +338,10 @@ describe('votes and game end', () => {
 				...build
 			});
 		const v = await view();
-		const broke = v.players.find((p) => p.stackValue === 0);
+		type Seat = { userId: string; stackValue: number };
+		const broke = v.players.find((p: Seat) => p.stackValue === 0);
 		if (!broke) return;
-		const other = v.players.find((p) => p.userId !== broke.userId)!;
+		const other = v.players.find((p: Seat) => p.userId !== broke.userId)!;
 		await t.mutation(internal.games.actAsUser, {
 			asUser: broke.userId as Id<'users'>,
 			roomId,
