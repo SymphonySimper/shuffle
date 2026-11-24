@@ -298,9 +298,7 @@
 		<div class="me" class:turn={!!legal}>
 			<Avatar name={me.name} userId={me.userId} {photo} size={42} />
 			<span class="stack"><Num value={me.stackValue} /></span>
-			{#if peeking && seat?.holding}<em>{seat.holding}</em>{:else if me.debt > 0}<em class="debt">
-					owes {me.debt}
-				</em>{/if}
+			{#if me.debt > 0}<em class="debt">owes {me.debt}</em>{/if}
 		</div>
 		<div class="tray">
 			{#each DENOMS as d, i (d)}

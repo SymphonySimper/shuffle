@@ -1376,7 +1376,7 @@
 							(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 							peekAt = toScreen([myX, myY - 40]);
 							peeking = true;
-							play('peek', { volume: 0.5 });
+							play('peek', { volume: 0.3 });
 						}}
 						onpointerup={() => (peeking = false)}
 						onpointercancel={() => (peeking = false)}
@@ -1558,8 +1558,9 @@
 		z-index: 3;
 		/* the peek zone below takes the touches */
 		pointer-events: none !important;
+		/* letting go: the cards turn face down at once, then settle */
 		transition:
-			transform 0.2s ease-out 0.22s,
+			transform 0.14s ease-out 0.08s,
 			opacity 0.3s;
 	}
 	/* your hand is in the showdown lineup; don't show it twice */
@@ -1568,7 +1569,7 @@
 	}
 	.mine.peek {
 		transform: translateY(-30px);
-		transition: transform 0.18s ease-out;
+		transition: transform 0.12s ease-out;
 	}
 	.hold {
 		position: absolute;
@@ -1582,10 +1583,12 @@
 		position: absolute;
 		inset: 0;
 		transform-style: preserve-3d;
-		transition: transform 0.24s ease-in-out;
+		/* quick both ways, so a neighbour can't read the cards mid-turn */
+		transition: transform 0.12s cubic-bezier(0.4, 0, 0.6, 1);
 	}
 	.peek .c {
-		transition-delay: 0.1s;
+		transition-duration: 0.16s;
+		transition-delay: 0.03s;
 	}
 	.mine .side {
 		position: absolute;

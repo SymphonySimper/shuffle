@@ -11,6 +11,7 @@
  * the TV still turns and changes face.
  */
 import { gsap } from 'gsap';
+import { beam } from '#lib/client/sound.svelte.ts';
 import type { Face } from './faces';
 import type { Pt } from './geometry';
 
@@ -76,6 +77,8 @@ export class Dealer {
 	private rings: Ring[] = [];
 	private frames = new Set<(dt: number) => void>();
 	private revert: gsap.core.Tween | null = null;
+	/** When each beam sound last played, so a burst of beams is one sound, not six. */
+	private heard = { reach: 0, absorb: 0 };
 
 	constructor(private low: () => boolean) {}
 
@@ -204,6 +207,7 @@ export class Dealer {
 			seed: rnd(0, 100)
 		};
 		this.beams.add(b);
+		this.hum('reach', 0.55 * b.power);
 		gsap.to(b, { grow: 1, duration: 0.32, ease: 'power3.out' });
 		gsap.to(b, { grip: 1, duration: 0.5, delay: 0.18, ease: 'elastic.out(1,.5)' });
 		gsap.to(this.pose, { tip: 1, duration: 0.15 });
@@ -226,6 +230,13 @@ export class Dealer {
 		});
 	}
 
+	private hum(kind: 'reach' | 'absorb', volume: number) {
+		const now = performance.now();
+		if (now - this.heard[kind] < (kind === 'reach' ? 120 : 200)) return;
+		this.heard[kind] = now;
+		beam(kind, { volume });
+	}
+
 	// ---- particles -------------------------------------------------------------------------
 
 	/** Crumble a w x h thing at `at` into pixels that swirl up into the screen. */
@@ -236,6 +247,7 @@ export class Dealer {
 				left: n,
 				done: () => {
 					gsap.fromTo(this.pose, { flash: 0.45 }, { flash: 0, duration: 0.5, ease: 'power2.out' });
+					this.hum('absorb', 0.5);
 					this.kick(0.35);
 					done();
 				}
