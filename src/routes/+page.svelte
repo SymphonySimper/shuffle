@@ -136,8 +136,8 @@
 								{me.data.gamesPlayed === 0
 									? 'chips won so far'
 									: me.data.chipsNet < 0
-										? 'chips down, all games'
-										: 'chips up, all games'}
+										? 'chips down overall'
+										: 'chips up overall'}
 							</small>
 						</div>
 					</div>
@@ -420,12 +420,12 @@
 	.slide {
 		position: relative;
 		flex: none;
-		width: calc(30px + (var(--n) - 1) * 9px);
+		width: calc(30px + (var(--n) - 1) * 7px);
 		height: calc(30px + (var(--n) - 1) * 3px);
 	}
 	.sc {
 		position: absolute;
-		left: calc(var(--i) * 9px);
+		left: calc(var(--i) * 7px);
 		bottom: calc(var(--i) * 3px);
 		display: grid;
 		filter: drop-shadow(-2px 1px 1px rgba(0, 0, 0, 0.35));
@@ -437,18 +437,19 @@
 	}
 	.glint {
 		position: absolute;
-		right: -3px;
-		top: -4px;
-		width: 10px;
-		height: 10px;
-		background: #fff3b0;
+		right: -6px;
+		top: -8px;
+		width: 15px;
+		height: 15px;
+		background: #ffe680;
+		filter: drop-shadow(0 0 4px rgba(255, 220, 100, 0.9));
 		clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
 		animation: twinkle 2.4s ease-in-out 0.8s infinite;
 	}
 	/* the stack arrives as one pile, then fans out sideways into place */
 	@keyframes fan-out {
 		from {
-			transform: translate(calc(var(--i) * -9px), calc(var(--i) * 3px)) rotate(-20deg);
+			transform: translate(calc(var(--i) * -7px), calc(var(--i) * 3px)) rotate(-20deg);
 		}
 	}
 	.slide {
@@ -462,14 +463,14 @@
 	}
 	@keyframes twinkle {
 		0%,
-		60%,
+		55%,
 		100% {
-			opacity: 0.2;
-			transform: scale(0.6) rotate(0deg);
+			opacity: 0.35;
+			transform: scale(0.55) rotate(0deg);
 		}
-		75% {
+		72% {
 			opacity: 1;
-			transform: scale(1.1) rotate(45deg);
+			transform: scale(1.15) rotate(45deg);
 		}
 	}
 	.stat {
@@ -492,6 +493,7 @@
 		color: #ff8a96;
 	}
 	.stat small {
+		white-space: nowrap;
 		font: 800 11px var(--font-body);
 		color: rgba(255, 255, 255, 0.6);
 	}
