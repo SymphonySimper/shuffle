@@ -321,7 +321,7 @@
 	}
 	let tossed = $state<Tossed[]>([]);
 	let tossRound = 0;
-	let flying: Pt[] = [];
+	let flying = $state<Tossed[]>([]);
 	const clearTossed = () => {
 		tossed = [];
 		flying = [];
@@ -330,7 +330,7 @@
 	let committed: { at: number; chips: Tossed[] } | null = null;
 	let nextId = 1;
 	const staged = $derived(
-		DENOMS.map((d) => tossed.filter((t) => t.d === d).length) as unknown as Chips
+		DENOMS.map((d) => [...tossed, ...flying].filter((t) => t.d === d).length) as unknown as Chips
 	);
 	$effect(() => {
 		void view.turnNo;
@@ -345,8 +345,8 @@
 		for (let i = 0; i < 40; i++) {
 			const u = u0 + landRnd() * (u1 - u0);
 			const v = v0 + landRnd() * (v1 - v0);
-			const taken: Pt[] = [...tossed.map((t): Pt => [t.u, t.v]), ...flying];
-			if (taken.every(([tu, tv]) => Math.hypot(tu - u, (tv - v) * 0.8) > 24)) return [u, v];
+			if ([...tossed, ...flying].every((t) => Math.hypot(t.u - u, (t.v - v) * 0.8) > 24))
+				return [u, v];
 		}
 		return [u0 + landRnd() * (u1 - u0), v0 + landRnd() * (v1 - v0)];
 	}
@@ -355,8 +355,8 @@
 		const [u, v] = landingSpot();
 		const id = nextId++;
 		const round = tossRound;
-		const spot: Pt = [u, v];
-		flying.push(spot);
+		const chip = { id, d, u, v };
+		flying.push(chip);
 		const [x, y, k] = project(u, v);
 		flyFlat(
 			d,
@@ -365,8 +365,9 @@
 			TRAY_K,
 			0.75 * k * scale,
 			() => {
-				flying = flying.filter((f) => f !== spot);
-				if (round === tossRound) tossed.push({ id, d, u, v });
+				if (round !== tossRound) return;
+				flying = flying.filter((f) => f.id !== id);
+				tossed.push(chip);
 			}
 		);
 	}

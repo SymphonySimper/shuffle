@@ -230,11 +230,18 @@ async function betweenHands(players: Player[]) {
 	for (const p of players) {
 		const borrow = p.page.locator('.dock .row1 button', { hasText: /^BORROW/ });
 		if ((await borrow.count()) && (await borrow.isEnabled())) {
-			await borrow.click();
-			console.log(`    ${p.name} borrows`);
+			const ok = await borrow
+				.click()
+				.then(() => true)
+				.catch(() => false);
+			if (!ok) {
+				await p.page.screenshot({ path: `${SHOTS}/failed-borrow-${p.device}-${Date.now()}.png` });
+				report(`${p.name} could not press BORROW`);
+			} else console.log(`    ${p.name} borrows`);
 		}
 		const hush = p.page.getByRole('button', { name: 'Skip to the next hand' });
-		if (rand() < 0.7 && (await hush.count()) && (await hush.isVisible())) await hush.click();
+		if (rand() < 0.7 && (await hush.count()) && (await hush.isVisible()))
+			await hush.click().catch(() => {});
 	}
 }
 
