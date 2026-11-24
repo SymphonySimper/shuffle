@@ -54,7 +54,7 @@
 </script>
 
 <main class="lounge h-dvh overflow-hidden">
-	<div class="col">
+	<div class="col column">
 		<header class="top">
 			{#if auth.isAuthenticated && me.data}
 				<Avatar name={me.data.name} userId={me.data.userId} photo={me.data.avatar} size={40} />
@@ -288,12 +288,9 @@
 
 <style>
 	.col {
-		position: relative;
-		z-index: 1;
-		max-width: 420px;
-		margin: 0 auto;
 		height: 100dvh;
-		padding: 14px 18px 0;
+		padding-top: 14px;
+		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
 	}
@@ -332,7 +329,7 @@
 		height: 20px;
 	}
 	.center {
-		flex: 1;
+		flex: 1 0 auto;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -344,6 +341,17 @@
 		position: relative;
 		width: 220px;
 		height: 170px;
+	}
+	@media (max-height: 700px) {
+		.hero {
+			scale: 0.72;
+			margin-block: -24px;
+		}
+	}
+	@media (max-height: 560px) {
+		.hero {
+			display: none;
+		}
 	}
 	.fan {
 		position: absolute;
@@ -415,7 +423,7 @@
 	}
 	.content {
 		flex: 1;
-		min-height: 0;
+		min-height: 240px;
 		display: flex;
 		flex-direction: column;
 		padding-top: 16px;
@@ -641,6 +649,7 @@
 	.boxes {
 		position: relative;
 		flex: 1;
+		container-type: inline-size;
 		display: flex;
 		gap: 6px;
 	}
@@ -700,6 +709,12 @@
 		letter-spacing: 0;
 		color: rgba(255, 255, 255, 0.65);
 		margin-left: 4px;
+		white-space: nowrap;
+	}
+	@container (max-width: 230px) {
+		.prompt em {
+			display: none;
+		}
 	}
 	.go {
 		width: 78px;

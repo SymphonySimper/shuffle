@@ -24,7 +24,7 @@
 </script>
 
 <main class="lounge h-dvh">
-	<div class="col">
+	<div class="col column">
 		<TopBar title="PAST GAMES" />
 
 		{#if !convexAuth.isLoading && !convexAuth.isAuthenticated}
@@ -49,12 +49,8 @@
 
 <style>
 	.col {
-		position: relative;
-		z-index: 1;
-		max-width: 420px;
 		height: 100%;
-		margin: 0 auto;
-		padding: 14px 18px calc(24px + env(safe-area-inset-bottom));
+		padding-block: 14px calc(24px + env(safe-area-inset-bottom));
 		overflow-y: auto;
 	}
 	.wait {

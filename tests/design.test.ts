@@ -49,6 +49,17 @@ describe('the look', () => {
 		expect(bad).toEqual([]);
 	});
 
+	it('page and sheet widths come from layout.css (--column, --sheet), not numbers in a page', () => {
+		const bad = all.flatMap((f) =>
+			[
+				...readFileSync(f, 'utf8').matchAll(
+					/max-width:\s*(?:4[0-9]{2}|5[0-9]{2})px|\bmax-w-(?:\[\d+px\]|md|lg|xl)\b/g
+				)
+			].map((m) => `${f}: ${m[0]}`)
+		);
+		expect(bad).toEqual([]);
+	});
+
 	it('big buttons come from the shared btn-* styles in layout.css, not page-made copies', () => {
 		const bad = all
 			.filter((f) => !f.endsWith('Dock.svelte'))

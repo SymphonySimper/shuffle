@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { chromium, type Page } from 'playwright-core';
+import { DEVICES } from './devices.ts';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5173';
 const SHOTS = process.env.SHOTS ?? 'e2e/shots';
@@ -8,15 +9,8 @@ mkdirSync(SHOTS, { recursive: true });
 
 const errors: string[] = [];
 const browser = await chromium.launch({ executablePath, headless: true });
-const phone = {
-	viewport: { width: 412, height: 915 },
-	deviceScaleFactor: 2.6,
-	isMobile: true,
-	hasTouch: true
-};
-
-async function player(name: string): Promise<Page> {
-	const ctx = await browser.newContext(phone);
+async function player(name: string, device: keyof typeof DEVICES): Promise<Page> {
+	const ctx = await browser.newContext(DEVICES[device]);
 	const page = await ctx.newPage();
 	page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
 	page.on('console', (m) => {
@@ -29,8 +23,9 @@ async function player(name: string): Promise<Page> {
 	return page;
 }
 
+const run = Date.now().toString(36).slice(-4);
 async function devLogin(page: Page, name: string) {
-	await page.getByPlaceholder('Name').fill(name);
+	await page.getByPlaceholder('Name').fill(`${name} ${run}`);
 	await page.getByRole('button', { name: 'Enter' }).click();
 	await page.getByText('Local dev sign-in').waitFor({ state: 'detached', timeout: 15_000 });
 }
@@ -38,7 +33,7 @@ async function devLogin(page: Page, name: string) {
 const step = (msg: string) => console.log(`• ${msg}`);
 
 try {
-	const alice = await player('Alice');
+	const alice = await player('Alice', 'phone');
 	await alice.goto(BASE);
 	await devLogin(alice, 'Alice');
 	await alice.getByRole('link', { name: 'NEW TABLE' }).click();
@@ -49,8 +44,11 @@ try {
 	await alice.screenshot({ path: `${SHOTS}/1-lobby.png` });
 
 	const others: Page[] = [];
-	for (const name of ['Bob', 'Cleo']) {
-		const p = await player(name);
+	for (const [name, device] of [
+		['Bob', 'older-android'],
+		['Cleo', 'tablet-landscape']
+	] as const) {
+		const p = await player(name, device);
 		await p.goto(`${BASE}/t/${code}`);
 		await devLogin(p, name);
 		await p
@@ -69,6 +67,8 @@ try {
 	step('cards dealt');
 	await alice.waitForTimeout(2_500);
 	await alice.screenshot({ path: `${SHOTS}/2-table.png` });
+	await others[0]!.screenshot({ path: `${SHOTS}/2-table-older-android.png` });
+	await others[1]!.screenshot({ path: `${SHOTS}/2-table-tablet-landscape.png` });
 
 	const zone = alice.getByRole('button', { name: 'Hold to see your cards' });
 	const box = (await zone.boundingBox())!;

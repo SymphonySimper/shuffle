@@ -49,7 +49,7 @@
 		left: 0;
 		right: 0;
 		bottom: 0;
-		max-width: 480px;
+		max-width: var(--sheet);
 		max-height: 88dvh;
 		margin: 0 auto;
 		display: flex;

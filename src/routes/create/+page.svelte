@@ -58,7 +58,7 @@
 </script>
 
 <main class="lounge min-h-dvh">
-	<div class="col">
+	<div class="col column">
 		<TopBar title="NEW TABLE" />
 
 		<section>
@@ -158,12 +158,8 @@
 
 <style>
 	.col {
-		position: relative;
-		z-index: 1;
-		max-width: 420px;
 		min-height: 100dvh;
-		margin: 0 auto;
-		padding: 14px 16px 0;
+		padding-top: 14px;
 		display: flex;
 		flex-direction: column;
 		gap: 14px;

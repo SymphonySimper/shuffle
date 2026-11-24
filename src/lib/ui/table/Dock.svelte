@@ -27,7 +27,9 @@
 		onpreview,
 		send,
 		onemote,
-		emote = null
+		emote = null,
+		side = false,
+		face = $bindable()
 	}: {
 		view: PublicView;
 		seat: SeatView | null;
@@ -41,6 +43,8 @@
 		send: (intent: Intent) => Promise<void>;
 		onemote: (emote: string) => void;
 		emote?: { id: string; char: string } | null;
+		side?: boolean;
+		face?: HTMLElement;
 	} = $props();
 
 	const legal = $derived(seat?.legal ?? null);
@@ -127,7 +131,7 @@
 	let picking = $state(false);
 </script>
 
-<div class="dock" class:waiting={!legal} class:out={me.folded || me.status !== 'active'}>
+<div class="dock" class:side class:waiting={!legal} class:out={me.folded || me.status !== 'active'}>
 	{#if raising && legal}
 		<div
 			class="strip"
@@ -288,7 +292,9 @@
 
 	<div class="row2">
 		<div class="me" class:turn={!!legal}>
-			<Avatar name={me.name} userId={me.userId} {photo} size={42} />
+			<span class="face" bind:this={face}>
+				<Avatar name={me.name} userId={me.userId} {photo} size={42} />
+			</span>
 			{#if emote}
 				{#key emote.id}
 					<span class="bubble" in:popIn out:driftOut>{emote.char}</span>
@@ -345,7 +351,19 @@
 	.dock {
 		position: relative;
 		isolation: isolate;
+		width: 100%;
+		max-width: var(--sheet);
+		margin-inline: auto;
 		padding: 18px 10px calc(22px + env(safe-area-inset-bottom));
+	}
+	.dock.side {
+		flex: none;
+		width: var(--dock-w);
+		margin: 0;
+		padding-top: 10px;
+	}
+	.dock.side::before {
+		display: none;
 	}
 	.dock::before {
 		content: '';
@@ -446,7 +464,8 @@
 		font: 17px/1 var(--font-chunky);
 		flex: none;
 	}
-	.me :global(.avatar) {
+	.face {
+		display: block;
 		margin-bottom: 4px;
 	}
 	.bubble {
@@ -501,6 +520,7 @@
 	}
 	.tray {
 		flex: 1;
+		min-width: 0;
 		display: flex;
 		justify-content: space-around;
 		gap: 6px;
@@ -509,8 +529,9 @@
 		background: rgba(0, 0, 0, 0.32);
 	}
 	.chip {
-		width: 46px;
-		height: 46px;
+		flex: 0 1 46px;
+		min-width: 34px;
+		aspect-ratio: 1;
 		border-radius: 50%;
 		border: 0;
 		position: relative;

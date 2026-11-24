@@ -32,6 +32,7 @@ Tasks live in the [justfile](justfile) (`just` lists them).
 just install
 just dev-local    # Vite + a local Convex backend, no account needed; dev sign-in on
 just e2e          # headless Chromium smoke test (needs `just dev-local` running)
+just sizes        # screenshot the dev pages at every size in e2e/devices.ts
 just test         # rules and backend tests
 just check        # type check
 just ci           # check + test + build
@@ -42,7 +43,8 @@ just dev          # Vite + your cloud Convex dev deployment (needs `convex login
 room links show a "Local dev sign-in" box: type any name to get a player. It
 works only against a local backend; cloud deployments refuse it. Open several
 browser profiles (or private windows) to seat several players. The headless
-test plays three phone-sized players through a hand and saves screenshots to
+test plays three players (a phone, an older Android, a tablet held sideways)
+through a hand and saves screenshots to
 `e2e/shots/`.
 
 ## First-time setup
@@ -76,6 +78,7 @@ test plays three phone-sized players through a hand and saves screenshots to
    then fast-forwards `release`, the only branch Vercel builds.
 4. If old open tabs must not talk to the new backend, bump `CLIENT_BUILD` in
    `src/lib/build.ts` and set `MIN_CLIENT_BUILD` on Convex to match.
-5. On real phones (one Android, one iPhone, ideally a Moto G52): sign in,
+5. On real devices (an older budget Android, an iPhone, and a tablet or
+   laptop if one is handy): sign in,
    open a shared link after a hard refresh, play a few hands with change, a
    side pot, a loan, a vote and a refresh mid-hand.

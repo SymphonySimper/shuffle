@@ -35,8 +35,10 @@ The group plays a few times a month, usually about 7 people at once. They want:
 2.  **Their house rules**: real chip denominations with change, a 5-chip ante
     instead of blinds, house loans with interest, and votes instead of a host
     with powers.
-3.  **Something that runs on their phones**: the weakest target is a Moto G52
-    (Snapdragon 680, Adreno 610).
+3.  **Something that runs on their phones**: whatever phone they bring, older
+    and budget Android phones included (a Moto G52, Snapdragon 680, is the
+    kind of phone to test on, not a target to design around), and a tablet or
+    laptop when that is what is to hand.
 
 Two constraints shape the solution:
 
@@ -57,8 +59,10 @@ Two constraints shape the solution:
     betting, pots, hand ranking, change-making, loans, votes and game end.
     Clients send intents only.
 4.  **A refresh loses nothing**: after a reload or reconnect the player sees
-    the current table, their cards, and can act within 3 seconds on a G52.
-5.  **Smooth on a Moto G52**: 95th-percentile frame time at or under 16.7 ms
+    the current table, their cards, and can act within 3 seconds on an older
+    budget Android phone.
+5.  **Smooth on older phones**: on an older budget Android phone,
+    95th-percentile frame time at or under 16.7 ms
     during deal, chip and showdown animations; Interaction to Next Paint under
     200 ms; first load at most 150 KB of gzipped JavaScript and 500 KB of art.
 6.  **$0**: five two-hour 8-player sessions a month use at most half of each
@@ -72,6 +76,9 @@ Two constraints shape the solution:
     room's settings, opening without blocking play.
 11. **Results kept**: every finished game stores a per-player summary and the
     dealer's result, for a later leaderboard.
+12. **Fits any screen**: every screen works from a 320 px wide phone to a
+    desktop, upright or sideways, and nothing scrolls sideways. Sizes come
+    from layout and measurement, never from one device's dimensions.
 
 ## Non-Goals
 
@@ -346,7 +353,11 @@ than 2 hours, in case a scheduled job was lost.
     effects steps down (never up) if the 95th percentile exceeds 16.7 ms.
 *   **Layout**: portrait first; your seat at the bottom with large cards and
     the action bar; opponents as compact pills (avatar, stack, status, debt,
-    "waiting 2m 10s" on their turn).
+    "waiting 2m 10s" on their turn). The table is drawn on a fixed logical
+    stage (`table/geometry.ts`) scaled to fit whatever space it gets; the
+    action bar sits under it, or beside it when that gives a bigger table
+    (phones held sideways, tablets, laptops). Pages are one centred column
+    (`--column`), sheets `--sheet` wide (`layout.css`).
 *   **Join codes**: 5 characters from `23456789ABCDEFGHJKMNPQRSTVWXYZ`.
 *   **In-app browsers**: Instagram, Facebook, Messenger, LINE, Snapchat and
     TikTok are detected; Android gets a Chrome intent link, iOS a copy-link
@@ -425,7 +436,7 @@ until the monthly reset.
 *   **Effect on the server**: no v1 need. Rejected for v1.
 *   **Shuffle per hand in an action**: extra table, retries and waiting.
     Replaced by a per-room seed (A3).
-*   **3D rendering, painted art**: cost on the G52 and art production.
+*   **3D rendering, painted art**: cost on older phones and art production.
     Rejected for v1.
 *   **An existing free poker site**: no atmosphere or house rules. Rejected.
 *   **Guest accounts, allowlist membership, in-site invites, host powers, turn
@@ -479,7 +490,8 @@ backend commit.
 4.  Table UI, animation queue, staging tray, session restore.
 5.  Votes, loans, results, rules sheet, system notices.
 6.  SVG art, dealer, effects.
-7.  Performance pass on a Moto G52 (including a 60–90 minute session).
+7.  Performance pass on an older budget Android phone (including a 60–90
+    minute session).
 8.  Emotes.
 
 ## Verification
@@ -490,8 +502,8 @@ backend commit.
     Chrome and iOS Safari, deep link survives a hard refresh, a full game on
     three phones covering ante hands, change, side pots, a loan, votes, lock,
     refresh mid-hand.
-*   Goal 5 measured on a real G52; first-session usage compared with the
-    budget.
+*   Goal 5 measured on a real older budget Android phone; goal 12 by
+    `just sizes`; first-session usage compared with the budget.
 
 ## Future Improvements
 

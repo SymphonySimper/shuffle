@@ -10,7 +10,9 @@ for how the game, the dealer and the backend are meant to work.
   tests below), `pnpm format`.
 - UI change: see it, don't assume it. Run `just dev-local` and screenshot the
   changed screen in headless Chromium (`playwright-core` with the system
-  `chromium`) at phone size (390 x 844), zoomed in on what changed. Check its
+  `chromium`) at phone size (390 x 844), zoomed in on what changed, and run
+  `just sizes` (every size in `e2e/devices.ts`, 320 px phones to desktop,
+  upright and sideways; it fails if a page scrolls sideways). Check its
   rare states too: error, empty, signed out, low effects. Dev pages show parts
   on their own: `/dev/table`, `/dev/loading`, `/dev/error`, `/dev/results`,
   `/dev/votes` (each file's top comment lists its options).
@@ -20,13 +22,23 @@ for how the game, the dealer and the backend are meant to work.
 - `src/lib/rules/` is pure: no Convex, Svelte or app imports.
 - Browser code imports rules only through `src/lib/rules/client.ts`.
 
+## Any screen
+
+Built for phones, not for one phone. Older Android phones must run it
+smoothly, but no layout is sized to a device: the table is a logical stage
+scaled to fit (`table/geometry.ts`), positions outside it are measured from
+the DOM, and widths come from `--column` / `--sheet` / `--gutter` in
+`layout.css`. Text and buttons shrink with `clamp()` rather than wrap or
+overflow.
+
 ## The look (`tests/design.test.ts`)
 
 Every screen is built from the same few pieces, so none drifts into its own
 style. The test fails when one does.
 
 - **Lounge**: every screen's `<main>` has the `lounge` background (plum, soft
-  rays) and one centred column, at most 420px wide, 16-18px side gutter.
+  rays) and one centred `column` (`layout.css`: `--column` wide, `--gutter`
+  sides). Sheets are `--sheet` wide.
 - **Top bar**: a page reached from home starts with `kit/TopBar` (back button,
   title in yellow capitals).
 - **Notice**: any full screen that tells you something instead of showing a

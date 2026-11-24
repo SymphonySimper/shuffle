@@ -42,6 +42,10 @@ build:
 e2e base="http://localhost:5173":
     BASE_URL={{base}} CHROMIUM="$(command -v chromium || command -v chromium-browser || command -v google-chrome)" node e2e/smoke.ts
 
+# Screenshot the dev pages at every device size in e2e/devices.ts; fails if one scrolls sideways
+sizes base="http://localhost:5173":
+    BASE_URL={{base}} CHROMIUM="$(command -v chromium || command -v chromium-browser || command -v google-chrome)" node e2e/sizes.ts
+
 # Everything that should pass before a release
 ci: check test build
 

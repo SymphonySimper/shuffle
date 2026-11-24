@@ -32,7 +32,7 @@
 </script>
 
 <main class="lounge min-h-dvh">
-	<div class="relative mx-auto flex max-w-[420px] flex-col gap-4 p-4">
+	<div class="column flex flex-col gap-4 py-4">
 		{#each votes as v (v.type)}
 			<VoteBar roomId={'dev' as Id<'rooms'>} vote={v} me="p2" {names} {avatars} />
 		{/each}

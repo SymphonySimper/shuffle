@@ -5,7 +5,7 @@
 <svelte:head><title>Privacy · shuffle</title></svelte:head>
 
 <main class="lounge min-h-dvh">
-	<div class="col">
+	<div class="col column">
 		<TopBar title="PRIVACY" />
 		<p class="lead">
 			shuffle is a card table for a group of friends. No real money, no ads, no tracking.
@@ -41,11 +41,7 @@
 
 <style>
 	.col {
-		position: relative;
-		z-index: 1;
-		max-width: 420px;
-		margin: 0 auto;
-		padding: 14px 16px calc(28px + env(safe-area-inset-bottom));
+		padding-block: 14px calc(28px + env(safe-area-inset-bottom));
 		display: flex;
 		flex-direction: column;
 		gap: 14px;

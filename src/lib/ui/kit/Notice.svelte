@@ -26,7 +26,7 @@
 </script>
 
 <main class="lounge min-h-dvh">
-	<div class="col">
+	<div class="col column">
 		<div class="box">
 			<div class="stage" style:--stage-w="{STAGE_W}px"><Tv {dealer} /></div>
 		</div>
@@ -39,12 +39,8 @@
 
 <style>
 	.col {
-		position: relative;
-		z-index: 1;
-		max-width: 420px;
 		min-height: 100dvh;
-		margin: 0 auto;
-		padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+		padding-block: 24px calc(24px + env(safe-area-inset-bottom));
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -65,6 +61,14 @@
 		margin-left: calc(var(--stage-w) / -2);
 		transform: scale(1.45);
 		transform-origin: 50% 0;
+	}
+	@media (max-height: 560px) {
+		.box {
+			height: 160px;
+		}
+		.stage {
+			transform: scale(0.95);
+		}
 	}
 	h1 {
 		margin: 0;

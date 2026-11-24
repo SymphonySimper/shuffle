@@ -126,7 +126,7 @@
 	<main class="lounge flex min-h-dvh"><Loading /></main>
 {:else if !auth.isAuthenticated}
 	<main class="lounge min-h-dvh">
-		<div class="invite">
+		<div class="invite column">
 			<div class="center">
 				<p class="kicker">YOU'RE INVITED TO</p>
 				<CodeSign {code} size={22} />
@@ -156,7 +156,7 @@
 {:else if !r}
 	{#if switching}
 		<main class="lounge min-h-dvh">
-			<div class="invite">
+			<div class="invite column">
 				<div class="center">
 					<p class="kicker">NEXT UP</p>
 					<CodeSign {code} size={22} />
@@ -258,7 +258,7 @@
 				/>
 			{:else}
 				<main class="in-lounge flex flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-4">
-					<div class="mx-auto flex w-full max-w-md flex-1 flex-col gap-4">
+					<div class="mx-auto flex w-full max-w-(--column) flex-1 flex-col gap-4">
 						<Lobby
 							roomId={r.room._id}
 							code={r.room.code}
@@ -312,12 +312,8 @@
 
 <style>
 	.invite {
-		position: relative;
-		z-index: 1;
-		max-width: 420px;
 		min-height: 100dvh;
-		margin: 0 auto;
-		padding: 14px 18px 0;
+		padding-top: 14px;
 		display: flex;
 		flex-direction: column;
 	}
@@ -346,8 +342,6 @@
 		flex: 1;
 		min-height: 0;
 		width: 100%;
-		max-width: 480px;
-		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
 	}
@@ -362,13 +356,12 @@
 		align-items: center;
 		gap: 8px;
 		padding: 10px 10px 0;
-		max-width: 480px;
-		width: 100%;
-		margin: 0 auto;
 	}
 	.mid {
 		flex: 1;
 		min-width: 0;
+		max-width: var(--sheet);
+		margin-inline: auto;
 	}
 	.ib {
 		width: 40px;

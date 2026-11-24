@@ -49,7 +49,7 @@
 		left: 0;
 		right: 0;
 		bottom: 0;
-		max-width: 480px;
+		max-width: var(--sheet);
 		margin: 0 auto;
 		padding: 10px 14px calc(18px + env(safe-area-inset-bottom));
 		border-radius: 24px 24px 0 0;
