@@ -18,16 +18,30 @@ try {
 		const ctx = await browser.newContext(options);
 		const page = await ctx.newPage();
 		page.on('pageerror', (e) => problems.push(`${device}: ${e.message}`));
+		const check = async (path: string, name: string) => {
+			const sideways = await page.evaluate(() =>
+				[document.documentElement, ...document.querySelectorAll('body *')]
+					.filter((el) => {
+						const x = getComputedStyle(el).overflowX;
+						const scrolls = el === document.documentElement || x === 'auto' || x === 'scroll';
+						return scrolls && el.scrollWidth > el.clientWidth + 1;
+					})
+					.map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}`)
+			);
+			for (const el of sideways) problems.push(`${device} ${path}: ${el} scrolls sideways`);
+			await page.screenshot({ path: `${SHOTS}/${device}--${name}.png` });
+		};
 		for (const path of PAGES) {
 			await page.goto(BASE + path, { waitUntil: 'networkidle' });
 			await page.waitForTimeout(1_200);
-			const wide = await page.evaluate(
-				() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-			);
-			if (wide > 0) problems.push(`${device} ${path}: scrolls sideways by ${wide}px`);
-			const name = path.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'home';
-			await page.screenshot({ path: `${SHOTS}/${device}--${name}.png` });
+			await check(path, path.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'home');
 		}
+		await page.goto(BASE, { waitUntil: 'networkidle' });
+		await page.getByPlaceholder('Name').fill(`Sizes ${Date.now().toString(36).slice(-4)}`);
+		await page.getByRole('button', { name: 'Enter' }).click();
+		await page.getByText('Local dev sign-in').waitFor({ state: 'detached', timeout: 15_000 });
+		await page.waitForTimeout(1_200);
+		await check('/ (signed in)', 'home-signed-in');
 		await ctx.close();
 		console.log(`• ${device}`);
 	}
@@ -39,4 +53,4 @@ if (problems.length) {
 	console.error(`✗ ${problems.length} problem(s):\n${problems.join('\n')}`);
 	process.exit(1);
 }
-console.log(`✓ every page fits every size; screenshots in ${SHOTS}/`);
+console.log(`✓ nothing scrolls sideways at any size; screenshots in ${SHOTS}/`);

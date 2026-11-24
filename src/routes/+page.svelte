@@ -53,8 +53,8 @@
 	const signed = (n: number) => (n > 0 ? '+' : '') + n.toLocaleString('en-IN');
 </script>
 
-<main class="lounge h-dvh overflow-hidden">
-	<div class="col column">
+<main class="lounge home h-dvh">
+	<div class="col column" class:fit={auth.isAuthenticated && !!me.data}>
 		<header class="top">
 			{#if auth.isAuthenticated && me.data}
 				<Avatar name={me.data.name} userId={me.data.userId} photo={me.data.avatar} size={40} />
@@ -287,12 +287,17 @@
 </main>
 
 <style>
+	.home {
+		overflow: hidden auto;
+	}
 	.col {
-		height: 100dvh;
+		min-height: 100dvh;
 		padding-top: 14px;
-		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
+	}
+	.col.fit {
+		height: max(100dvh, 560px);
 	}
 	.top {
 		position: relative;
