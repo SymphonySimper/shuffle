@@ -1118,7 +1118,6 @@
 									chips={col.chips}
 									size={0.54 * even(s.stack)}
 									seed={ci + 3}
-									label={false}
 								/>
 							{/each}
 						{/each}

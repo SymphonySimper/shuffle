@@ -43,6 +43,7 @@
 		style:left="{u}px"
 		style:top="{v}px"
 		style:transform={size === 1 ? undefined : `scale3d(${size}, ${size}, ${size})`}
+		style:--fs={size < 1 ? `${(11 / size ** 0.6).toFixed(1)}px` : undefined}
 	>
 		<div
 			class="shadow cast"
@@ -99,6 +100,8 @@
 		background: rgba(10, 4, 6, 0.32);
 	}
 	.top {
+		/* a small pile's number is drawn bigger, so it stays readable once shrunk */
+		font-size: var(--fs, 11px);
 		background: var(--c);
 		box-shadow: 0 0 0 0.5px rgba(10, 4, 6, 0.28);
 	}
