@@ -336,16 +336,20 @@
 	.person.pick :global(.avatar) {
 		box-shadow: 0 0 0 3px #ffcf4a;
 	}
+	/* each setting is its own rounded row, separated by a gap rather than a line */
 	.prefs {
 		margin-top: 14px;
-		border-radius: 18px;
-		background: rgba(255, 255, 255, 0.05);
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
 	}
 	.pref {
 		display: flex;
 		align-items: center;
 		gap: 12px;
 		padding: 12px 14px;
+		border-radius: 16px;
+		background: rgba(255, 255, 255, 0.06);
 	}
 	.pref span {
 		flex: 1;
