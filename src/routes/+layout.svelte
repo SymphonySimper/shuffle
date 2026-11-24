@@ -88,8 +88,12 @@
 		max-width: 380px;
 		padding: 8px 16px 8px 8px;
 		border-radius: 16px;
-		background: rgba(24, 8, 30, 0.96);
-		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+		/* a lighter plum than any card, ringed and lifted, so it never melts into what is under it */
+		background: #3b1a4a;
+		box-shadow:
+			0 0 0 1.5px rgba(255, 255, 255, 0.16),
+			0 3px 0 rgba(0, 0, 0, 0.45),
+			0 14px 34px rgba(0, 0, 0, 0.65);
 		color: #fff;
 		font: 15px var(--font-chunky);
 		letter-spacing: 0.3px;
@@ -108,6 +112,13 @@
 	}
 	.error .ic {
 		background: #d0213a;
+	}
+	.toast.error {
+		background: #4a1830;
+		box-shadow:
+			0 0 0 1.5px rgba(255, 110, 130, 0.5),
+			0 3px 0 rgba(0, 0, 0, 0.45),
+			0 14px 34px rgba(0, 0, 0, 0.65);
 	}
 	@keyframes toast-in {
 		from {

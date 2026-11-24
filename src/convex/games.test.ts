@@ -5,6 +5,7 @@ import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import schema from './schema';
 import { DEFAULT_SETTINGS } from '../lib/rules/holdem/settings';
+import { LOBBY_TTL_MS } from './maintenance';
 
 const modules = import.meta.glob(['./**/*.*s', '!./**/*.test.*s']);
 const build = { clientBuild: 1 };
@@ -248,5 +249,88 @@ describe('votes and game end', () => {
 		const room = (await t.query(internal.rooms.getAsUser, { asUser: users[0]!, roomId }))!;
 		expect(room.room!.vote!.status).toBe('failed');
 		expect(room.room!.status).toBe('playing');
+	});
+});
+
+describe('one table at a time', () => {
+	const settings = { ...DEFAULT_SETTINGS, startingChips: [...DEFAULT_SETTINGS.startingChips] };
+
+	it('asks before moving you, then leaves the old table, which closes once empty', async () => {
+		const { t, users, roomId, code } = await setup(2);
+		const [a, b] = users as [Id<'users'>, Id<'users'>];
+		const asking = t.mutation(internal.rooms.createAsUser, {
+			asUser: a,
+			settings,
+			locked: false,
+			...build
+		});
+		await expect(asking).rejects.toThrow(/IN_ANOTHER_TABLE/);
+		await expect(asking).rejects.toMatchObject({ data: { table: code, playing: false } });
+		const other = await t.mutation(internal.rooms.createAsUser, {
+			asUser: a,
+			settings,
+			locked: false,
+			leaveOthers: true,
+			...build
+		});
+		// a left the first table; b is still there, so it stays open
+		expect(await t.query(internal.rooms.getAsUser, { asUser: a, roomId })).toMatchObject({
+			error: 'NOT_A_MEMBER'
+		});
+		const me = await t.query(internal.users.meAsUser, { asUser: a });
+		expect(me?.table?.code).toBe(other.code);
+		// b follows a; the first table is now empty and gone
+		await t.mutation(internal.rooms.joinAsUser, {
+			asUser: b,
+			code: other.code,
+			leaveOthers: true,
+			...build
+		});
+		expect(await t.run((ctx) => ctx.db.get(roomId))).toBeNull();
+	});
+
+	it('moving out of a running game says so, then stands you up there', async () => {
+		const { t, users, roomId } = await startGame(3);
+		const other = await t.mutation(internal.users.createForTest, { name: 'Host' });
+		const { code } = await t.mutation(internal.rooms.createAsUser, {
+			asUser: other,
+			settings,
+			locked: false,
+			...build
+		});
+		await expect(
+			t.mutation(internal.rooms.joinAsUser, { asUser: users[1]!, code, ...build })
+		).rejects.toMatchObject({ data: { code: 'IN_ANOTHER_TABLE', playing: true } });
+		await t.mutation(internal.rooms.joinAsUser, {
+			asUser: users[1]!,
+			code,
+			leaveOthers: true,
+			...build
+		});
+		const tv = await t.query(internal.games.tableViewAsUser, { asUser: users[0]!, roomId });
+		const left = tv?.view.players.find((p: { userId: string }) => p.userId === users[1]);
+		expect(left?.seat).toBeNull();
+	});
+
+	it('the last one out of a running game ends it, keeps results and closes the room', async () => {
+		const { t, users, roomId } = await startGame(2);
+		for (const u of users)
+			await t.mutation(internal.rooms.leaveRoomAsUser, { asUser: u, roomId, ...build });
+		expect(await t.run((ctx) => ctx.db.get(roomId))).toBeNull();
+		const rows = await t.run((ctx) => ctx.db.query('results').collect());
+		expect(rows).toHaveLength(3);
+		const me = await t.query(internal.users.meAsUser, { asUser: users[0]! });
+		expect(me?.table).toBeNull();
+		expect(me?.recent).toHaveLength(1);
+		expect(me?.recent[0]).toMatchObject({ others: 1, code: rows[0]!.code });
+	});
+
+	it('a lobby left quiet for two hours closes; a running game does not', async () => {
+		const lobby = await setup(2);
+		const live = await startGame(2);
+		vi.advanceTimersByTime(LOBBY_TTL_MS + 60_000);
+		for (const s of [lobby, live]) await s.t.mutation(internal.maintenance.closeIdleLobbies, {});
+		expect(await lobby.t.run((ctx) => ctx.db.get(lobby.roomId))).toBeNull();
+		expect(await live.t.run((ctx) => ctx.db.get(live.roomId))).not.toBeNull();
 	});
 });

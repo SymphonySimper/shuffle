@@ -81,7 +81,8 @@
 	}
 	async function leave() {
 		onclose();
-		if (me) await call(api.rooms.standUp, { roomId });
+		// Leaving gives up your place at the table; the last one out closes it.
+		await call(api.rooms.leaveRoom, { roomId });
 		goto('/');
 	}
 </script>

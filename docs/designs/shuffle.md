@@ -130,8 +130,10 @@ Two constraints shape the solution:
 ### Glossary
 
 *   **Room**: lobby with a join code, settings, lock flag, members and up to 8
-    seats. Status `lobby` or `playing`. Deleted by the daily cron after 7 days
-    without activity.
+    seats. Status `lobby` or `playing`. A player is in one room at a time:
+    joining or opening another asks first, then leaves the old one. A room
+    closes when its last member leaves, or when its lobby sits two hours
+    without a join, seat or ready (a 7-day daily sweep catches the rest).
 *   **Game**: one session in a room; everyone starts with the starting stack;
     chips and debts carry across hands; ends with results; the room then
     returns to `lobby`.
@@ -398,7 +400,7 @@ until the monthly reset.
 | A10 | Passed skip folds and sits out; Leave keeps your stack | One rule, no automatic actions, no leave-and-rejoin reset |
 | A11 | End-to-end tests run only against a local backend, using a dev sign-in that refuses to work elsewhere | No test sign-in method usable on any deployed backend |
 | A12 | No poke in v1 | Frozen background tabs make it unreachable |
-| A13 | Inactive rooms deleted after 7 days | One constant |
+| A13 | Quiet lobbies close after 2 hours; empty rooms at once | Nothing to tidy by hand, no stale tables on the home screen |
 
 ## Alternatives Considered
 

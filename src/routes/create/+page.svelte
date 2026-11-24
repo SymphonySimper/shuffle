@@ -12,6 +12,7 @@
 		type Settings
 	} from '#lib/rules/client.ts';
 	import TrayChip from '#lib/ui/kit/TrayChip.svelte';
+	import SwitchTable from '#lib/ui/SwitchTable.svelte';
 
 	let counts = $state<Chips>([...DEFAULT_SETTINGS.startingChips] as Chips);
 	let ante = $state(DEFAULT_SETTINGS.ante);
@@ -29,11 +30,27 @@
 	const problem = $derived(validateSettings(settings));
 	const summary = $derived(rulesSummary(settings).find((s) => s.title === 'This table'));
 
-	async function create() {
+	/** Set when you are at another table: we ask before leaving it. */
+	let switching = $state<{ from: string; playing: boolean } | null>(null);
+
+	async function create(leaveOthers = false) {
 		busy = true;
-		const r = await call(api.rooms.create, { settings, locked });
+		const r = await call(
+			api.rooms.create,
+			{ settings, locked, leaveOthers },
+			{
+				onError: (code, data) => {
+					if (code !== 'IN_ANOTHER_TABLE') return false;
+					switching = { from: String(data.table), playing: !!data.playing };
+					return true;
+				}
+			}
+		);
 		busy = false;
-		if (r) goto(`/t/${r.code}`);
+		if (r) {
+			switching = null;
+			goto(`/t/${r.code}`);
+		}
 	}
 
 	const step = (n: number, d: number, min: number, max: number) =>
@@ -136,11 +153,21 @@
 			{#if problem}<p class="err">
 					{problem === 'NO_FORCED_BET' ? 'Pick an ante or blinds.' : 'Check the settings.'}
 				</p>{/if}
-			<button class="open" disabled={!!problem || busy} onclick={create}>
+			<button class="open" disabled={!!problem || busy} onclick={() => create()}>
 				{busy ? 'SETTING UP…' : 'OPEN THE TABLE'}
 			</button>
 		</div>
 	</div>
+	{#if switching}
+		<SwitchTable
+			from={switching.from}
+			playing={switching.playing}
+			action="OPEN THIS ONE"
+			{busy}
+			onconfirm={() => create(true)}
+			onclose={() => (switching = null)}
+		/>
+	{/if}
 </main>
 
 <style>

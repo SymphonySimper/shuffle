@@ -14,6 +14,7 @@ import type * as games from "../games.js";
 import type * as maintenance from "../maintenance.js";
 import type * as model_fn from "../model/fn.js";
 import type * as model_game from "../model/game.js";
+import type * as model_room from "../model/room.js";
 import type * as model_util from "../model/util.js";
 import type * as rooms from "../rooms.js";
 import type * as seed from "../seed.js";
@@ -34,6 +35,7 @@ declare const fullApi: ApiFromModules<{
   maintenance: typeof maintenance;
   "model/fn": typeof model_fn;
   "model/game": typeof model_game;
+  "model/room": typeof model_room;
   "model/util": typeof model_util;
   rooms: typeof rooms;
   seed: typeof seed;

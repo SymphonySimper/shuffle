@@ -1,6 +1,7 @@
 import { vGoogleProfile } from '@convex-dev/auth/methods/google/server';
 import { v } from 'convex/values';
-import { internalMutation } from './_generated/server';
+import type { Doc } from './_generated/dataModel';
+import { internalMutation, type QueryCtx } from './_generated/server';
 import { userMutation, userQuery } from './model/fn';
 import { fail, membersOf } from './model/util';
 
@@ -37,19 +38,46 @@ export const createForTest = internalMutation({
 		await ctx.db.insert('users', { name, lifetimeNet: 0, joinAttempts: [] })
 });
 
+/** One finished game from a player's side: when, where, how they did and who was there. */
+async function gameSummary(ctx: QueryCtx, row: Doc<'results'>) {
+	const rows = await ctx.db
+		.query('results')
+		.withIndex('by_game', (q) => q.eq('gameId', row.gameId))
+		.collect();
+	const others = rows.filter((r) => r.userId !== null && r.userId !== row.userId);
+	const players = [];
+	for (const r of others.slice(0, 4)) {
+		const user = await ctx.db.get(r.userId!);
+		players.push({ userId: r.userId!, name: r.name, avatar: user?.avatar ?? null });
+	}
+	return {
+		gameId: row.gameId,
+		code: row.code ?? (await ctx.db.get(row.roomId))?.code ?? null,
+		endedAt: row.endedAt,
+		net: row.net,
+		/** 1 for the biggest winner at the table. */
+		place: 1 + others.filter((r) => r.net > row.net).length,
+		/** Everyone else who played, up to four of them. */
+		players,
+		others: others.length
+	};
+}
+
 const me_ = userQuery({}, async (ctx, userId) => {
 	const user = await ctx.db.get(userId);
 	if (!user) return null;
+	// One table at a time: the latest room you are in is your table.
 	const memberships = await ctx.db
 		.query('members')
 		.withIndex('by_user', (q) => q.eq('userId', userId))
-		.collect();
-	const rooms = [];
-	for (const m of memberships.slice(-10)) {
+		.order('desc')
+		.take(5);
+	let table = null;
+	for (const m of memberships) {
 		const room = await ctx.db.get(m.roomId);
 		if (!room) continue;
 		const seated = (await membersOf(ctx, room._id)).filter((x) => x.seat !== null);
-		rooms.push({
+		table = {
 			roomId: room._id,
 			code: room.code,
 			status: room.status,
@@ -58,12 +86,16 @@ const me_ = userQuery({}, async (ctx, userId) => {
 				.slice(0, 5)
 				.map((x) => ({ userId: x.userId, name: x.name, avatar: x.avatar ?? null })),
 			seated: seated.length
-		});
+		};
+		break;
 	}
 	const games = await ctx.db
 		.query('results')
 		.withIndex('by_user', (q) => q.eq('userId', userId))
+		.order('desc')
 		.take(500);
+	const recent = [];
+	for (const g of games.slice(0, 3)) recent.push(await gameSummary(ctx, g));
 	return {
 		userId,
 		name: user.name,
@@ -71,10 +103,26 @@ const me_ = userQuery({}, async (ctx, userId) => {
 		/** Chips won or lost over every finished game (plain chips, for people). */
 		chipsNet: games.reduce((sum, g) => sum + g.net, 0),
 		gamesPlayed: games.length,
-		rooms
+		table,
+		/** The last three games, newest first. */
+		recent
 	};
 });
 export const me = me_.pub;
+export const meAsUser = me_.asUser;
+
+/** Every game you have finished, newest first (the latest hundred). */
+const history_ = userQuery({}, async (ctx, userId) => {
+	const rows = await ctx.db
+		.query('results')
+		.withIndex('by_user', (q) => q.eq('userId', userId))
+		.order('desc')
+		.take(100);
+	const games = [];
+	for (const r of rows) games.push(await gameSummary(ctx, r));
+	return games;
+});
+export const history = history_.pub;
 
 /** Dev sign-in works only on a local backend (loopback URL) with DEV_LOGIN=1. */
 export function devLoginAllowed(): boolean {

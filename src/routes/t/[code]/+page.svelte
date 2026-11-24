@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { useAuth, useQuery } from 'convex-svelte';
 	import { getContext, untrack } from 'svelte';
@@ -13,6 +14,7 @@
 	import Lobby from '#lib/ui/Lobby.svelte';
 	import Results from '#lib/ui/Results.svelte';
 	import Sheet from '#lib/ui/kit/Sheet.svelte';
+	import SwitchTable from '#lib/ui/SwitchTable.svelte';
 	import RulesSheet from '#lib/ui/RulesSheet.svelte';
 	import Table from '#lib/ui/Table.svelte';
 	import TableMenu from '#lib/ui/table/TableMenu.svelte';
@@ -30,14 +32,32 @@
 	let joinError = $state<string | null>(null);
 	let joined = false;
 
+	/** Set when you are at another table: we ask before leaving it. */
+	let switching = $state<{ from: string; playing: boolean } | null>(null);
+	let moving = $state(false);
+	async function join(leaveOthers = false) {
+		moving = leaveOthers;
+		const r = await call(
+			api.rooms.join,
+			{ code, leaveOthers },
+			{
+				onError: (c, data) => {
+					if (c !== 'IN_ANOTHER_TABLE') return false;
+					switching = { from: String(data.table), playing: !!data.playing };
+					return true;
+				}
+			}
+		);
+		moving = false;
+		if (r) {
+			switching = null;
+			roomId = r.roomId;
+		} else if (!switching) joinError = 'Could not get in.';
+	}
 	$effect(() => {
 		if (!convexAuth.isAuthenticated || joined) return;
 		joined = true;
-		untrack(async () => {
-			const r = await call(api.rooms.join, { code });
-			if (r) roomId = r.roomId;
-			else joinError = 'Could not get in.';
-		});
+		untrack(() => join());
 	});
 
 	const room = useQuery(api.rooms.get, () => (roomId ? { roomId } : 'skip'));
@@ -47,7 +67,12 @@
 	const r = $derived(room.data && !room.data.error ? room.data : null);
 	// Let the page transition show us once there is a real screen to show.
 	$effect(() => {
-		if (joinError || room.data?.error || (r && table.data !== undefined && mine.data !== undefined))
+		if (
+			switching ||
+			joinError ||
+			room.data?.error ||
+			(r && table.data !== undefined && mine.data !== undefined)
+		)
 			ready();
 	});
 	const view = $derived((table.data?.view ?? null) as PublicView | null);
@@ -124,12 +149,31 @@
 {:else if joinError || room.data?.error}
 	<main class="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
 		<p class="font-display text-2xl text-lamp">
-			{room.data?.error === 'NOT_A_MEMBER' ? 'You left this table.' : 'No luck getting in.'}
+			{room.data?.error === 'NOT_A_MEMBER'
+				? 'You left this table.'
+				: room.data?.error === 'ROOM_NOT_FOUND'
+					? 'This table has packed up.'
+					: 'No luck getting in.'}
 		</p>
 		<a class="btn-ghost" href="/">Back to the bar</a>
 	</main>
 {:else if !r}
-	<p class="p-8 text-center text-ink/60">Finding the table…</p>
+	{#if switching}
+		<main class="lounge flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
+			<p class="relative text-ink/70">Next up, table</p>
+			<p class="relative font-display text-4xl tracking-[0.3em] text-lamp">{code}</p>
+		</main>
+		<SwitchTable
+			from={switching.from}
+			playing={switching.playing}
+			action="JOIN THIS ONE"
+			busy={moving}
+			onconfirm={() => join(true)}
+			onclose={() => goto('/')}
+		/>
+	{:else}
+		<p class="p-8 text-center text-ink/60">Finding the table…</p>
+	{/if}
 {:else}
 	<div class="lounge flex h-dvh flex-col">
 		<div class="col">

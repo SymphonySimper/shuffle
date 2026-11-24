@@ -9,6 +9,8 @@
 	import DevLogin from '#lib/ui/DevLogin.svelte';
 	import MenuSheet from '#lib/ui/kit/MenuSheet.svelte';
 	import TrayChip from '#lib/ui/kit/TrayChip.svelte';
+	import { ago } from '#lib/client/time.ts';
+	import GameRow from '#lib/ui/GameRow.svelte';
 	import Avatar from '#lib/ui/table/Avatar.svelte';
 	import PCard from '#lib/ui/table/PCard.svelte';
 
@@ -41,10 +43,16 @@
 		if (n > 0) return [25, 50];
 		return [n < 0 ? 5 : 50];
 	});
+	// Ticks once a minute so "12m ago" stays true while the page sits open.
+	let now = $state(Date.now());
+	$effect(() => {
+		const id = setInterval(() => (now = Date.now()), 60_000);
+		return () => clearInterval(id);
+	});
 	const signed = (n: number) => (n > 0 ? '+' : '') + n.toLocaleString('en-IN');
 </script>
 
-<main class="lounge min-h-dvh">
+<main class="lounge h-dvh overflow-hidden">
 	<div class="col">
 		<header class="top">
 			{#if auth.isAuthenticated && me.data}
@@ -180,40 +188,61 @@
 					</div>
 				</div>
 
-				<h2>Your tables</h2>
-				{#if me.data.rooms.length}
-					<div class="tables">
-						{#each me.data.rooms.toReversed() as r (r.roomId)}
-							<a
-								href={`/t/${r.code}`}
-								class="tcard"
-								onclick={() => {
-									felt.code = r.code;
-									knownRooms.set(r.code, r.roomId);
-								}}
+				{#if me.data.table}
+					{@const r = me.data.table}
+					<h2>Your table</h2>
+					<a
+						href={`/t/${r.code}`}
+						class="tcard"
+						onclick={() => {
+							felt.code = r.code;
+							knownRooms.set(r.code, r.roomId);
+						}}
+					>
+						<div class="felt" style:view-transition-name={felt.code === r.code ? 'felt' : null}>
+							<span>{r.code}</span>
+						</div>
+						<div class="meta">
+							<span class="st" class:live={r.status === 'playing'}>
+								{r.status === 'playing' ? 'IN PLAY' : 'LOBBY'}
+							</span>
+							<div class="faces">
+								{#each r.players as p (p.userId)}
+									<Avatar name={p.name} userId={p.userId} photo={p.avatar} size={26} />
+								{/each}
+								{#if r.seated > r.players.length}<em>+{r.seated - r.players.length}</em>{/if}
+							</div>
+							<small>{r.seated} seated</small>
+						</div>
+					</a>
+				{/if}
+
+				{#if me.data.recent.length}
+					<div class="games-head">
+						<h2>Recent games</h2>
+						<a href="/history" class="all">
+							View all<svg
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="3"
+								stroke-linecap="round"
+								stroke-linejoin="round"
 							>
-								<div class="felt" style:view-transition-name={felt.code === r.code ? 'felt' : null}>
-									<span>{r.code}</span>
-								</div>
-								<div class="meta">
-									<span class="st" class:live={r.status === 'playing'}>
-										{r.status === 'playing' ? 'IN PLAY' : 'LOBBY'}
-									</span>
-									<div class="faces">
-										{#each r.players as p (p.userId)}
-											<Avatar name={p.name} userId={p.userId} photo={p.avatar} size={26} />
-										{/each}
-										{#if r.seated > r.players.length}<em>+{r.seated - r.players.length}</em>{/if}
-									</div>
-									<small>{r.seated} seated</small>
-								</div>
-							</a>
+								<path d="M9 6l6 6-6 6" />
+							</svg>
+						</a>
+					</div>
+					<!-- as many rows as fit (up to three): the rest wrap into a hidden column -->
+					<div class="games">
+						{#each me.data.recent as g (g.gameId)}
+							<GameRow game={g} when={ago(g.endedAt, now)} />
 						{/each}
 					</div>
-				{:else}
+				{:else if !me.data.table}
 					<div class="empty">
 						<div class="felt big"><span>?????</span></div>
-						<p>No tables yet. Start one, or type a friend's code below.</p>
+						<p>No games yet. Start a table, or type a friend's code below.</p>
 					</div>
 				{/if}
 			</div>
@@ -287,7 +316,7 @@
 		z-index: 1;
 		max-width: 420px;
 		margin: 0 auto;
-		min-height: 100dvh;
+		height: 100dvh;
 		padding: 14px 18px 0;
 		display: flex;
 		flex-direction: column;
@@ -413,8 +442,12 @@
 		color: #ff8a96;
 		font: 700 14px var(--font-body);
 	}
+	/* the home screen never scrolls: this takes what is left and clips */
 	.content {
 		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
 		padding-top: 16px;
 	}
 	.stats {
@@ -511,16 +544,41 @@
 		transform: rotate(10deg);
 	}
 	h2 {
-		margin: 20px 0 10px;
+		margin: 18px 0 10px;
 		font: 18px var(--font-chunky);
 		color: #fff;
 		letter-spacing: 0.3px;
 	}
-	.tables {
+	.games-head {
 		display: flex;
-		flex-direction: column;
-		gap: 10px;
-		padding-bottom: 12px;
+		align-items: baseline;
+		justify-content: space-between;
+	}
+	.all {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		padding: 4px 0 4px 10px;
+		font: 800 13px var(--font-body);
+		color: #ffcf4a;
+		text-decoration: none;
+	}
+	.all svg {
+		width: 14px;
+		height: 14px;
+	}
+	.games {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-flow: column wrap;
+		align-content: flex-start;
+		gap: 8px 40px;
+		overflow: hidden;
+		padding-bottom: 8px;
+	}
+	.games > :global(*) {
+		width: 100%;
 	}
 	.tcard {
 		display: flex;

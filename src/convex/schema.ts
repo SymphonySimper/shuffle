@@ -60,7 +60,8 @@ export default defineSchema({
 		lastActivityAt: v.number()
 	})
 		.index('by_code', ['code'])
-		.index('by_activity', ['lastActivityAt']),
+		.index('by_activity', ['lastActivityAt'])
+		.index('by_status_activity', ['status', 'lastActivityAt']),
 
 	/** Server-only: the room's shuffle seed. Never returned by a public function. */
 	roomSecrets: defineTable({ roomId: v.id('rooms'), seed: v.string() }).index('by_room', [
@@ -124,7 +125,9 @@ export default defineSchema({
 		borrowed: v.number(),
 		net: v.number(),
 		netStacks: v.number(),
-		endedAt: v.number()
+		endedAt: v.number(),
+		/** The table's code, kept for history after the room is deleted. */
+		code: v.optional(v.string())
 	})
 		.index('by_user', ['userId'])
 		.index('by_game', ['gameId']),

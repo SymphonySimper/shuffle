@@ -179,7 +179,8 @@ export async function finishGame(ctx: MutationCtx, room: Doc<'rooms'>, now: numb
 			borrowed: p.borrowed,
 			net: p.net,
 			netStacks: p.netStacks,
-			endedAt: now
+			endedAt: now,
+			code: room.code
 		});
 		const user = await ctx.db.get(userId);
 		if (user) await ctx.db.patch(userId, { lifetimeNet: user.lifetimeNet + p.netStacks });
@@ -194,7 +195,8 @@ export async function finishGame(ctx: MutationCtx, room: Doc<'rooms'>, now: numb
 		borrowed: 0,
 		net: res.dealer.net,
 		netStacks: 0,
-		endedAt: now
+		endedAt: now,
+		code: room.code
 	});
 	await ctx.db.patch(game._id, { status: 'ended', endedAt: now });
 	const members = await membersOf(ctx, room._id);

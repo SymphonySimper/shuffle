@@ -1,4 +1,4 @@
-import { v } from 'convex/values';
+import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, type MutationCtx } from './_generated/server';
@@ -8,7 +8,8 @@ import { MAX_SEATS, validateSettings } from '../lib/rules/holdem/settings';
 import type { Settings } from '../lib/rules/holdem/types';
 import { vSettings } from './schema';
 import { userMutation, userQuery } from './model/fn';
-import { loadGame, must, startGame, writeGame } from './model/game';
+import { finishGame, loadGame, must, startGame, writeGame } from './model/game';
+import { deleteRoom } from './model/room';
 import { checkBuild, fail, getMember, getRoom, membersOf, requireMember } from './model/util';
 
 const JOIN_WINDOW_MS = 60_000;
@@ -23,13 +24,20 @@ async function rateLimitJoin(ctx: MutationCtx, userId: Id<'users'>, now: number)
 }
 
 const create_ = userMutation(
-	{ settings: vSettings, locked: v.boolean(), clientBuild: v.number() },
-	async (ctx, userId, { settings, locked, clientBuild }) => {
+	{
+		settings: vSettings,
+		locked: v.boolean(),
+		/** The player said yes to leaving the table they are at. */
+		leaveOthers: v.optional(v.boolean()),
+		clientBuild: v.number()
+	},
+	async (ctx, userId, { settings, locked, leaveOthers, clientBuild }) => {
 		checkBuild(clientBuild);
 		const err = validateSettings(settings as Settings);
 		if (err) fail(err);
 		const now = Date.now();
 		const user = await rateLimitJoin(ctx, userId, now);
+		await leaveOtherRooms(ctx, userId, null, !!leaveOthers, now);
 		let code = '';
 		for (let i = 0; i < 20 && !code; i++) {
 			const c = randomCode((n) => Math.floor(Math.random() * n));
@@ -78,7 +86,8 @@ export const storeSeed = internalMutation({
 			.query('roomSecrets')
 			.withIndex('by_room', (q) => q.eq('roomId', roomId))
 			.unique();
-		if (existing) return;
+		// The room may have closed while the seed was being drawn.
+		if (existing || !(await ctx.db.get(roomId))) return;
 		await ctx.db.insert('roomSecrets', { roomId, seed });
 		await ctx.db.patch(roomId, { seedReady: true });
 	}
@@ -95,7 +104,7 @@ async function ensureSeed(ctx: MutationCtx, room: Doc<'rooms'>) {
 }
 
 const join_ = userMutation(
-	{ code: v.string(), clientBuild: v.number() },
+	{ code: v.string(), leaveOthers: v.optional(v.boolean()), clientBuild: v.number() },
 	async (ctx, userId, a) => {
 		checkBuild(a.clientBuild);
 		const code = normalizeCode(a.code);
@@ -112,6 +121,7 @@ const join_ = userMutation(
 		const now = Date.now();
 		const user = await rateLimitJoin(ctx, userId, now);
 		if (room.locked) fail('ROOM_LOCKED');
+		await leaveOtherRooms(ctx, userId, room._id, !!a.leaveOthers, now);
 		await ctx.db.insert('members', {
 			roomId: room._id,
 			userId,
@@ -244,18 +254,77 @@ const leaveSeat_ = userMutation(
 export const standUp = leaveSeat_.pub;
 export const standUpAsUser = leaveSeat_.asUser;
 
+/**
+ * Take a member out of a room. The last one out closes it: a running game
+ * ends first, so its results are kept.
+ */
+async function removeMember(
+	ctx: MutationCtx,
+	room: Doc<'rooms'>,
+	member: Doc<'members'>,
+	now: number
+) {
+	await vacateSeat(ctx, room, member, false, now);
+	await ctx.db.delete(member._id);
+	const someoneLeft = await ctx.db
+		.query('members')
+		.withIndex('by_room', (q) => q.eq('roomId', room._id))
+		.first();
+	if (someoneLeft) return;
+	const fresh = (await ctx.db.get(room._id))!;
+	if (fresh.status === 'playing') await finishGame(ctx, fresh, now);
+	await deleteRoom(ctx, room._id);
+}
+
+/**
+ * One table at a time: leave every room but `keep`. Nobody is moved without
+ * saying so: unless `confirmed`, being at another table fails with
+ * IN_ANOTHER_TABLE and that table's code, so the client can ask first.
+ */
+async function leaveOtherRooms(
+	ctx: MutationCtx,
+	userId: Id<'users'>,
+	keep: Id<'rooms'> | null,
+	confirmed: boolean,
+	now: number
+) {
+	const memberships = await ctx.db
+		.query('members')
+		.withIndex('by_user', (q) => q.eq('userId', userId))
+		.collect();
+	const leaving: { room: Doc<'rooms'>; member: Doc<'members'> }[] = [];
+	for (const member of memberships) {
+		if (member.roomId === keep) continue;
+		const room = await ctx.db.get(member.roomId);
+		if (!room) {
+			await ctx.db.delete(member._id);
+			continue;
+		}
+		leaving.push({ room, member });
+	}
+	const current = leaving.at(-1);
+	if (current && !confirmed)
+		throw new ConvexError({
+			code: 'IN_ANOTHER_TABLE',
+			table: current.room.code,
+			/** Seated in a game still running there: leaving folds and stands them up. */
+			playing: current.room.status === 'playing' && current.member.seat !== null
+		});
+	for (const { room, member } of leaving) await removeMember(ctx, room, member, now);
+}
+
 const leaveRoom_ = userMutation(
 	{ roomId: v.id('rooms'), clientBuild: v.number() },
 	async (ctx, userId, { roomId, clientBuild }) => {
 		checkBuild(clientBuild);
 		const room = await getRoom(ctx, roomId);
 		const me = await requireMember(ctx, roomId, userId);
-		await vacateSeat(ctx, room, me, false, Date.now());
-		await ctx.db.delete(me._id);
+		await removeMember(ctx, room, me, Date.now());
 		return null;
 	}
 );
 export const leaveRoom = leaveRoom_.pub;
+export const leaveRoomAsUser = leaveRoom_.asUser;
 
 const setReady_ = userMutation(
 	{ roomId: v.id('rooms'), ready: v.boolean(), clientBuild: v.number() },
