@@ -266,10 +266,10 @@ export const POT_PILE: Pt = [160, 378];
 export const DECK: Pt = [160, 40];
 /** Centre of your own two cards. */
 export const MY_CARDS: Pt = [130, 478];
-/** Where chips you toss land, spread out. */
-export const STAGE_AREA = { u0: 196, u1: 268, v0: 448, v1: 512 };
-/** Where your committed bet sits. */
-export const MY_BET: Pt = [212, 410];
+/** Where chips you toss land, spread out: the near edge of the felt, right in front of you. */
+export const STAGE_AREA = { u0: 108, u1: 212, v0: 490, v1: 530 };
+/** Where your committed bet sits: in front of you, between your tossed chips and the pot. */
+export const MY_BET: Pt = [160, 446];
 
 // ---- cards held in hand ------------------------------------------------------------
 // Once dealt, everyone picks their two cards up off the felt. Opponents hold
