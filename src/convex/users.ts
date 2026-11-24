@@ -68,7 +68,8 @@ const me_ = userQuery({}, async (ctx, userId) => {
 		userId,
 		name: user.name,
 		avatar: user.avatar ?? null,
-		lifetimeNet: user.lifetimeNet,
+		/** Chips won or lost over every finished game (plain chips, for people). */
+		chipsNet: games.reduce((sum, g) => sum + g.net, 0),
 		gamesPlayed: games.length,
 		rooms
 	};

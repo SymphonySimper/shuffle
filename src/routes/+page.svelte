@@ -27,7 +27,7 @@
 	const KING_HEARTS = 2 * 13 + 11;
 	const hour = new Date().getHours();
 	const greeting = hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening';
-	const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+	const signed = (n: number) => (n > 0 ? '+' : '') + n.toLocaleString('en-IN');
 </script>
 
 <main class="lounge min-h-dvh">
@@ -111,9 +111,15 @@
 					<div class="stat">
 						<TrayChip d={50} size={34} />
 						<div>
-							<b class:up={me.data.lifetimeNet > 0} class:down={me.data.lifetimeNet < 0}>
-								{signed(me.data.lifetimeNet)}
-							</b><small>lifetime chips</small>
+							<b class:up={me.data.chipsNet > 0} class:down={me.data.chipsNet < 0}>
+								{signed(me.data.chipsNet)}
+							</b><small>
+								{me.data.gamesPlayed === 0
+									? 'chips won so far'
+									: me.data.chipsNet < 0
+										? 'chips down, all games'
+										: 'chips up, all games'}
+							</small>
 						</div>
 					</div>
 					<div class="stat">
