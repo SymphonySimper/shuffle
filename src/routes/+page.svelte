@@ -416,7 +416,7 @@
 		grid-template-columns: 1fr 1fr;
 		gap: 10px;
 	}
-	/* a stack slid across the felt: chips fan out and slide in one by one */
+	/* a stack slid across the felt: it arrives as one pile and fans out */
 	.slide {
 		position: relative;
 		flex: none;
@@ -429,8 +429,7 @@
 		bottom: calc(var(--i) * 3px);
 		display: grid;
 		filter: drop-shadow(-2px 1px 1px rgba(0, 0, 0, 0.35));
-		animation: slide-in 0.4s cubic-bezier(0.2, 1, 0.3, 1) backwards;
-		animation-delay: calc(0.15s + var(--i) * 0.08s);
+		animation: fan-out 0.45s cubic-bezier(0.2, 1, 0.3, 1) 0.15s backwards;
 	}
 	.slide.down .sc {
 		opacity: 0.55;
@@ -446,10 +445,19 @@
 		clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
 		animation: twinkle 2.4s ease-in-out 0.8s infinite;
 	}
-	@keyframes slide-in {
+	/* the stack arrives as one pile, then fans out sideways into place */
+	@keyframes fan-out {
+		from {
+			transform: translate(calc(var(--i) * -9px), calc(var(--i) * 3px)) rotate(-20deg);
+		}
+	}
+	.slide {
+		animation: arrive 0.3s ease-out backwards;
+	}
+	@keyframes arrive {
 		from {
 			opacity: 0;
-			transform: translateX(-16px) rotate(-30deg);
+			transform: translateX(-10px);
 		}
 	}
 	@keyframes twinkle {
