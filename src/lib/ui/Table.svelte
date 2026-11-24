@@ -535,7 +535,7 @@
 	const tableStyle = `top:${TABLE_TOP}px;width:${TW}px;height:${TH}px;margin:${-TH / 2}px 0 0 ${-TW / 2}px;transform:rotateX(${TILT_DEG}deg)`;
 </script>
 
-<div class="wrap" class:low-effects={quality.low}>
+<div class="wrap" class:low-effects={quality.low} style:view-transition-name="felt">
 	<div class="box" bind:clientWidth={boxW} bind:clientHeight={boxH}>
 		<div
 			class="stage"

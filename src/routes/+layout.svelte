@@ -7,6 +7,7 @@
 	import { chromeIntentUrl, detectInAppBrowser, isAndroid } from '#lib/client/inAppBrowser.ts';
 	import { outdated } from '#lib/client/call.svelte.ts';
 	import { toasts } from '#lib/client/toast.svelte.ts';
+	import { setupTransitions } from '#lib/client/transition.svelte.ts';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 
@@ -20,6 +21,7 @@
 		fetchAccessToken: auth.fetchAccessToken
 	}));
 	setContext('auth', auth);
+	setupTransitions();
 
 	const ua = navigator.userAgent;
 	const inApp = detectInAppBrowser(ua);

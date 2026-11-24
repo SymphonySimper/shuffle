@@ -4,6 +4,7 @@
 	import { getContext } from 'svelte';
 	import { api } from '#convex/_generated/api.js';
 	import type { Auth } from '#lib/client/auth.svelte.ts';
+	import { felt, knownRooms, ready } from '#lib/client/transition.svelte.ts';
 	import { CODE_LENGTH, isValidCode, normalizeCode } from '#lib/rules/client.ts';
 	import DevLogin from '#lib/ui/DevLogin.svelte';
 	import TrayChip from '#lib/ui/kit/TrayChip.svelte';
@@ -13,6 +14,10 @@
 	const auth = getContext<Auth>('auth');
 	const convexAuth = useAuth();
 	const me = useQuery(api.users.me, () => (convexAuth.isAuthenticated ? {} : 'skip'));
+	// Let the page transition show us once the stats and tables are in.
+	$effect(() => {
+		if (me.data || me.error || !convexAuth.isAuthenticated) ready();
+	});
 	let code = $state('');
 	const clean = $derived(normalizeCode(code));
 	let menu = $state(false);
@@ -153,8 +158,17 @@
 				{#if me.data.rooms.length}
 					<div class="tables">
 						{#each me.data.rooms.toReversed() as r (r.roomId)}
-							<a href={`/t/${r.code}`} class="tcard">
-								<div class="felt"><span>{r.code}</span></div>
+							<a
+								href={`/t/${r.code}`}
+								class="tcard"
+								onclick={() => {
+									felt.code = r.code;
+									knownRooms.set(r.code, r.roomId);
+								}}
+							>
+								<div class="felt" style:view-transition-name={felt.code === r.code ? 'felt' : null}>
+									<span>{r.code}</span>
+								</div>
 								<div class="meta">
 									<span class="st" class:live={r.status === 'playing'}>
 										{r.status === 'playing' ? 'IN PLAY' : 'LOBBY'}

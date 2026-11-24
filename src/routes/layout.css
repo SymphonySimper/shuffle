@@ -120,3 +120,35 @@ html {
 	);
 	mask: radial-gradient(circle at 50% 42%, transparent 18%, #000 40%, transparent 85%);
 }
+
+/* Page changes (see lib/client/transition.svelte.ts): the old screen fades
+   back, the new one settles in, and the table felt glides between them. */
+::view-transition-old(root) {
+	animation: 160ms ease-in both vt-out;
+}
+::view-transition-new(root) {
+	animation: 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 70ms both vt-in;
+}
+::view-transition-group(felt) {
+	animation-duration: 420ms;
+	animation-timing-function: cubic-bezier(0.3, 0.9, 0.25, 1);
+}
+/* the old felt clears fast so it never shows stretched to the new one's size */
+::view-transition-old(felt) {
+	animation-duration: 120ms;
+}
+::view-transition-new(felt) {
+	animation-duration: 240ms;
+}
+@keyframes vt-out {
+	to {
+		opacity: 0;
+		transform: scale(0.98);
+	}
+}
+@keyframes vt-in {
+	from {
+		opacity: 0;
+		transform: scale(1.02);
+	}
+}

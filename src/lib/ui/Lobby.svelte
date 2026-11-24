@@ -235,6 +235,7 @@
 		box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
 	}
 	.codecard .felt {
+		view-transition-name: felt;
 		flex: none;
 		width: 150px;
 		height: 74px;

@@ -7,6 +7,7 @@
 	import type { Auth } from '#lib/client/auth.svelte.ts';
 	import DevLogin from '#lib/ui/DevLogin.svelte';
 	import { call } from '#lib/client/call.svelte.ts';
+	import { knownRooms, ready } from '#lib/client/transition.svelte.ts';
 	import { normalizeCode, type PublicView, type SeatView, type Vote } from '#lib/rules/client.ts';
 	import LockMoment from '#lib/ui/LockMoment.svelte';
 	import Lobby from '#lib/ui/Lobby.svelte';
@@ -21,11 +22,17 @@
 	// Convex's view of auth: true only once the backend has accepted the token.
 	const convexAuth = useAuth();
 	const code = $derived(normalizeCode(page.params.code ?? ''));
-	let roomId = $state<Id<'rooms'> | null>(null);
+	// Coming from the home screen we already know the room, so its data starts
+	// loading at once; the join still runs (it is how a code gets you in).
+	let roomId = $state<Id<'rooms'> | null>(
+		(untrack(() => knownRooms.get(code)) as Id<'rooms'> | undefined) ?? null
+	);
 	let joinError = $state<string | null>(null);
+	let joined = false;
 
 	$effect(() => {
-		if (!convexAuth.isAuthenticated || roomId) return;
+		if (!convexAuth.isAuthenticated || joined) return;
+		joined = true;
 		untrack(async () => {
 			const r = await call(api.rooms.join, { code });
 			if (r) roomId = r.roomId;
@@ -38,6 +45,11 @@
 	const mine = useQuery(api.games.mySeat, () => (roomId ? { roomId } : 'skip'));
 
 	const r = $derived(room.data && !room.data.error ? room.data : null);
+	// Let the page transition show us once there is a real screen to show.
+	$effect(() => {
+		if (joinError || room.data?.error || (r && table.data !== undefined && mine.data !== undefined))
+			ready();
+	});
 	const view = $derived((table.data?.view ?? null) as PublicView | null);
 	const seatView = $derived(
 		(mine.data?.gameId === table.data?.gameId ? mine.data?.view : null) as SeatView | null
