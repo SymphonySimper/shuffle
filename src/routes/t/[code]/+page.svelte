@@ -290,7 +290,18 @@
 		/>
 	{/if}
 	{#if showResults && view}
-		<Sheet title="Game over" onclose={closeResults}><Results {view} {avatars} /></Sheet>
+		<Sheet title="Game over" onclose={closeResults}>
+			<Results
+				players={view.players.map((p) => ({
+					userId: p.userId,
+					name: p.name,
+					avatar: avatars.get(p.userId) ?? null,
+					stack: p.stackValue,
+					debt: p.debt,
+					net: p.stackValue - view.startingStack - p.debt
+				}))}
+			/>
+		</Sheet>
 	{/if}
 	{#if showRules}<RulesSheet
 			settings={r.room.settings}

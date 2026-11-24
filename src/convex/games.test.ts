@@ -323,6 +323,16 @@ describe('one table at a time', () => {
 		expect(me?.table).toBeNull();
 		expect(me?.recent).toHaveLength(1);
 		expect(me?.recent[0]).toMatchObject({ others: 1, code: rows[0]!.code });
+		const game = await t.query(internal.users.gameAsUser, {
+			asUser: users[1]!,
+			gameId: me!.recent[0]!.gameId
+		});
+		expect(game?.players).toHaveLength(2);
+		// only the people who played can open it
+		const stranger = await t.mutation(internal.users.createForTest, { name: 'X' });
+		expect(
+			await t.query(internal.users.gameAsUser, { asUser: stranger, gameId: rows[0]!.gameId })
+		).toBeNull();
 	});
 
 	it('a lobby left quiet for two hours closes; a running game does not', async () => {

@@ -5,14 +5,14 @@
 	import Avatar from './table/Avatar.svelte';
 
 	type Game = NonNullable<FunctionReturnType<typeof api.users.history>>[number];
-	let { game, when }: { game: Game; when: string } = $props();
+	let { game, when, onclick }: { game: Game; when: string; onclick: () => void } = $props();
 
 	const ORDINAL = ['1st', '2nd', '3rd'];
 	const place = $derived(ORDINAL[game.place - 1] ?? `${game.place}th`);
 	const signed = (n: number) => (n > 0 ? '+' : '') + n.toLocaleString('en-IN');
 </script>
 
-<div class="row">
+<button class="row" {onclick} aria-label="Results of the game at {game.code ?? 'a table'}, {when}">
 	<div class="felt"><span>{game.code ?? '·····'}</span></div>
 	<div class="mid">
 		<b class:up={game.net > 0} class:down={game.net < 0}>
@@ -29,7 +29,7 @@
 		{/each}
 		{#if game.others > game.players.length}<em>+{game.others - game.players.length}</em>{/if}
 	</div>
-</div>
+</button>
 
 <style>
 	.row {
@@ -38,9 +38,15 @@
 		gap: 12px;
 		height: 58px;
 		padding: 0 12px 0 10px;
+		border: 0;
 		border-radius: 16px;
 		background: rgba(24, 8, 30, 0.85);
 		color: #fff;
+		text-align: left;
+		transition: transform 0.12s;
+	}
+	.row:active {
+		transform: scale(0.98);
 	}
 	.felt {
 		flex: none;

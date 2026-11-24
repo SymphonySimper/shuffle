@@ -1,22 +1,24 @@
 <!-- End of a game: a podium for the top three, everyone's net, and what the house made. -->
+<script lang="ts" module>
+	export type ResultRow = {
+		userId: string;
+		name: string;
+		avatar: string | null;
+		/** Chips in front of them at the end. */
+		stack: number;
+		debt: number;
+		net: number;
+	};
+</script>
+
 <script lang="ts">
-	import type { PublicView } from '#lib/rules/client.ts';
 	import TrayChip from './kit/TrayChip.svelte';
 	import Avatar from './table/Avatar.svelte';
 
-	let { view, avatars }: { view: PublicView; avatars: Map<string, string | null> } = $props();
+	let { players }: { players: ResultRow[] } = $props();
 
-	const rows = $derived(
-		view.players
-			.map((p) => ({
-				userId: p.userId,
-				name: p.name,
-				stack: p.stackValue,
-				debt: p.debt,
-				net: p.stackValue - view.startingStack - p.debt
-			}))
-			.sort((a, b) => b.net - a.net)
-	);
+	const rows = $derived(players.toSorted((a, b) => b.net - a.net));
+	// Every chip a player is up came from someone: whatever is left over went to the house.
 	const dealerNet = $derived(-rows.reduce((a, r) => a + r.net, 0));
 	const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 	// Podium order on screen: 2nd, 1st, 3rd.
@@ -31,12 +33,7 @@
 	{#each podium as r (r.userId)}
 		<div class="step p{r.place}">
 			{#if r.place === 1}<span class="crown" aria-hidden="true">👑</span>{/if}
-			<Avatar
-				name={r.name}
-				userId={r.userId}
-				photo={avatars.get(r.userId) ?? null}
-				size={r.place === 1 ? 58 : 46}
-			/>
+			<Avatar name={r.name} userId={r.userId} photo={r.avatar} size={r.place === 1 ? 58 : 46} />
 			<b class="nm">{r.name}</b>
 			<span class="net" class:up={r.net > 0} class:down={r.net < 0}>{sign(r.net)}</span>
 			<div class="block"><span>{r.place}</span></div>
@@ -48,7 +45,7 @@
 	{#each rows as r, i (r.userId)}
 		<li>
 			<span class="pos">{i + 1}</span>
-			<Avatar name={r.name} userId={r.userId} photo={avatars.get(r.userId) ?? null} size={34} />
+			<Avatar name={r.name} userId={r.userId} photo={r.avatar} size={34} />
 			<span class="who">
 				<b>{r.name}</b>
 				<small>{r.stack} chips{r.debt ? ` · owes ${r.debt}` : ''}</small>

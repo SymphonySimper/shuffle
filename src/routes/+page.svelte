@@ -10,7 +10,9 @@
 	import MenuSheet from '#lib/ui/kit/MenuSheet.svelte';
 	import TrayChip from '#lib/ui/kit/TrayChip.svelte';
 	import { ago } from '#lib/client/time.ts';
+	import type { Id } from '#convex/_generated/dataModel.js';
 	import GameRow from '#lib/ui/GameRow.svelte';
+	import GameSheet from '#lib/ui/GameSheet.svelte';
 	import Avatar from '#lib/ui/table/Avatar.svelte';
 	import PCard from '#lib/ui/table/PCard.svelte';
 
@@ -24,6 +26,7 @@
 	let code = $state('');
 	const clean = $derived(normalizeCode(code));
 	let menu = $state(false);
+	let openGame = $state<Id<'games'> | null>(null);
 	let focused = $state(false);
 
 	function join(e: Event) {
@@ -236,7 +239,7 @@
 					<!-- as many rows as fit (up to three): the rest wrap into a hidden column -->
 					<div class="games">
 						{#each me.data.recent as g (g.gameId)}
-							<GameRow game={g} when={ago(g.endedAt, now)} />
+							<GameRow game={g} when={ago(g.endedAt, now)} onclick={() => (openGame = g.gameId)} />
 						{/each}
 					</div>
 				{:else if !me.data.table}
@@ -308,6 +311,7 @@
 			</div>
 		{/if}
 	</div>
+	{#if openGame}<GameSheet gameId={openGame} onclose={() => (openGame = null)} />{/if}
 </main>
 
 <style>

@@ -124,6 +124,36 @@ const history_ = userQuery({}, async (ctx, userId) => {
 });
 export const history = history_.pub;
 
+/** One finished game's standings, for the people who played in it. */
+const game_ = userQuery({ gameId: v.id('games') }, async (ctx, userId, { gameId }) => {
+	const rows = await ctx.db
+		.query('results')
+		.withIndex('by_game', (q) => q.eq('gameId', gameId))
+		.collect();
+	const mine = rows.find((r) => r.userId === userId);
+	if (!mine) return null;
+	const players = [];
+	for (const r of rows) {
+		if (r.userId === null) continue;
+		const user = await ctx.db.get(r.userId);
+		players.push({
+			userId: r.userId,
+			name: r.name,
+			avatar: user?.avatar ?? null,
+			stack: r.finalStack,
+			debt: r.debt,
+			net: r.net
+		});
+	}
+	return {
+		code: mine.code ?? (await ctx.db.get(mine.roomId))?.code ?? null,
+		endedAt: mine.endedAt,
+		players
+	};
+});
+export const game = game_.pub;
+export const gameAsUser = game_.asUser;
+
 /** Dev sign-in works only on a local backend (loopback URL) with DEV_LOGIN=1. */
 export function devLoginAllowed(): boolean {
 	const url = process.env.CONVEX_CLOUD_URL ?? '';

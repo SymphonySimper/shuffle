@@ -3,11 +3,14 @@
 	import { useAuth, useQuery } from 'convex-svelte';
 	import { api } from '#convex/_generated/api.js';
 	import { clock, dayHeading } from '#lib/client/time.ts';
+	import type { Id } from '#convex/_generated/dataModel.js';
 	import GameRow from '#lib/ui/GameRow.svelte';
+	import GameSheet from '#lib/ui/GameSheet.svelte';
 
 	const convexAuth = useAuth();
 	const games = useQuery(api.users.history, () => (convexAuth.isAuthenticated ? {} : 'skip'));
 	const now = Date.now();
+	let openGame = $state<Id<'games'> | null>(null);
 	const days = $derived.by(() => {
 		const out: { heading: string; games: NonNullable<typeof games.data> }[] = [];
 		for (const g of games.data ?? []) {
@@ -48,12 +51,13 @@
 				<h2>{d.heading}</h2>
 				<div class="list">
 					{#each d.games as g (g.gameId)}
-						<GameRow game={g} when={clock(g.endedAt)} />
+						<GameRow game={g} when={clock(g.endedAt)} onclick={() => (openGame = g.gameId)} />
 					{/each}
 				</div>
 			{/each}
 		{/if}
 	</div>
+	{#if openGame}<GameSheet gameId={openGame} onclose={() => (openGame = null)} />{/if}
 </main>
 
 <style>
