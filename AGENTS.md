@@ -12,10 +12,12 @@ for how the game, the dealer and the backend are meant to work.
   changed screen in headless Chromium (`playwright-core` with the system
   `chromium`) at phone size (390 x 844), zoomed in on what changed, and run
   `just sizes` (every size in `e2e/devices.ts`, 320 px phones to desktop;
-  it fails if a page scrolls sideways). Check its
-  rare states too: error, empty, signed out, low effects. Dev pages show parts
-  on their own: `/dev/table`, `/dev/loading`, `/dev/error`, `/dev/results`,
-  `/dev/votes` (each file's top comment lists its options).
+  it fails if a page scrolls sideways). Check its rare states too: error,
+  empty, signed out, low effects. Dev pages show parts on their own:
+  `/dev/table`, `/dev/loading`, `/dev/error`, `/dev/results`, `/dev/votes`
+  (each file's top comment lists its options).
+- Table, rules or backend change: `just games` plays real 2, 4 and 6 player
+  games on mixed devices and checks every screen after every move.
 
 ## Boundaries (`tests/boundaries.test.ts`)
 

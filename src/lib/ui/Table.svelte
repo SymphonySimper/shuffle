@@ -320,6 +320,13 @@
 		v: number;
 	}
 	let tossed = $state<Tossed[]>([]);
+	let tossRound = 0;
+	let flying: Pt[] = [];
+	const clearTossed = () => {
+		tossed = [];
+		flying = [];
+		tossRound++;
+	};
 	let committed: { at: number; chips: Tossed[] } | null = null;
 	let nextId = 1;
 	const staged = $derived(
@@ -329,7 +336,7 @@
 		void view.turnNo;
 		untrack(() => {
 			if (tossed.length) committed = { at: Date.now(), chips: tossed };
-			tossed = [];
+			clearTossed();
 		});
 	});
 	let landRnd = seeded(11);
@@ -338,7 +345,8 @@
 		for (let i = 0; i < 40; i++) {
 			const u = u0 + landRnd() * (u1 - u0);
 			const v = v0 + landRnd() * (v1 - v0);
-			if (tossed.every((t) => Math.hypot(t.u - u, (t.v - v) * 0.8) > 24)) return [u, v];
+			const taken: Pt[] = [...tossed.map((t): Pt => [t.u, t.v]), ...flying];
+			if (taken.every(([tu, tv]) => Math.hypot(tu - u, (tv - v) * 0.8) > 24)) return [u, v];
 		}
 		return [u0 + landRnd() * (u1 - u0), v0 + landRnd() * (v1 - v0)];
 	}
@@ -346,6 +354,9 @@
 		play('throw', { volume: 0.7, delayMs: FLY_MS - 40 });
 		const [u, v] = landingSpot();
 		const id = nextId++;
+		const round = tossRound;
+		const spot: Pt = [u, v];
+		flying.push(spot);
 		const [x, y, k] = project(u, v);
 		flyFlat(
 			d,
@@ -353,7 +364,10 @@
 			toScreen([x, y]),
 			TRAY_K,
 			0.75 * k * scale,
-			() => tossed.push({ id, d, u, v })
+			() => {
+				flying = flying.filter((f) => f !== spot);
+				if (round === tossRound) tossed.push({ id, d, u, v });
+			}
 		);
 	}
 	function trayChip(d: number): Pt | null {
@@ -1509,7 +1523,7 @@
 			{staged}
 			{peeking}
 			onthrow={throwChip}
-			onclear={() => (tossed = [])}
+			onclear={clearTossed}
 			onpreview={(a) => (preview = a && a > 0 ? a : null)}
 			{send}
 			onemote={(emote) => call(api.social.emote, { roomId, emote })}

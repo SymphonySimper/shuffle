@@ -46,6 +46,10 @@ e2e base="http://localhost:5173":
 sizes base="http://localhost:5173":
     BASE_URL={{base}} CHROMIUM="$(command -v chromium || command -v chromium-browser || command -v google-chrome)" node e2e/sizes.ts
 
+# Play real games (2, 4 and 6 players on mixed devices) and check what every player sees
+games base="http://localhost:5173":
+    BASE_URL={{base}} CHROMIUM="$(command -v chromium || command -v chromium-browser || command -v google-chrome)" node e2e/games.ts
+
 # Everything that should pass before a release
 ci: check test build
 
