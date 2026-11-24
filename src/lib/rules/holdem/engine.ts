@@ -663,6 +663,8 @@ function borrow(state: HoldemState, userId: string, amount: number): Result<Hold
 	q.borrowed += amount;
 	q.status = 'active';
 	s.dealer.lent += amount;
+	if (s.lastHand && !s.lastHand.skipped?.includes(userId))
+		s.lastHand.skipped = [...(s.lastHand.skipped ?? []), userId];
 	return {
 		ok: true,
 		value: s,
@@ -706,8 +708,8 @@ function show(state: HoldemState, userId: string): Result<HoldemState> {
 
 function skip(state: HoldemState, userId: string): Result<HoldemState> {
 	const p = findPlayer(state, userId);
-	if (state.phase !== 'between' || !state.lastHand || !p || p.status !== 'active')
-		return fail('ILLEGAL_ACTION');
+	if (!p || p.status !== 'active') return fail('ILLEGAL_ACTION');
+	if (state.phase !== 'between' || !state.lastHand) return { ok: true, value: state, events: [] };
 	if (state.lastHand.skipped?.includes(userId)) return { ok: true, value: state, events: [] };
 	const s = clone(state);
 	s.lastHand!.skipped = [...(s.lastHand!.skipped ?? []), userId];

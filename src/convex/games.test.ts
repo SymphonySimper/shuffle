@@ -325,6 +325,44 @@ describe('votes and game end', () => {
 		expect((await view()).handNo).toBe(2);
 	});
 
+	it('borrowing during the showdown does not cut it short, and counts as a skip', async () => {
+		const { t, users, roomId } = await startGame(2);
+		const view = async () =>
+			(await t.query(internal.games.tableViewAsUser, { asUser: users[0]!, roomId }))!.view;
+		for (let v = await view(); v.phase !== 'between'; v = await view())
+			await t.mutation(internal.games.actAsUser, {
+				asUser: v.toAct as Id<'users'>,
+				roomId,
+				turnNo: v.turnNo,
+				intent: { kind: 'allIn' },
+				...build
+			});
+		const v = await view();
+		const broke = v.players.find((p) => p.stackValue === 0);
+		if (!broke) return;
+		const other = v.players.find((p) => p.userId !== broke.userId)!;
+		await t.mutation(internal.games.actAsUser, {
+			asUser: broke.userId as Id<'users'>,
+			roomId,
+			turnNo: v.turnNo,
+			intent: { kind: 'borrow', amount: 100 },
+			...build
+		});
+		vi.advanceTimersByTime(3_000);
+		await t.finishInProgressScheduledFunctions();
+		expect((await view()).handNo, 'the showdown is still up').toBe(1);
+		await t.mutation(internal.games.actAsUser, {
+			asUser: other.userId as Id<'users'>,
+			roomId,
+			turnNo: v.turnNo,
+			intent: { kind: 'skip' },
+			...build
+		});
+		vi.advanceTimersByTime(1_000);
+		await t.finishInProgressScheduledFunctions();
+		expect((await view()).handNo, 'everyone skipped or borrowed: deal').toBe(2);
+	});
+
 	it('a lone yes vote fails at 60 seconds', async () => {
 		const { t, users, roomId } = await startGame(3);
 		await t.mutation(internal.votes.callAsUser, {

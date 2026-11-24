@@ -1530,6 +1530,7 @@
 			onemote={(emote) => call(api.social.emote, { roomId, emote })}
 			emote={myBubble ? { id: String(myBubble.id), char: EMOJI[myBubble.emote] ?? '' } : null}
 			button={!!me && buttonHolder?.userId === me.userId}
+			showdown={!!lineup.length && hiddenHand !== result?.handNo}
 			bind:face={myFace}
 		/>
 	{/if}

@@ -29,6 +29,7 @@
 		onemote,
 		emote = null,
 		button = false,
+		showdown = false,
 		face = $bindable()
 	}: {
 		view: PublicView;
@@ -44,6 +45,7 @@
 		onemote: (emote: string) => void;
 		emote?: { id: string; char: string } | null;
 		button?: boolean;
+		showdown?: boolean;
 		face?: HTMLElement;
 	} = $props();
 
@@ -155,7 +157,7 @@
 				{/each}
 			</div>
 		</div>
-	{:else if seat?.loan.canBorrow && !legal}
+	{:else if seat?.loan.canBorrow && !legal && !showdown}
 		<div
 			class="strip"
 			in:slideUp={{ y: 16, duration: 220, opacity: 0 }}

@@ -105,7 +105,7 @@ describe('a hand with antes only', () => {
 	it('deals early once everyone still playing has skipped the wait', () => {
 		let s = game(3);
 		s = ok(startHand(s, deriveDeck('c'.repeat(64), 1, 1), T));
-		expect(act(s, 'a', { kind: 'skip' }, T).ok).toBe(false);
+		expect(ok(act(s, 'a', { kind: 'skip' }, T))).toBe(s);
 		s = play(s, 'b', { kind: 'bet', amount: 20 });
 		s = play(s, 'c', { kind: 'fold' });
 		s = play(s, 'a', { kind: 'fold' });
@@ -149,6 +149,28 @@ describe('a hand with antes only', () => {
 			ok: false,
 			code: 'CHIPS_MISMATCH'
 		});
+	});
+});
+
+describe('between hands', () => {
+	it('borrowing counts as skipping the wait; a skip after the deal changes nothing', () => {
+		const bust = (seed: string) => {
+			const g = game(2);
+			setStack(g, 'b', 5);
+			return ok(startHand(g, deriveDeck(seed.repeat(64), 1, 1), T));
+		};
+		let s = [...'0123456789abcdef']
+			.map(bust)
+			.find((g) => g.players.some((p) => valueOf(p.stack) === 0))!;
+		const broke = s.players.find((p) => valueOf(p.stack) === 0)!.userId;
+		const other = broke === 'a' ? 'b' : 'a';
+		s = play(s, broke, { kind: 'borrow', amount: 100 });
+		expect(everyoneSkipped(s)).toBe(false);
+		s = play(s, other, { kind: 'skip' });
+		expect(everyoneSkipped(s)).toBe(true);
+		const dealt = ok(startHand(s, deriveDeck('ab'.repeat(32), 1, 2), T));
+		const late = act(dealt, other, { kind: 'skip' }, T);
+		expect(late.ok && late.value).toBe(dealt);
 	});
 });
 

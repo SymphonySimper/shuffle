@@ -2,7 +2,7 @@ import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import { internalMutation } from './_generated/server';
 import { act as applyIntent, everyoneSkipped } from '../lib/rules/holdem/engine';
-import { IDLE_END_MS } from '../lib/rules/holdem/settings';
+import { IDLE_END_MS, nextHandDelay } from '../lib/rules/holdem/settings';
 import type { HoldemState, Intent } from '../lib/rules/holdem/types';
 import { vChips } from './schema';
 import { userMutation, userQuery } from './model/fn';
@@ -72,13 +72,15 @@ const act_ = userMutation(
 					{ ...vote, status: 'cancelled' as const, closedAt: now }
 				].slice(-10)
 			});
-		if (intent.kind === 'skip' && everyoneSkipped(value))
+		if ((intent.kind === 'skip' || intent.kind === 'borrow') && everyoneSkipped(value))
 			await ctx.scheduler.runAfter(700, internal.games.nextHand, {
 				gameId: game._id,
 				handNo: value.handNo
 			});
+		const handEndedAt = value.turnStartedAt;
+		const nextHandDue = value.lastHand ? handEndedAt + nextHandDelay(value.lastHand) : now;
 		if (value.phase === 'between' && (intent.kind === 'borrow' || intent.kind === 'return'))
-			await ctx.scheduler.runAfter(1_500, internal.games.nextHand, {
+			await ctx.scheduler.runAfter(Math.max(1_500, nextHandDue - now), internal.games.nextHand, {
 				gameId: game._id,
 				handNo: value.handNo
 			});
