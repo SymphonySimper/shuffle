@@ -1,5 +1,6 @@
 <!-- Every game you have finished, newest first, grouped by day. -->
 <script lang="ts">
+	import TopBar from '#lib/ui/kit/TopBar.svelte';
 	import { useAuth, useQuery } from 'convex-svelte';
 	import { api } from '#convex/_generated/api.js';
 	import { clock, dayHeading } from '#lib/client/time.ts';
@@ -25,21 +26,7 @@
 
 <main class="lounge h-dvh">
 	<div class="col">
-		<header>
-			<a href="/" class="ib" aria-label="Back">
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="#fff"
-					stroke-width="2.6"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				>
-					<path d="M15 5l-7 7 7 7" />
-				</svg>
-			</a>
-			<h1>PAST GAMES</h1>
-		</header>
+		<TopBar title="PAST GAMES" />
 
 		{#if !convexAuth.isLoading && !convexAuth.isAuthenticated}
 			<p class="note">Sign in on the home screen first.</p>
@@ -74,32 +61,6 @@
 	.wait {
 		display: flex;
 		min-height: 70dvh;
-	}
-	header {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		margin-bottom: 6px;
-	}
-	h1 {
-		margin: 0;
-		font: 30px var(--font-chunky);
-		color: #ffcf4a;
-		letter-spacing: 1px;
-		text-shadow: 0 3px 0 #a8650a;
-	}
-	.ib {
-		width: 40px;
-		height: 40px;
-		border-radius: 13px;
-		background: rgba(22, 8, 24, 0.8);
-		display: grid;
-		place-items: center;
-		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
-	}
-	.ib svg {
-		width: 20px;
-		height: 20px;
 	}
 	h2 {
 		margin: 18px 0 8px;

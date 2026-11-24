@@ -355,6 +355,37 @@ than 2 hours, in case a scheduled job was lost.
     the server's `MIN_CLIENT_BUILD`, the client shows "New version, tap to
     reload".
 
+### Look
+
+Every screen is built from the same few pieces, so none can drift into its
+own style. `tests/design.test.ts` fails the build when one does.
+
+*   **Lounge**: every screen's `<main>` has the `lounge` background (plum with
+    soft rays) and one centred column, at most 420px wide, with a 16-18px side
+    gutter.
+*   **Top bar**: a page reached from home starts with `kit/TopBar` (back
+    button, title in yellow capitals).
+*   **Notice**: any full screen that tells you something instead of showing a
+    page (errors, a table you can't get into, a new version, in-app browsers)
+    is `kit/Notice`: Telly floating with a face that fits (cry for broken, meh
+    for missing), a heading, a line of text, the buttons.
+*   **Buttons**: big buttons are the `btn-*` styles in `layout.css`
+    (`btn-brass` main action, `btn-ghost` the way out, `btn-white` Google,
+    `btn-red` leave, `btn-green` done). Labels in capitals. No page makes its
+    own copy; the poker action bar is the one exception.
+*   **Codes**: a table code is always shown on `kit/CodeSign` (the LED sign),
+    never as plain text.
+*   **Sign-in**: `SignInBar` at the bottom of the screen, wherever you sign in.
+*   **Icons**: decoration is drawn (`kit/Icon` line icons, or SVG like the
+    crown), never emoji. Emoji are only for reactions players send.
+*   **Type and colour**: Lilita One (`--font-chunky`) for headings, labels and
+    numbers; Nunito (`--font-body`) for sentences. Yellow `#ffcf4a` with a
+    `#a8650a` drop for headings; cream text at 75-85% for body copy; cards are
+    `rgba(24, 8, 30, 0.88)` with 20px corners.
+*   **Class names**: a component's own class names must not be Tailwind
+    utility names (`ring`, `shadow`, `table`, `block`, `grid`...), or Tailwind's
+    styles mix into it.
+
 ### Sign-in flow
 
 1.  The Svelte auth module creates an `AuthClient` (SPA mode, `localStorage`)

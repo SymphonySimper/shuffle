@@ -65,7 +65,7 @@
 	aria-label={name}
 >
 	<div class="tile">
-		<div class="ring"><Avatar {name} {userId} {photo} /></div>
+		<div class="frame"><Avatar {name} {userId} {photo} /></div>
 		{#if idle}<span class="zz">z z</span>{/if}
 		{#if move}
 			{#key move}
@@ -134,7 +134,7 @@
 		margin: 0 auto;
 		transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
 	}
-	.ring {
+	.frame {
 		position: relative;
 		z-index: 1;
 		border-radius: 26%;
@@ -211,8 +211,8 @@
 	.away {
 		opacity: 0.55;
 	}
-	.folded .ring,
-	.away .ring {
+	.folded .frame,
+	.away .frame {
 		filter: grayscale(1);
 	}
 	/* whoever is playing grows, so the table always shows whose turn it is */
@@ -224,19 +224,19 @@
 		transform-origin: 50% 100%;
 		transform: scale(1.3);
 	}
-	.acting .ring {
+	.acting .frame {
 		box-shadow:
 			0 0 0 3px #fff,
 			0 0 0 6px rgba(255, 255, 255, 0.25),
 			0 0 20px 6px rgba(255, 255, 255, 0.35);
 		animation: pulse 1.4s ease-in-out infinite;
 	}
-	.allin .ring {
+	.allin .frame {
 		box-shadow:
 			0 0 0 2px #ff5a1e,
 			0 0 18px 6px rgba(255, 110, 20, 0.6);
 	}
-	.winner .ring {
+	.winner .frame {
 		box-shadow:
 			0 0 0 3px #ffd23a,
 			0 0 22px 8px rgba(255, 205, 60, 0.75);

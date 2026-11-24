@@ -1,4 +1,5 @@
 <script lang="ts">
+	import TopBar from '#lib/ui/kit/TopBar.svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '#convex/_generated/api.js';
 	import { call } from '#lib/client/call.svelte.ts';
@@ -59,21 +60,7 @@
 
 <main class="lounge min-h-dvh">
 	<div class="col">
-		<header>
-			<a href="/" class="ib" aria-label="Back">
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="#fff"
-					stroke-width="2.6"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				>
-					<path d="M15 5l-7 7 7 7" />
-				</svg>
-			</a>
-			<h1>NEW TABLE</h1>
-		</header>
+		<TopBar title="NEW TABLE" />
 
 		<section>
 			<div class="head">
@@ -153,7 +140,7 @@
 			{#if problem}<p class="err">
 					{problem === 'NO_FORCED_BET' ? 'Pick an ante or blinds.' : 'Check the settings.'}
 				</p>{/if}
-			<button class="open" disabled={!!problem || busy} onclick={() => create()}>
+			<button class="btn-brass" disabled={!!problem || busy} onclick={() => create()}>
 				{busy ? 'SETTING UP…' : 'OPEN THE TABLE'}
 			</button>
 		</div>
@@ -181,31 +168,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
-	}
-	header {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-	}
-	h1 {
-		margin: 0;
-		font: 30px var(--font-chunky);
-		color: #ffcf4a;
-		letter-spacing: 1px;
-		text-shadow: 0 3px 0 #a8650a;
-	}
-	.ib {
-		width: 40px;
-		height: 40px;
-		border-radius: 13px;
-		background: rgba(22, 8, 24, 0.8);
-		display: grid;
-		place-items: center;
-		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
-	}
-	.ib svg {
-		width: 20px;
-		height: 20px;
 	}
 	section {
 		padding: 6px 14px;
@@ -332,21 +294,6 @@
 		background: linear-gradient(180deg, rgba(30, 8, 48, 0), rgba(30, 8, 48, 0.92) 26px);
 		z-index: -1;
 		pointer-events: none;
-	}
-	.open {
-		height: 64px;
-		border-radius: 20px;
-		border: 0;
-		font: 24px var(--font-chunky);
-		letter-spacing: 1px;
-		color: #3a1d00;
-		background: linear-gradient(#ffe066, #ffb21e);
-		box-shadow:
-			0 6px 0 #a8650a,
-			inset 0 3px 0 rgba(255, 255, 255, 0.5);
-	}
-	.open:disabled {
-		opacity: 0.5;
 	}
 	.err {
 		margin: 0;

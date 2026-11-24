@@ -2,7 +2,7 @@
 	The ☰ drawer, shared by home and the table: a sheet that slides up over a
 	dimmed screen, a grid of tiles (passed in), then the device settings.
 	Tiles are plain <button class="tile"> / <a class="tile"> inside a
-	<div class="grid">; add class "red" for a leave-style action.
+	<div class="tiles">; add class "red" for a leave-style action.
 -->
 <script lang="ts">
 	import { fadeIn, fadeOut, slideDown, slideUp } from '../motion';
@@ -71,7 +71,7 @@
 		background: rgba(255, 255, 255, 0.25);
 		margin: 0 auto 14px;
 	}
-	.menu :global(.grid) {
+	.menu :global(.tiles) {
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
 		gap: 10px;

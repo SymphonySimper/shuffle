@@ -88,7 +88,7 @@
 </script>
 
 <MenuSheet label="Table menu" {onclose}>
-	<div class="grid">
+	<div class="tiles">
 		{#if inLobby}
 			{#if isCreator}
 				<button class="tile" onclick={setLock}>

@@ -386,6 +386,7 @@
 	}
 	.btn {
 		height: 58px;
+		padding: 10px 20px;
 		border-radius: 18px;
 		border: 0;
 		font: 21px/1 var(--font-chunky);
@@ -396,6 +397,10 @@
 		align-items: center;
 		justify-content: center;
 		gap: 2px;
+		transition: transform 0.15s;
+	}
+	.btn:active:not(:disabled) {
+		transform: scale(0.95);
 	}
 	.btn small {
 		font: 800 11px var(--font-body);

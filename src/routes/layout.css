@@ -18,23 +18,13 @@
 }
 
 @theme {
-	--color-felt: #1d4a37;
-	--color-felt-dark: #123326;
-	--color-wood: #5a3720;
-	--color-wood-dark: #3a2213;
-	--color-brass: #d4a93c;
-	--color-lamp: #ffd48a;
-	--color-ink: #f6ead2;
-	--color-smoke: #1a1310;
-	--color-cherry: #c8443a;
-	--font-display: 'Lilita One', system-ui, sans-serif;
 	--font-sans: 'Nunito', system-ui, sans-serif;
 }
 
 html,
 body {
 	background: #1e0830;
-	color: var(--color-ink);
+	color: #f6ead2;
 	-webkit-tap-highlight-color: transparent;
 	overscroll-behavior: none;
 }
@@ -78,20 +68,68 @@ html {
 	border-radius: 3px;
 }
 
-@utility btn {
-	@apply rounded-2xl px-5 py-2.5 font-display tracking-wide transition-transform active:scale-95 disabled:opacity-40 disabled:active:scale-100;
-}
+/* The app's big buttons, one definition for every screen (see "Look" in
+   docs/designs/shuffle.md): chunky type, a solid lip under them, and they press
+   down. brass = the main action, ghost = the way out, white = Google, red = leave,
+   green = done (you're ready).
+   Action labels are in capitals. */
 @utility btn-brass {
-	@apply btn bg-linear-to-b from-[#ffe066] to-[#ffb21e] text-[#3a1d00] shadow-[0_4px_0_#a8650a,inset_0_3px_0_rgba(255,255,255,0.5)];
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	height: 64px;
+	padding: 0 22px;
+	border: 0;
+	border-radius: 20px;
+	font: 24px var(--font-chunky);
+	letter-spacing: 1px;
+	text-decoration: none;
+	color: #3a1d00;
+	background: linear-gradient(#ffe066, #ffb21e);
+	--lip: #a8650a;
+	box-shadow:
+		0 6px 0 var(--lip),
+		inset 0 3px 0 rgba(255, 255, 255, 0.5);
+	transition: transform 0.1s;
+	&:active:not(:disabled) {
+		transform: translateY(3px);
+		box-shadow:
+			0 3px 0 var(--lip),
+			inset 0 3px 0 rgba(255, 255, 255, 0.5);
+	}
+	&:disabled {
+		opacity: 0.5;
+	}
 }
 @utility btn-ghost {
-	@apply btn bg-[rgba(22,8,24,0.8)] text-white shadow-[0_3px_0_rgba(0,0,0,0.4)];
+	@apply btn-brass;
+	color: #fff;
+	/* see-through, so it sits as well on a sheet as on the lounge */
+	background: rgba(255, 255, 255, 0.1);
+	--lip: rgba(0, 0, 0, 0.35);
+	box-shadow: 0 6px 0 var(--lip);
+	&:active:not(:disabled) {
+		box-shadow: 0 3px 0 var(--lip);
+	}
+}
+@utility btn-white {
+	@apply btn-ghost;
+	color: #1a0f14;
+	background: #fff;
+	--lip: #b8aaa0;
 }
 @utility btn-red {
-	@apply btn bg-linear-to-b from-[#ff5a6a] to-[#d0213a] text-white shadow-[0_4px_0_#7d1020];
+	@apply btn-ghost;
+	background: linear-gradient(#ff5a6a, #d0213a);
+	--lip: #7d1020;
 }
-@utility panel {
-	@apply rounded-[18px] bg-[rgba(24,8,30,0.9)] p-4 shadow-[0_8px_24px_rgba(0,0,0,0.35)];
+/* done: you're ready */
+@utility btn-green {
+	@apply btn-brass;
+	color: #fff;
+	background: linear-gradient(#3fd68a, #159a5a);
+	--lip: #0c5a33;
 }
 
 @media (prefers-reduced-motion: reduce) {

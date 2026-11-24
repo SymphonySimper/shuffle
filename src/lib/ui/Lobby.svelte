@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
 	import CodeSign from './kit/CodeSign.svelte';
+	import Icon from './kit/Icon.svelte';
 	import { api } from '#convex/_generated/api.js';
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import { call } from '#lib/client/call.svelte.ts';
@@ -67,7 +68,11 @@
 	<button class="codecard" class:copied onclick={share} aria-label="Share table code {code}">
 		<CodeSign {code} size={16} vt="felt" />
 		<span class="meta">
-			<small>TABLE CODE{locked ? ' · 🔒' : ''}</small>
+			<small>
+				TABLE CODE{#if locked}<span class="lk">
+						· <Icon name="lock" size={11} stroke={3} /> LOCKED
+					</span>{/if}
+			</small>
 			<span>
 				{startingStack(settings)} chips · {settings.blinds
 					? `blinds ${settings.blinds.small}/${settings.blinds.big}`
@@ -193,8 +198,7 @@
 					<span>STAND</span>
 				</button>
 				<button
-					class="main"
-					class:on={me.ready}
+					class={['main', me.ready ? 'btn-green' : 'btn-brass']}
 					disabled={!seedReady}
 					onclick={() => call(api.rooms.setReady, { roomId, ready: !me.ready })}
 				>
@@ -202,7 +206,7 @@
 				</button>
 			</div>
 		{:else if freeSeats.length}
-			<button class="main" aria-label="Sit in seat {freeSeats[0]! + 1}" onclick={sit}>
+			<button class="main btn-brass" aria-label="Sit in seat {freeSeats[0]! + 1}" onclick={sit}>
 				TAKE A SEAT
 			</button>
 		{:else}
@@ -243,6 +247,12 @@
 		font: 800 10px var(--font-body);
 		letter-spacing: 1.4px;
 		color: rgba(255, 255, 255, 0.55);
+	}
+	.lk {
+		color: #ffcf4a;
+	}
+	.lk :global(svg) {
+		vertical-align: -1px;
 	}
 	.meta > span {
 		font: 800 13px var(--font-body);
@@ -509,28 +519,6 @@
 	}
 	.row .main {
 		flex: 1;
-	}
-	.main {
-		height: 60px;
-		border-radius: 18px;
-		border: 0;
-		font: 22px var(--font-chunky);
-		letter-spacing: 0.5px;
-		color: #3a1d00;
-		background: linear-gradient(#ffe066, #ffb21e);
-		box-shadow:
-			0 5px 0 #a8650a,
-			inset 0 3px 0 rgba(255, 255, 255, 0.5);
-	}
-	.main.on {
-		color: #fff;
-		background: linear-gradient(#3fd68a, #159a5a);
-		box-shadow:
-			0 5px 0 #0c5a33,
-			inset 0 3px 0 rgba(255, 255, 255, 0.35);
-	}
-	.main:disabled {
-		opacity: 0.6;
 	}
 	.stand {
 		width: 72px;

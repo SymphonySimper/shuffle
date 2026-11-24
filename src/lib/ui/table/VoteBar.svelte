@@ -1,5 +1,6 @@
 <!-- A vote in progress: who it's about, the question, the ballots so far, the clock, and your yes/no. -->
 <script lang="ts">
+	import Icon from '../kit/Icon.svelte';
 	import { api } from '#convex/_generated/api.js';
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import { call } from '#lib/client/call.svelte.ts';
@@ -59,10 +60,14 @@
 				photo={avatars.get(vote.target) ?? null}
 				size={36}
 			/>
-			<span class="badge">{vote.type === 'kick' ? '👢' : '⏭'}</span>
+			<span class="badge" class:red={vote.type === 'kick'}>
+				<Icon name={vote.type === 'kick' ? 'kick' : 'skip'} size={12} stroke={3} />
+			</span>
 		</div>
 	{:else}
-		<div class="who icon">{vote.type === 'end' ? '🏁' : vote.type === 'lock' ? '🔒' : '🔓'}</div>
+		<div class="who icon">
+			<Icon name={vote.type === 'end' ? 'flag' : vote.type === 'lock' ? 'lock' : 'unlock'} />
+		</div>
 	{/if}
 	<div class="mid">
 		<b>{question}</b>
@@ -70,7 +75,7 @@
 			{#each ballots as b, i (i)}<i class={b}></i>{/each}
 		</div>
 	</div>
-	<div class="ring">
+	<div class="timer">
 		<svg viewBox="0 0 30 30">
 			<circle
 				cx="15"
@@ -143,13 +148,26 @@
 		height: 36px;
 		display: grid;
 		place-items: center;
-		font-size: 22px;
+		border-radius: 12px;
+		color: #ffcf4a;
+		background: rgba(255, 207, 74, 0.14);
 	}
 	.badge {
 		position: absolute;
-		right: -8px;
-		bottom: -6px;
-		font-size: 14px;
+		right: -6px;
+		bottom: -5px;
+		width: 20px;
+		height: 20px;
+		display: grid;
+		place-items: center;
+		border-radius: 50%;
+		color: #3a1d00;
+		background: linear-gradient(#ffe066, #ffb21e);
+		box-shadow: 0 0 0 2px #1e0a26;
+	}
+	.badge.red {
+		color: #fff;
+		background: linear-gradient(#ff5a6a, #d0213a);
 	}
 	.mid {
 		flex: 1;
@@ -180,18 +198,18 @@
 	.pips i.n {
 		background: #ff5a6a;
 	}
-	.ring {
+	.timer {
 		position: relative;
 		width: 30px;
 		height: 30px;
 		flex: none;
 	}
-	.ring svg {
+	.timer svg {
 		width: 30px;
 		height: 30px;
 		transform: rotate(-90deg);
 	}
-	.ring span {
+	.timer span {
 		position: absolute;
 		inset: 0;
 		display: grid;

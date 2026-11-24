@@ -1214,7 +1214,7 @@
 			style:transform="translate({offX}px, {offY}px) scale({scale})"
 		>
 			<div class="scene" style={sceneStyle}>
-				<div class="table" style={tableStyle}>
+				<div class="tabletop" style={tableStyle}>
 					<div class="rail"></div>
 					<div class="velvet"></div>
 					<div class="plane">
@@ -1676,7 +1676,7 @@
 		position: absolute;
 		inset: 0;
 	}
-	.table {
+	.tabletop {
 		position: absolute;
 		left: 50%;
 		transform-style: preserve-3d;

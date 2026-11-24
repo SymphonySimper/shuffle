@@ -107,7 +107,7 @@
 </script>
 
 <div class="carry" class:shown aria-hidden="true">
-	<div class="shadow" bind:this={shadowEl}></div>
+	<div class="shade" bind:this={shadowEl}></div>
 	<span class="chip" bind:this={chipEl} style:--c={CHIP_COLOR[chip]}>{chip}</span>
 </div>
 
@@ -122,14 +122,14 @@
 	.carry.shown {
 		visibility: visible;
 	}
-	.shadow,
+	.shade,
 	.chip {
 		position: absolute;
 		left: 0;
 		top: 0;
 		will-change: transform;
 	}
-	.shadow {
+	.shade {
 		width: 26px;
 		height: 10px;
 		border-radius: 50%;

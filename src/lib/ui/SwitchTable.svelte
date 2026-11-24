@@ -34,10 +34,10 @@
 		{/if}
 	</p>
 	<div class="buttons">
-		<button class="yes" class:red={playing} disabled={busy} onclick={onconfirm}>
+		<button class={[playing ? 'btn-red' : 'btn-brass', 'yes']} disabled={busy} onclick={onconfirm}>
 			{busy ? 'MOVING…' : `LEAVE ${from} & ${action}`}
 		</button>
-		<a class="stay" href={`/t/${from}`}>Back to {from}</a>
+		<a class="btn-ghost" href={`/t/${from}`}>BACK TO {from}</a>
 	</div>
 </Sheet>
 
@@ -62,34 +62,9 @@
 		flex-direction: column;
 		gap: 12px;
 	}
+	/* the label names both tables, so it runs a size smaller than other big buttons */
 	.yes {
-		height: 58px;
-		border-radius: 18px;
-		font: 20px var(--font-chunky);
+		font-size: 20px;
 		letter-spacing: 0.8px;
-		color: #3a1d00;
-		background: linear-gradient(#ffe066, #ffb21e);
-		box-shadow:
-			0 5px 0 #a8650a,
-			inset 0 3px 0 rgba(255, 255, 255, 0.5);
-	}
-	.yes.red {
-		color: #fff;
-		background: linear-gradient(#ff5a6a, #d0213a);
-		box-shadow: 0 5px 0 #7d1020;
-	}
-	.yes:disabled {
-		opacity: 0.6;
-	}
-	.stay {
-		height: 50px;
-		border-radius: 16px;
-		display: grid;
-		place-items: center;
-		font: 17px var(--font-chunky);
-		letter-spacing: 0.4px;
-		color: #fff;
-		background: rgba(255, 255, 255, 0.1);
-		text-decoration: none;
 	}
 </style>

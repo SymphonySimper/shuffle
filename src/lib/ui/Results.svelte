@@ -74,7 +74,7 @@
 			</div>
 			<b class="nm">{r.name}</b>
 			<span class="net" class:up={r.net > 0} class:down={r.net < 0}>{sign(r.net)}</span>
-			<div class="block"><span>{r.place}</span></div>
+			<div class="plinth"><span>{r.place}</span></div>
 		</div>
 	{/each}
 </div>
@@ -220,7 +220,7 @@
 		font: 15px var(--font-chunky);
 		color: #fff;
 	}
-	.block {
+	.plinth {
 		align-self: stretch;
 		margin-top: 4px;
 		border-radius: 12px 12px 0 0;
@@ -229,21 +229,21 @@
 		background: linear-gradient(rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04));
 		border-bottom: 0;
 	}
-	.block span {
+	.plinth span {
 		font: 26px var(--font-chunky);
 		color: rgba(255, 255, 255, 0.5);
 	}
-	.p1 .block {
+	.p1 .plinth {
 		height: 70px;
 		background: linear-gradient(rgba(255, 207, 74, 0.45), rgba(255, 207, 74, 0.08));
 	}
-	.p1 .block span {
+	.p1 .plinth span {
 		color: #ffcf4a;
 	}
-	.p2 .block {
+	.p2 .plinth {
 		height: 48px;
 	}
-	.p3 .block {
+	.p3 .plinth {
 		height: 34px;
 	}
 	.net {

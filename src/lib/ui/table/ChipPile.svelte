@@ -47,7 +47,7 @@
 	>
 		<!-- the lamp is high above: a taller pile's shadow reaches a little further, never far -->
 		<div
-			class="shadow cast"
+			class="shade cast"
 			style:width="{32 + n * 1.4}px"
 			style:height="{32 + n * 1.4}px"
 			style:margin="{-(32 + n * 1.4) / 2}px 0 0 {-(32 + n * 1.4) / 2}px"
@@ -55,7 +55,7 @@
 			0.1px)"
 			style:--a={0.6 - Math.min(n, 8) * 0.02}
 		></div>
-		<div class="shadow contact"></div>
+		<div class="shade contact"></div>
 		{#each layers as c, i (i)}
 			{@const st = `--c:${CHIP_COLOR[c.d]};--r:${c.r}deg`}
 			<div class="disc seam" style="transform:translate3d({c.dx}px,{c.dy}px,{c.z + 0.15}px)"></div>
@@ -126,7 +126,7 @@
 		inset: 7px;
 		border-radius: 50%;
 	}
-	.shadow {
+	.shade {
 		position: absolute;
 		border-radius: 50%;
 	}

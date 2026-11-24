@@ -12,7 +12,7 @@
 <div class="bottom">
 	<DevLogin {auth} />
 	{#if auth.error}<p class="err">{auth.error}</p>{/if}
-	<button class="google" disabled={auth.starting} onclick={() => auth.signInWithGoogle()}>
+	<button class="btn-white google" disabled={auth.starting} onclick={() => auth.signInWithGoogle()}>
 		<svg viewBox="0 0 48 48" aria-hidden="true">
 			<path
 				fill="#FFC107"
@@ -61,27 +61,6 @@
 		text-align: center;
 		color: #ff8a96;
 		font: 700 14px var(--font-body);
-	}
-	.google {
-		height: 60px;
-		border-radius: 18px;
-		border: 0;
-		background: #fff;
-		color: #1a0f14;
-		font: 20px var(--font-chunky);
-		letter-spacing: 0.3px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 12px;
-		box-shadow: 0 5px 0 #b8aaa0;
-	}
-	.google:active {
-		transform: translateY(2px);
-		box-shadow: 0 3px 0 #b8aaa0;
-	}
-	.google:disabled {
-		opacity: 0.7;
 	}
 	.google svg {
 		width: 26px;

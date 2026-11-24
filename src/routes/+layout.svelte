@@ -10,6 +10,7 @@
 	import { toasts } from '#lib/client/toast.svelte.ts';
 	import { setupTransitions } from '#lib/client/transition.svelte.ts';
 	import favicon from '#lib/assets/favicon.svg';
+	import Notice from '#lib/ui/kit/Notice.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -26,6 +27,7 @@
 
 	const ua = navigator.userAgent;
 	const inApp = detectInAppBrowser(ua);
+	const android = isAndroid(ua);
 	let copied = $state(false);
 	async function copyLink() {
 		await navigator.clipboard?.writeText(location.href);
@@ -40,24 +42,24 @@
 </svelte:head>
 
 {#if inApp}
-	<main
-		class="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-5 p-6 text-center"
+	<Notice
+		face="focus"
+		title="Open this in your browser"
+		text="This app's built-in browser can't sign in with Google. Open the link in {android
+			? 'Chrome'
+			: 'Safari'} and you'll land right back at the table."
 	>
-		<h1 class="font-display text-3xl text-lamp">Open this in your browser</h1>
-		<p class="text-ink/80">
-			This app's built-in browser can't sign in with Google. Open the link in
-			{isAndroid(ua) ? 'Chrome' : 'Safari'} and you'll land right back at the table.
-		</p>
-		{#if isAndroid(ua)}
-			<a class="btn-brass" href={chromeIntentUrl(location.href)}>Open in Chrome</a>
+		{#if android}
+			<a class="btn-brass" href={chromeIntentUrl(location.href)}>OPEN IN CHROME</a>
 		{/if}
-		<button class="btn-ghost" onclick={copyLink}>{copied ? 'Link copied' : 'Copy link'}</button>
-	</main>
+		<button class={android ? 'btn-ghost' : 'btn-brass'} onclick={copyLink}>
+			{copied ? 'LINK COPIED' : 'COPY LINK'}
+		</button>
+	</Notice>
 {:else if outdated.value}
-	<main class="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
-		<p class="font-display text-2xl text-lamp">{DEALER_NAME} got new cards.</p>
-		<button class="btn-brass" onclick={() => location.reload()}>Tap to reload</button>
-	</main>
+	<Notice face="happy" title="{DEALER_NAME} got new cards" text="A new version is out.">
+		<button class="btn-brass" onclick={() => location.reload()}>TAP TO RELOAD</button>
+	</Notice>
 {:else}
 	{@render children()}
 {/if}

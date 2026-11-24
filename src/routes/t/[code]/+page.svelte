@@ -11,6 +11,7 @@
 	import { normalizeCode, type PublicView, type SeatView, type Vote } from '#lib/rules/client.ts';
 	import CodeSign from '#lib/ui/kit/CodeSign.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
+	import Notice from '#lib/ui/kit/Notice.svelte';
 	import LockMoment from '#lib/ui/LockMoment.svelte';
 	import Lobby from '#lib/ui/Lobby.svelte';
 	import Results from '#lib/ui/Results.svelte';
@@ -145,21 +146,32 @@
 		</div>
 	</main>
 {:else if joinError || room.data?.error}
-	<main class="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
-		<p class="font-display text-2xl text-lamp">
-			{room.data?.error === 'NOT_A_MEMBER'
-				? 'You left this table.'
-				: room.data?.error === 'ROOM_NOT_FOUND'
-					? 'This table has packed up.'
-					: 'No luck getting in.'}
-		</p>
-		<a class="btn-ghost" href="/">Back to the bar</a>
-	</main>
+	<Notice
+		face={room.data?.error === 'NOT_A_MEMBER' || room.data?.error === 'ROOM_NOT_FOUND'
+			? 'meh'
+			: 'cry'}
+		title={room.data?.error === 'NOT_A_MEMBER'
+			? 'You left this table'
+			: room.data?.error === 'ROOM_NOT_FOUND'
+				? 'This table has packed up'
+				: 'No luck getting in'}
+		text={room.data?.error === 'NOT_A_MEMBER'
+			? 'Your seat went with you. Ask for a new invite to sit back down.'
+			: room.data?.error === 'ROOM_NOT_FOUND'
+				? 'Everyone has gone home. Start a new table from home.'
+				: "The table didn't let you in. Check the code and try again."}
+	>
+		<a class="btn-brass" href="/">GO HOME</a>
+	</Notice>
 {:else if !r}
 	{#if switching}
-		<main class="lounge flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
-			<p class="relative text-ink/70">Next up, table</p>
-			<p class="relative font-display text-4xl tracking-[0.3em] text-lamp">{code}</p>
+		<main class="lounge min-h-dvh">
+			<div class="invite">
+				<div class="center">
+					<p class="kicker">NEXT UP</p>
+					<CodeSign {code} size={22} />
+				</div>
+			</div>
 		</main>
 		<SwitchTable
 			from={switching.from}

@@ -77,7 +77,7 @@
 			</button>
 			{#if menu}
 				<MenuSheet label="Menu" onclose={() => (menu = false)}>
-					<div class="grid">
+					<div class="tiles">
 						<a class="tile" href="/privacy">
 							<svg
 								viewBox="0 0 24 24"
@@ -286,7 +286,7 @@
 							</svg>{/if}
 					</button>
 				</form>
-				<a class="new" href="/create">NEW TABLE</a>
+				<a class="btn-brass" href="/create">NEW TABLE</a>
 			</div>
 		{/if}
 	</div>
@@ -739,20 +739,6 @@
 		from {
 			transform: scale(0.85);
 		}
-	}
-	.new {
-		height: 64px;
-		border-radius: 20px;
-		display: grid;
-		place-items: center;
-		font: 26px var(--font-chunky);
-		letter-spacing: 1px;
-		color: #3a1d00;
-		background: linear-gradient(#ffe066, #ffb21e);
-		box-shadow:
-			0 6px 0 #a8650a,
-			inset 0 3px 0 rgba(255, 255, 255, 0.5);
-		text-decoration: none;
 	}
 	@keyframes wiggle {
 		50% {
