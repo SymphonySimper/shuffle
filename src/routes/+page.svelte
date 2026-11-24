@@ -16,6 +16,7 @@
 	let code = $state('');
 	const clean = $derived(normalizeCode(code));
 	let menu = $state(false);
+	let focused = $state(false);
 
 	function join(e: Event) {
 		e.preventDefault();
@@ -154,7 +155,7 @@
 
 			<div class="bottom">
 				<form class="join" onsubmit={join}>
-					<div class="boxes">
+					<div class="boxes" class:typing={focused || !!clean}>
 						<input
 							id="code"
 							bind:value={code}
@@ -163,15 +164,51 @@
 							autocomplete="off"
 							spellcheck="false"
 							aria-label="Table code"
+							onfocus={() => (focused = true)}
+							onblur={() => (focused = false)}
 						/>
-						{#each { length: CODE_LENGTH } as _, i (i)}
-							<span class:filled={!!clean[i]} class:cursor={i === clean.length}>
-								{clean[i] ?? ''}
-							</span>
-						{/each}
-						{#if !clean}<label for="code">GOT A CODE?</label>{/if}
+						{#if focused || clean}
+							{#each { length: CODE_LENGTH } as _, i (i)}
+								<span class="slot" class:filled={!!clean[i]} class:cursor={i === clean.length}>
+									{clean[i] ?? ''}
+								</span>
+							{/each}
+						{:else}
+							<label for="code" class="prompt">
+								<svg
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+								>
+									<rect x="2" y="6" width="20" height="13" rx="3" /><path
+										d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 15h8"
+									/>
+								</svg>
+								<span>Got a code? <em>Tap to type</em></span>
+							</label>
+						{/if}
 					</div>
-					<button class="go" disabled={!isValidCode(clean)} aria-label="Join">JOIN</button>
+					<button
+						class="go"
+						class:ready={isValidCode(clean)}
+						disabled={!isValidCode(clean)}
+						aria-label="Join"
+					>
+						{#if isValidCode(clean)}JOIN{:else}
+							<svg
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2.6"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							>
+								<path d="M5 12h14M13 6l6 6-6 6" />
+							</svg>{/if}
+					</button>
 				</form>
 				<a class="new" href="/create">NEW TABLE</a>
 			</div>
@@ -549,47 +586,82 @@
 		font-size: 16px;
 		z-index: 2;
 	}
-	.boxes span {
+	.boxes {
+		min-height: 54px;
+	}
+	.boxes .slot {
 		flex: 1;
-		height: 52px;
+		height: 54px;
 		border-radius: 12px;
-		background: rgba(0, 0, 0, 0.35);
+		background: rgba(255, 255, 255, 0.1);
 		display: grid;
 		place-items: center;
 		font: 26px var(--font-chunky);
 		color: #ffcf4a;
 		pointer-events: none;
 	}
-	.boxes span.filled {
+	.boxes .slot.filled {
 		background: rgba(255, 207, 74, 0.14);
 	}
-	.boxes:focus-within span.cursor {
+	.boxes:focus-within .slot.cursor {
 		box-shadow: inset 0 0 0 2px #fff;
 	}
-	.boxes label {
+	.prompt {
 		position: absolute;
 		inset: 0;
-		display: grid;
-		place-items: center;
-		font: 15px var(--font-chunky);
-		letter-spacing: 1px;
-		color: rgba(255, 255, 255, 0.55);
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 0 16px;
+		border-radius: 14px;
+		background: rgba(255, 255, 255, 0.1);
+		color: #fff;
 		pointer-events: none;
 	}
-	.boxes:focus-within label {
-		display: none;
+	.prompt svg {
+		width: 26px;
+		height: 26px;
+		flex: none;
+		color: #ffcf4a;
+	}
+	.prompt span {
+		font: 17px var(--font-chunky);
+		letter-spacing: 0.3px;
+	}
+	.prompt em {
+		font: 800 13px var(--font-body);
+		font-style: normal;
+		letter-spacing: 0;
+		color: rgba(255, 255, 255, 0.65);
+		margin-left: 4px;
 	}
 	.go {
 		width: 78px;
 		border-radius: 14px;
 		border: 0;
+		display: grid;
+		place-items: center;
 		font: 18px var(--font-chunky);
+		color: rgba(255, 255, 255, 0.75);
+		background: rgba(255, 255, 255, 0.1);
+		transition:
+			background 0.2s,
+			color 0.2s;
+	}
+	.go svg {
+		width: 24px;
+		height: 24px;
+	}
+	.go.ready {
 		color: #fff;
 		background: linear-gradient(#3fd68a, #159a5a);
 		box-shadow: 0 4px 0 #0c5a33;
+		animation: go-pop 0.3s cubic-bezier(0.2, 1.4, 0.4, 1);
 	}
-	.go:disabled {
-		opacity: 0.35;
+	@keyframes go-pop {
+		from {
+			transform: scale(0.85);
+		}
 	}
 	.new {
 		height: 64px;
