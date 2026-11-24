@@ -78,7 +78,8 @@
 		seat,
 		meId,
 		avatars,
-		onseat
+		onseat,
+		width = $bindable(0)
 	}: {
 		roomId: Id<'rooms'>;
 		gameId: string;
@@ -88,6 +89,7 @@
 		meId: string;
 		avatars: Map<string, string | null>;
 		onseat?: (userId: string) => void;
+		width?: number;
 	} = $props();
 
 	const me = $derived(view.players.find((p) => p.userId === meId && p.seat !== null) ?? null);
@@ -117,6 +119,9 @@
 	const side = $derived(!!me && sideScale > fit(wrapW, wrapH - DOCK_H));
 	const scale = $derived(side ? sideScale : fit(boxW, boxH));
 	const offX = $derived((boxW - STAGE_W * scale) / 2);
+	$effect(() => {
+		width = STAGE_W * scale + (side ? SIDE_GAP + DOCK_W : 0);
+	});
 	const offY = $derived(side ? (boxH - (stageH + HAND_REACH) * scale) / 2 : boxH - stageH * scale);
 	let stageEl = $state<HTMLElement>();
 	function toScreen([x, y]: Pt): Pt {

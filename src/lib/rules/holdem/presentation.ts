@@ -84,7 +84,6 @@ export function rulesSummary(s: Settings): RulesSection[] {
 		{
 			title: 'This table',
 			lines: [
-				'The host (who opened the table) deals the first hand once everyone seated is ready.',
 				`Everyone starts with ${startingStack(s)} chips.`,
 				...forced,
 				`Smallest bet: ${minBet(s)}. A raise must be at least as big as the last bet or raise.`

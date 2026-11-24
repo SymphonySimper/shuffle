@@ -79,6 +79,7 @@
 	);
 	const avatars = $derived(new Map((r?.members ?? []).map((m) => [m.userId as string, m.avatar])));
 	const names = $derived(new Map((r?.members ?? []).map((m) => [m.userId as string, m.name])));
+	let tableWidth = $state(0);
 	let showRules = $state(false);
 	const endedGame = $derived(view?.phase === 'ended' ? (table.data?.gameId ?? null) : null);
 	let resultsSeen = $state<string | null>(null);
@@ -177,7 +178,12 @@
 {:else}
 	<div class="lounge flex h-dvh flex-col">
 		<div class="col">
-			<header class="top">
+			<header
+				class="top"
+				style:max-width={r.room.status === 'playing' && view && table.data
+					? `max(var(--sheet), ${tableWidth}px)`
+					: 'var(--column)'}
+			>
 				<a href="/" class="ib" aria-label="Back">
 					<svg
 						viewBox="0 0 24 24"
@@ -255,10 +261,11 @@
 					meId={r.me.userId}
 					{avatars}
 					onseat={(id) => openMenu(id)}
+					bind:width={tableWidth}
 				/>
 			{:else}
-				<main class="in-lounge flex flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-4">
-					<div class="mx-auto flex w-full max-w-(--column) flex-1 flex-col gap-4">
+				<main class="in-lounge flex flex-1 flex-col overflow-x-hidden overflow-y-auto pt-4">
+					<div class="column flex flex-1 flex-col gap-4">
 						<Lobby
 							roomId={r.room._id}
 							code={r.room.code}
@@ -356,13 +363,13 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		padding: 10px 10px 0;
+		width: 100%;
+		margin-inline: auto;
+		padding: 10px var(--gutter) 0;
 	}
 	.mid {
 		flex: 1;
 		min-width: 0;
-		max-width: var(--sheet);
-		margin-inline: auto;
 	}
 	.ib {
 		width: 40px;

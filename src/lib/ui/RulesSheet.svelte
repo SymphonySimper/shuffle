@@ -47,10 +47,7 @@
 			data-dir="left"
 		>
 			<HandRankings />
-			<p class="foot">
-				Best five of your two + the five on the table. Same hand? The rest of those five (the
-				kickers) decide. All five the same splits the pot.
-			</p>
+			<p class="foot">Best five of your two + the five on the table. Ties split the pot.</p>
 		</div>
 		<div
 			class="pane"
@@ -76,6 +73,10 @@
 					{/each}
 				</div>
 				<p>A betting round after each. Last one in, or the best hand at the end, wins.</p>
+				<p>
+					Same hand? The rest of the best five (the kickers) decide. All five the same splits the
+					pot.
+				</p>
 				<p>
 					The <span class="puck">D</span> puck marks the button: betting starts with the player after
 					it, and it moves one seat each hand.
