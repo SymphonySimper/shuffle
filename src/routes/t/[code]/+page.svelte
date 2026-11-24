@@ -73,7 +73,6 @@
 	};
 	let showMenu = $state(false);
 	let menuTarget = $state<string | null>(null);
-	let showCode = $state(false);
 	const openMenu = (target: string | null = null) => {
 		menuTarget = target;
 		showMenu = true;
@@ -165,24 +164,18 @@
 						/><path d="M15 9.5l1.6 2-1.6 2-1.6-2z" fill="#ff8a96" stroke="none" />
 					</svg>
 				</button>
-				{#if r.room.vote?.status !== 'open'}
-					<button
-						class="ib"
-						aria-label="Share the room code"
-						onclick={() => (showCode = !showCode)}
+				<button class="ib" aria-label="How to play" onclick={() => openRules('rules')}>
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="#fff"
+						stroke-width="2.2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
 					>
-						<svg
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="#ffcf4a"
-							stroke-width="2.4"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-						>
-							<path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5" />
-						</svg>
-					</button>
-				{/if}
+						<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z" /><path d="M8 7h6M8 11h6" />
+					</svg>
+				</button>
 				<button class="ib" aria-label="Menu" onclick={() => openMenu()}>
 					<svg
 						viewBox="0 0 24 24"
@@ -194,17 +187,6 @@
 						<path d="M5 7h14M5 12h14M5 17h14" />
 					</svg>
 				</button>
-				{#if showCode}
-					<button
-						class="code"
-						onclick={() => (
-							navigator.clipboard?.writeText(`${location.origin}/t/${r.room.code}`),
-							(showCode = false)
-						)}
-					>
-						<b>{r.room.code}</b><span>tap to copy the link</span>
-					</button>
-				{/if}
 			</header>
 
 			{#if r.room.status === 'playing' && view && table.data}
@@ -230,7 +212,6 @@
 							seedReady={r.room.seedReady}
 							members={r.members}
 							me={r.me}
-							onrules={(t) => openRules(t)}
 						/>
 					</div>
 				</main>
@@ -247,12 +228,13 @@
 			{avatars}
 			canBorrow={seatView?.loan.canBorrow ?? false}
 			target={menuTarget}
+			inLobby={r.room.status !== 'playing'}
+			isCreator={r.me.isCreator}
 			onclose={() => (showMenu = false)}
-			onrules={() => openRules('rules')}
 		/>
 	{/if}
 	{#if showResults && view}
-		<Sheet title="Game over" onclose={closeResults}><Results {view} /></Sheet>
+		<Sheet title="Game over" onclose={closeResults}><Results {view} {avatars} /></Sheet>
 	{/if}
 	{#if showRules}<RulesSheet
 			settings={r.room.settings}
@@ -305,26 +287,5 @@
 	.ib svg {
 		width: 20px;
 		height: 20px;
-	}
-	.code {
-		position: absolute;
-		right: 10px;
-		top: 56px;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		padding: 8px 16px;
-		border-radius: 14px;
-		background: rgba(24, 8, 30, 0.96);
-		border: 1.5px solid #ffcf4a;
-		color: #ffcf4a;
-	}
-	.code b {
-		font: 28px/1 var(--font-chunky);
-		letter-spacing: 6px;
-	}
-	.code span {
-		font: 800 11px var(--font-body);
-		color: rgba(255, 255, 255, 0.7);
 	}
 </style>

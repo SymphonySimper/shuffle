@@ -18,8 +18,9 @@
 		avatars,
 		canBorrow,
 		target = null,
-		onclose,
-		onrules
+		inLobby = false,
+		isCreator = false,
+		onclose
 	}: {
 		roomId: Id<'rooms'>;
 		code: string;
@@ -30,9 +31,15 @@
 		canBorrow: boolean;
 		/** Opened from a seat: preselect that player for kick/skip. */
 		target?: string | null;
+		/** Before the game: only the creator's lock, invite-free (the code is on the felt), leave. */
+		inLobby?: boolean;
+		isCreator?: boolean;
 		onclose: () => void;
-		onrules: () => void;
 	} = $props();
+	async function setLock() {
+		onclose();
+		await call(api.rooms.setLock, { roomId, locked: !locked });
+	}
 
 	const me = $derived(view?.players.find((p) => p.userId === meId && p.seat !== null) ?? null);
 	const others = $derived(
@@ -84,78 +91,85 @@
 <div class="menu" role="dialog" aria-label="Table menu">
 	<div class="grab"></div>
 	<div class="grid">
-		<button
-			class="tile"
-			class:on={showVotes}
-			onclick={() => ((showVotes = !showVotes), (voting = null))}
-		>
-			<svg
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2.2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
+		{#if inLobby}
+			{#if isCreator}
+				<button class="tile" onclick={setLock}>
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2.2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					>
+						<rect x="5" y="11" width="14" height="10" rx="2" /><path
+							d={locked ? 'M8 11V7a4 4 0 0 1 8 0' : 'M8 11V7a4 4 0 0 1 7.5-2'}
+						/>
+					</svg>{locked ? 'Unlock door' : 'Lock door'}
+				</button>
+			{/if}
+		{:else}
+			<button
+				class="tile"
+				class:on={showVotes}
+				onclick={() => ((showVotes = !showVotes), (voting = null))}
 			>
-				<path d="M9 11l3 3 8-8" /><path
-					d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"
-				/>
-			</svg>Vote
-		</button>
-		<button class="tile" disabled={!canBorrow} onclick={onclose}>
-			<svg
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2.2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2.2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<path d="M9 11l3 3 8-8" /><path
+						d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"
+					/>
+				</svg>Vote
+			</button>
+			<button class="tile" disabled={!canBorrow} onclick={onclose}>
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2.2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<ellipse cx="12" cy="6" rx="7" ry="3" /><path
+						d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"
+					/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6" />
+				</svg>{me && me.debt > 0 ? `Owe ${me.debt}` : 'Loan'}
+			</button>
+			<button
+				class="tile"
+				disabled={!me}
+				onclick={() => act(me?.status === 'sitting_out' ? 'return' : 'sitOut')}
 			>
-				<ellipse cx="12" cy="6" rx="7" ry="3" /><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6" /><path
-					d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"
-				/>
-			</svg>{me && me.debt > 0 ? `Owe ${me.debt}` : 'Loan'}
-		</button>
-		<button
-			class="tile"
-			disabled={!me}
-			onclick={() => act(me?.status === 'sitting_out' ? 'return' : 'sitOut')}
-		>
-			<svg
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2.2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-			>
-				<circle cx="12" cy="12" r="9" /><path d="M10 9v6M14 9v6" />
-			</svg>{me?.status === 'sitting_out' ? "I'm back" : 'Sit out'}
-		</button>
-		<button class="tile" onclick={() => (onclose(), onrules())}>
-			<svg
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2.2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-			>
-				<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z" /><path d="M8 7h6M8 11h6" />
-			</svg>Rules
-		</button>
-		<button class="tile" onclick={invite}>
-			<svg
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2.2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-			>
-				<path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5" />
-			</svg>Invite
-		</button>
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2.2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<circle cx="12" cy="12" r="9" /><path d="M10 9v6M14 9v6" />
+				</svg>{me?.status === 'sitting_out' ? "I'm back" : 'Sit out'}
+			</button>
+			<button class="tile" onclick={invite}>
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2.2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5" />
+				</svg>Invite
+			</button>
+		{/if}
 		<button class="tile red" onclick={leave}>
 			<svg
 				viewBox="0 0 24 24"
@@ -200,22 +214,26 @@
 		{/if}
 	{/if}
 
-	<label class="fx">
-		<input
-			type="checkbox"
-			checked={!sound.muted}
-			onchange={(e) => setMuted(!e.currentTarget.checked)}
-		/>
-		Sound effects
-	</label>
-	<label class="fx">
-		<input
-			type="checkbox"
-			checked={quality.low}
-			onchange={(e) => setLowEffects(e.currentTarget.checked)}
-		/>
-		Low effects (saves battery)
-	</label>
+	<div class="prefs">
+		<label class="pref">
+			<span>Sound effects</span>
+			<input
+				type="checkbox"
+				class="switch"
+				checked={!sound.muted}
+				onchange={(e) => setMuted(!e.currentTarget.checked)}
+			/>
+		</label>
+		<label class="pref">
+			<span>Low effects<small>Fewer animations, saves battery</small></span>
+			<input
+				type="checkbox"
+				class="switch"
+				checked={quality.low}
+				onchange={(e) => setLowEffects(e.currentTarget.checked)}
+			/>
+		</label>
+	</div>
 </div>
 
 <style>
@@ -322,12 +340,60 @@
 	.person.pick :global(.avatar) {
 		box-shadow: 0 0 0 3px #ffcf4a;
 	}
-	.fx {
+	.prefs {
+		margin-top: 14px;
+		border-radius: 18px;
+		background: rgba(255, 255, 255, 0.05);
+		border: 1.5px solid rgba(255, 255, 255, 0.08);
+	}
+	.pref {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		margin-top: 14px;
-		font: 800 12px var(--font-body);
-		color: rgba(255, 255, 255, 0.7);
+		gap: 12px;
+		padding: 12px 14px;
+	}
+	.pref + .pref {
+		border-top: 1px solid rgba(255, 255, 255, 0.06);
+	}
+	.pref span {
+		flex: 1;
+		font: 16px var(--font-chunky);
+		letter-spacing: 0.3px;
+		color: #fff;
+	}
+	.pref small {
+		display: block;
+		font: 700 11px var(--font-body);
+		letter-spacing: 0;
+		color: rgba(255, 255, 255, 0.55);
+	}
+	.switch {
+		appearance: none;
+		width: 50px;
+		height: 30px;
+		border-radius: 999px;
+		background: rgba(255, 255, 255, 0.15);
+		position: relative;
+		transition: background 0.2s;
+		flex: none;
+		margin: 0;
+	}
+	.switch::after {
+		content: '';
+		position: absolute;
+		left: 3px;
+		top: 3px;
+		width: 24px;
+		height: 24px;
+		border-radius: 50%;
+		background: #fff;
+		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+		transition: transform 0.2s;
+	}
+	.switch:checked {
+		background: #3fd68a;
+	}
+	.switch:checked::after {
+		transform: translateX(20px);
 	}
 </style>

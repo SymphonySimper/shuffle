@@ -125,7 +125,9 @@ try {
 	await alice.screenshot({ path: `${SHOTS}/5-showdown.png` });
 	await alice.getByRole('button', { name: 'Menu' }).click();
 	await alice.screenshot({ path: `${SHOTS}/6-menu.png` });
-	await alice.getByRole('button', { name: 'Rules' }).click();
+	await alice.keyboard.press('Escape');
+	await alice.mouse.click(20, 400);
+	await alice.getByRole('button', { name: 'How to play' }).click();
 	await alice.screenshot({ path: `${SHOTS}/7-rules.png` });
 
 	// Regression: an expired access token on reload must refresh, not hang on "Shuffling…".

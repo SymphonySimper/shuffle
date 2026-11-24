@@ -20,8 +20,7 @@
 		locked,
 		seedReady,
 		members,
-		me,
-		onrules
+		me
 	}: {
 		roomId: Id<'rooms'>;
 		code: string;
@@ -30,7 +29,6 @@
 		seedReady: boolean;
 		members: Member[];
 		me: { userId: string; seat: number | null; ready: boolean; isCreator: boolean };
-		onrules: (tab?: 'hands' | 'rules') => void;
 	} = $props();
 
 	const bySeat = $derived(new Map(members.filter((m) => m.seat !== null).map((m) => [m.seat!, m])));
@@ -51,6 +49,18 @@
 </script>
 
 <div class="lobby">
+	<div class="banner" class:go={seated.length >= 2 && notReady === 0}>
+		{#if seated.length < 2}
+			<b>WAITING FOR PLAYERS</b><span>Need at least two at the table</span>
+		{:else if notReady > 0}
+			<b>{seated.length - notReady} / {seated.length} READY</b>
+			<div class="pips">
+				{#each seated as m (m.userId)}<i class:on={m.ready}></i>{/each}
+			</div>
+		{:else}
+			<b>DEALING…</b><span>Everyone's in</span>
+		{/if}
+	</div>
 	<div class="mid">
 		<div class="table">
 			<div class="rail"></div>
@@ -91,51 +101,174 @@
 			{/each}
 		</div>
 
-		<div class="tools">
-			<button onclick={() => onrules('hands')}>Hands</button>
-			<button onclick={() => onrules('rules')}>Rules</button>
-			{#if me.isCreator}
-				<button onclick={() => call(api.rooms.setLock, { roomId, locked: !locked })}>
-					{locked ? 'Unlock' : 'Lock door'}
-				</button>
-			{/if}
-			{#if me.seat !== null}
-				<button onclick={() => call(api.rooms.standUp, { roomId })}>Stand up</button>
-			{/if}
-		</div>
 		{#if members.some((m) => m.seat === null)}
-			<p class="status">
-				Watching: {members
-					.filter((m) => m.seat === null)
-					.map((m) => m.name)
-					.join(', ')}
-			</p>
+			<div class="watchers" title="Watching">
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2.2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z" /><circle
+						cx="12"
+						cy="12"
+						r="3"
+					/>
+				</svg>
+				{#each members.filter((m) => m.seat === null).slice(0, 6) as m (m.userId)}
+					<span class="w">
+						<Avatar name={m.name} userId={m.userId} photo={m.avatar} size={26} />
+					</span>
+				{/each}
+				<small>watching</small>
+			</div>
 		{/if}
 	</div>
 	<div class="bottom">
 		{#if me.seat !== null}
-			<p class="status">
-				{seated.length < 2
-					? 'Need at least two players.'
-					: notReady > 0
-						? `Waiting on ${notReady} to get ready.`
-						: 'Dealing…'}
-			</p>
-			<button
-				class="readybtn"
-				class:on={me.ready}
-				disabled={!seedReady}
-				onclick={() => call(api.rooms.setReady, { roomId, ready: !me.ready })}
-			>
-				{!seedReady ? 'SHUFFLING…' : me.ready ? 'READY ✓' : "I'M READY"}
-			</button>
+			<div class="row">
+				<button
+					class="stand"
+					aria-label="Stand up"
+					onclick={() => call(api.rooms.standUp, { roomId })}
+				>
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2.4"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					>
+						<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3" />
+					</svg>
+					<span>STAND</span>
+				</button>
+				<button
+					class="readybtn"
+					class:on={me.ready}
+					disabled={!seedReady}
+					onclick={() => call(api.rooms.setReady, { roomId, ready: !me.ready })}
+				>
+					{!seedReady ? 'SHUFFLING…' : me.ready ? 'READY ✓' : "I'M READY"}
+				</button>
+			</div>
 		{:else}
-			<p class="status big">Tap a seat to play, or just watch.</p>
+			<p class="hint">Tap a <b>+</b> seat to play, or just watch.</p>
 		{/if}
 	</div>
 </div>
 
 <style>
+	.banner {
+		align-self: stretch;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		padding: 10px 14px;
+		border-radius: 18px;
+		background: rgba(24, 8, 30, 0.85);
+		border: 1.5px solid rgba(255, 207, 74, 0.45);
+		box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+	}
+	.banner.go {
+		border-color: #3fd68a;
+	}
+	.banner b {
+		font: 22px/1 var(--font-chunky);
+		letter-spacing: 1px;
+		color: #ffcf4a;
+	}
+	.banner.go b {
+		color: #7fe6b0;
+	}
+	.banner span {
+		font: 800 12px var(--font-body);
+		color: rgba(255, 255, 255, 0.65);
+	}
+	.pips {
+		display: flex;
+		gap: 6px;
+	}
+	.pips i {
+		width: 12px;
+		height: 12px;
+		border-radius: 50%;
+		background: rgba(255, 255, 255, 0.18);
+		border: 1.5px solid rgba(255, 255, 255, 0.25);
+	}
+	.pips i.on {
+		background: #3fd68a;
+		border-color: #a8f0c8;
+	}
+	.watchers {
+		display: flex;
+		align-items: center;
+		gap: 0;
+		padding: 5px 12px 5px 10px;
+		border-radius: 999px;
+		background: rgba(22, 8, 24, 0.75);
+		color: rgba(255, 255, 255, 0.7);
+	}
+	.watchers svg {
+		width: 18px;
+		height: 18px;
+		margin-right: 8px;
+	}
+	.watchers .w + .w {
+		margin-left: -7px;
+	}
+	.watchers :global(.avatar) {
+		border-width: 2px;
+		box-shadow: none;
+	}
+	.watchers small {
+		margin-left: 8px;
+		font: 800 12px var(--font-body);
+	}
+	.row {
+		align-self: stretch;
+		display: flex;
+		gap: 10px;
+	}
+	.row .readybtn {
+		flex: 1;
+	}
+	.stand {
+		width: 72px;
+		flex: none;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 2px;
+		border-radius: 18px;
+		color: #fff;
+		background: rgba(22, 8, 24, 0.85);
+		border: 1.5px solid rgba(255, 255, 255, 0.2);
+		box-shadow: 0 5px 0 rgba(0, 0, 0, 0.4);
+	}
+	.stand svg {
+		width: 22px;
+		height: 22px;
+	}
+	.stand span {
+		font: 12px var(--font-chunky);
+		letter-spacing: 0.6px;
+	}
+	.hint {
+		margin: 0 0 6px;
+		font: 18px var(--font-chunky);
+		letter-spacing: 0.3px;
+		color: #fff;
+		text-align: center;
+	}
+	.hint b {
+		color: #ffcf4a;
+	}
 	.mid {
 		flex: 1;
 		display: flex;
@@ -181,7 +314,7 @@
 	/* shrinks with the screen height so the lobby never scrolls */
 	.table {
 		position: relative;
-		height: clamp(240px, calc(100dvh - 320px), 440px);
+		height: clamp(230px, calc(100dvh - 336px), 440px);
 		aspect-ratio: 400 / 440;
 		max-width: 100%;
 		margin: 26px 0 6px;
@@ -224,7 +357,7 @@
 	}
 	.code b {
 		/* scales with the table, whose height follows the screen height */
-		font: clamp(19px, calc((100dvh - 320px) * 0.085), 38px) / 1 var(--font-chunky);
+		font: clamp(18px, calc((100dvh - 336px) * 0.085), 38px) / 1 var(--font-chunky);
 		letter-spacing: 0.16em;
 		margin-right: -0.16em;
 		color: #ffd76a;
@@ -327,30 +460,5 @@
 	}
 	.readybtn:disabled {
 		opacity: 0.6;
-	}
-	.status {
-		margin: 0;
-		font: 800 13px var(--font-body);
-		color: rgba(255, 246, 230, 0.75);
-		text-align: center;
-	}
-	.status.big {
-		font-size: 15px;
-	}
-	.tools {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: 8px;
-	}
-	.tools button {
-		padding: 9px 16px;
-		border-radius: 14px;
-		font: 15px var(--font-chunky);
-		letter-spacing: 0.3px;
-		color: #fff;
-		background: rgba(22, 8, 24, 0.8);
-		border: 1.5px solid rgba(255, 255, 255, 0.16);
-		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
 	}
 </style>
