@@ -95,6 +95,12 @@ async function looks(p: Player, when: string) {
 						`${sel} "${el.closest('[aria-label]')?.getAttribute('aria-label') ?? ''}" off screen`
 					);
 			}
+		const lineup = document.querySelector('.lineup');
+		const strip = document.querySelector('.dock .strip');
+		if (lineup && strip) {
+			const [a, b] = [lineup.getBoundingClientRect(), strip.getBoundingClientRect()];
+			if (a.bottom > b.top && a.top < b.bottom) out.push('the loan panel covers the showdown');
+		}
 		return out;
 	});
 	for (const f of found) report(`${p.name} (${p.device}) ${when}: ${f}`);
@@ -327,6 +333,7 @@ async function game(size: number) {
 			.isVisible()
 			.catch(() => false);
 		if (showdown) {
+			for (const p of players) await looks(p, `hand ${hand} showdown`);
 			await Promise.all(
 				players.map((p, i) =>
 					p.page.screenshot({ path: `${dir}/h${hand}-showdown-${i}-${p.device}.png` })

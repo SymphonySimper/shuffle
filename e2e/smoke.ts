@@ -45,7 +45,7 @@ try {
 
 	const others: Page[] = [];
 	for (const [name, device] of [
-		['Bob', 'older-android'],
+		['Bob', 'small-phone'],
 		['Cleo', 'tablet-landscape']
 	] as const) {
 		const p = await player(name, device);
@@ -72,7 +72,7 @@ try {
 	step('cards dealt');
 	await alice.waitForTimeout(2_500);
 	await alice.screenshot({ path: `${SHOTS}/2-table.png` });
-	await others[0]!.screenshot({ path: `${SHOTS}/2-table-older-android.png` });
+	await others[0]!.screenshot({ path: `${SHOTS}/2-table-small-phone.png` });
 	await others[1]!.screenshot({ path: `${SHOTS}/2-table-tablet-landscape.png` });
 
 	const zone = alice.getByRole('button', { name: 'Hold to see your cards' });
@@ -90,13 +90,30 @@ try {
 		for (const p of all) {
 			if (!(await p.locator('.me.turn').isVisible())) continue;
 			if (!usedTray) {
-				await p.getByRole('button', { name: 'Throw a 10' }).click();
-				await p.getByRole('button', { name: 'Take back a 10' }).waitFor({ timeout: 3_000 });
+				const five = p.locator('.tray .chip[aria-label="Throw a 5"]');
+				const owned = Number(await five.locator('em').innerText());
+				const at = (await five.boundingBox())!;
+				for (let i = 0; i < owned + 3; i++)
+					await p.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+				await p.waitForTimeout(1_200);
+				const backs = p.getByRole('button', { name: /^Take back/ });
+				const thrown = await backs.count();
+				if (thrown !== owned)
+					errors.push(`tapped a 5 ${owned + 3} times owning ${owned}: ${thrown} thrown`);
+				else step(`tapping a 5 more often than owned threw only the ${owned} owned`);
 				await p.screenshot({ path: `${SHOTS}/4-thrown.png` });
-				await p
-					.getByRole('button', { name: /^(BET|CALL)/ })
-					.first()
-					.click();
+				while (await backs.count()) {
+					await backs.last().click();
+					await p.waitForTimeout(300);
+				}
+
+				const ten = p.locator('.tray .chip[aria-label="Throw a 10"]');
+				await ten.click();
+				await p.locator('.dock .row1 button.call').click();
+				await p.waitForTimeout(1_500);
+				if (await p.getByRole('button', { name: /^Take back/ }).count())
+					errors.push('a chip thrown just before CHECK stayed on the table');
+				else step('a chip thrown just before CHECK did not stay behind');
 				usedTray = true;
 			} else {
 				const check = p.getByRole('button', { name: 'CHECK', exact: true });
@@ -138,6 +155,14 @@ try {
 	await alice.reload();
 	await alice.getByRole('button', { name: 'Menu' }).waitFor({ timeout: 15_000 });
 	step('an expired session refreshed on reload');
+
+	await alice.getByRole('button', { name: 'Menu' }).click();
+	await alice.locator('.tile', { hasText: 'Vote' }).click();
+	await alice.getByRole('button', { name: 'END', exact: true }).click();
+	await others[0]!.getByRole('button', { name: 'Vote yes' }).click({ timeout: 10_000 });
+	for (const p of all) await p.getByText('Game over').waitFor({ timeout: 15_000 });
+	await others[0]!.screenshot({ path: `${SHOTS}/8-results-small-phone.png` });
+	step('everyone, the 320px phone too, voted the game over and saw the results');
 } catch (e) {
 	errors.push(`test: ${(e as Error).message}`);
 } finally {
