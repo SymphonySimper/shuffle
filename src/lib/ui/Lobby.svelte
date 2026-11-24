@@ -156,7 +156,13 @@
 				</button>
 			</div>
 		{:else}
-			<p class="hint">Tap a <b>+</b> seat to play, or just watch.</p>
+			{#if seated.length >= MAX_SEATS}
+				<p class="hint">
+					Table's full. You're watching.<small>A seat opens when someone stands up.</small>
+				</p>
+			{:else}
+				<p class="hint">Tap a <b>+</b> seat to play, or just watch.</p>
+			{/if}
 		{/if}
 	</div>
 </div>
@@ -261,6 +267,13 @@
 		letter-spacing: 0.3px;
 		color: #fff;
 		text-align: center;
+	}
+	.hint small {
+		display: block;
+		margin-top: 4px;
+		font: 800 12px var(--font-body);
+		letter-spacing: 0;
+		color: rgba(255, 255, 255, 0.6);
 	}
 	.hint b {
 		color: #ffcf4a;
