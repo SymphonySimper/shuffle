@@ -11,6 +11,7 @@
 	import { setupTransitions } from '#lib/client/transition.svelte.ts';
 	import favicon from '#lib/assets/favicon.svg';
 	import Notice from '#lib/ui/kit/Notice.svelte';
+	import { MIN_SCREEN } from '#lib/ui/table/geometry.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -28,12 +29,25 @@
 	const ua = navigator.userAgent;
 	const inApp = detectInAppBrowser(ua);
 	const android = isAndroid(ua);
+	let screenW = $state(Infinity);
+	let screenH = $state(Infinity);
+	let typing = $state(false);
+	const isField = (t: EventTarget | null) =>
+		t instanceof HTMLElement && t.matches('input, textarea, [contenteditable]');
+	const tooSmall = $derived(screenW < MIN_SCREEN.width || (screenH < MIN_SCREEN.height && !typing));
 	let copied = $state(false);
 	async function copyLink() {
 		await navigator.clipboard?.writeText(location.href);
 		copied = true;
 	}
 </script>
+
+<svelte:window
+	bind:innerWidth={screenW}
+	bind:innerHeight={screenH}
+	onfocusin={(e) => (typing = isField(e.target))}
+	onfocusout={() => (typing = false)}
+/>
 
 <svelte:head>
 	<title>shuffle</title>
@@ -57,6 +71,12 @@
 			{copied ? 'LINK COPIED' : 'COPY LINK'}
 		</button>
 	</Notice>
+{:else if tooSmall}
+	<Notice
+		face="meh"
+		title="Not enough room"
+		text="The table doesn't fit on a screen this small. Turn your phone upright, or make the window bigger."
+	/>
 {:else if outdated.value}
 	<Notice face="happy" title="{DEALER_NAME} got new cards" text="A new version is out.">
 		<button class="btn-brass" onclick={() => location.reload()}>TAP TO RELOAD</button>

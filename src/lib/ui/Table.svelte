@@ -103,27 +103,15 @@
 		return () => clearInterval(t);
 	});
 
-	let wrapW = $state(STAGE_W);
-	let wrapH = $state(STAGE_H);
 	let boxW = $state(STAGE_W);
 	let boxH = $state(STAGE_H);
 	const stageH = $derived(me ? STAGE_H : STAGE_H + 64);
-	const fit = (w: number, h: number) => Math.min(w / STAGE_W, h / stageH);
-	const DOCK_H = 170;
-	const DOCK_W = 340;
-	const SIDE_GAP = 24;
-	const HAND_REACH = HAND[1] + HAND_FAN[0].y + 12 - STAGE_H;
-	const sideScale = $derived(
-		Math.min((wrapW - DOCK_W - SIDE_GAP) / STAGE_W, wrapH / (stageH + HAND_REACH))
-	);
-	const SIDE_PAYS = 1.4;
-	const side = $derived(!!me && sideScale > SIDE_PAYS * fit(wrapW, wrapH - DOCK_H));
-	const scale = $derived(side ? sideScale : fit(boxW, boxH));
+	const scale = $derived(Math.min(boxW / STAGE_W, boxH / stageH));
 	const offX = $derived((boxW - STAGE_W * scale) / 2);
+	const offY = $derived(boxH - stageH * scale);
 	$effect(() => {
-		width = STAGE_W * scale + (side ? SIDE_GAP + DOCK_W : 0);
+		width = STAGE_W * scale;
 	});
-	const offY = $derived(side ? (boxH - (stageH + HAND_REACH) * scale) / 2 : boxH - stageH * scale);
 	let stageEl = $state<HTMLElement>();
 	function toScreen([x, y]: Pt): Pt {
 		const r = stageEl!.getBoundingClientRect();
@@ -133,7 +121,7 @@
 	let myFace = $state<HTMLElement>();
 	let myAvatar = $state<Pt>([36, STAGE_H + 60]);
 	$effect(() => {
-		void [boxW, boxH, side];
+		void [boxW, boxH];
 		const frame = requestAnimationFrame(() => {
 			if (!myFace || !stageEl) return;
 			const a = myFace.getBoundingClientRect();
@@ -1103,22 +1091,8 @@
 	const tableStyle = `top:${TABLE_TOP}px;width:${TW}px;height:${TH}px;margin:${-TH / 2}px 0 0 ${-TW / 2}px;transform:rotateX(${TILT_DEG}deg)`;
 </script>
 
-<div
-	class="wrap"
-	class:side
-	class:low-effects={quality.low}
-	style:view-transition-name="felt"
-	style:--dock-w="{DOCK_W}px"
-	style:--side-gap="{SIDE_GAP}px"
-	bind:clientWidth={wrapW}
-	bind:clientHeight={wrapH}
->
-	<div
-		class="box"
-		style:flex={side ? `0 0 ${STAGE_W * sideScale}px` : null}
-		bind:clientWidth={boxW}
-		bind:clientHeight={boxH}
-	>
+<div class="wrap" class:low-effects={quality.low} style:view-transition-name="felt">
+	<div class="box" bind:clientWidth={boxW} bind:clientHeight={boxH}>
 		<div
 			class="stage"
 			bind:this={stageEl}
@@ -1527,7 +1501,6 @@
 			{send}
 			onemote={(emote) => call(api.social.emote, { roomId, emote })}
 			emote={myBubble ? { id: String(myBubble.id), char: EMOJI[myBubble.emote] ?? '' } : null}
-			{side}
 			button={!!me && buttonHolder?.userId === me.userId}
 			bind:face={myFace}
 		/>
@@ -1557,20 +1530,11 @@
 		display: flex;
 		flex-direction: column;
 	}
-	.wrap.side {
-		flex-direction: row;
-		align-items: flex-end;
-		justify-content: center;
-		gap: var(--side-gap);
-	}
 	.box {
 		position: relative;
 		flex: 1;
 		min-width: 0;
 		min-height: 0;
-	}
-	.side .box {
-		align-self: stretch;
 	}
 	.stage {
 		position: absolute;

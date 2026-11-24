@@ -28,7 +28,6 @@
 		send,
 		onemote,
 		emote = null,
-		side = false,
 		button = false,
 		face = $bindable()
 	}: {
@@ -44,7 +43,6 @@
 		send: (intent: Intent) => Promise<void>;
 		onemote: (emote: string) => void;
 		emote?: { id: string; char: string } | null;
-		side?: boolean;
 		button?: boolean;
 		face?: HTMLElement;
 	} = $props();
@@ -133,7 +131,7 @@
 	let picking = $state(false);
 </script>
 
-<div class="dock" class:side class:waiting={!legal} class:out={me.folded || me.status !== 'active'}>
+<div class="dock" class:waiting={!legal} class:out={me.folded || me.status !== 'active'}>
 	{#if raising && legal}
 		<div
 			class="strip"
@@ -358,15 +356,6 @@
 		max-width: var(--sheet);
 		margin-inline: auto;
 		padding: 18px 10px calc(22px + env(safe-area-inset-bottom));
-	}
-	.dock.side {
-		flex: none;
-		width: var(--dock-w);
-		margin: 0;
-		padding-top: 10px;
-	}
-	.dock.side::before {
-		display: none;
 	}
 	.dock::before {
 		content: '';

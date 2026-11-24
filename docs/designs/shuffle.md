@@ -76,9 +76,11 @@ Two constraints shape the solution:
     room's settings, opening without blocking play.
 11. **Results kept**: every finished game stores a per-player summary and the
     dealer's result, for a later leaderboard.
-12. **Fits any screen**: every screen works from a 320 px wide phone to a
-    desktop, upright or sideways, and nothing scrolls sideways. Sizes come
-    from layout and measurement, never from one device's dimensions.
+12. **One layout, any phone**: every screen works from a 320 px wide phone to
+    a desktop with the same layout, and nothing scrolls sideways. Sizes come
+    from layout and measurement, never from one device's dimensions. Screens
+    too short for the table (a phone held sideways) get a "Not enough room"
+    notice rather than a second layout.
 
 ## Non-Goals
 
@@ -361,9 +363,8 @@ than 2 hours, in case a scheduled job was lost.
 *   **Layout**: portrait first; your seat at the bottom with large cards and
     the action bar; opponents as compact pills (avatar, stack, status, debt,
     "waiting 2m 10s" on their turn). The table is drawn on a fixed logical
-    stage (`table/geometry.ts`) scaled to fit whatever space it gets; the
-    action bar sits under it, or beside it when that gives a bigger table
-    (phones held sideways, tablets, laptops). Pages are one centred column
+    stage (`table/geometry.ts`) scaled to fit whatever space it gets, with
+    the action bar under it, on every device. Pages are one centred column
     (`--column`), sheets `--sheet` wide (`layout.css`).
 *   **Join codes**: 5 characters from `23456789ABCDEFGHJKMNPQRSTVWXYZ`.
 *   **In-app browsers**: Instagram, Facebook, Messenger, LINE, Snapchat and

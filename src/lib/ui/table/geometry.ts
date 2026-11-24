@@ -228,4 +228,12 @@ export const HAND_FAN: [HeldCard, HeldCard] = [
 	{ x: 22, y: 28, rot: 7 }
 ];
 
+const TOP_BAR_H = 56;
+const DOCK_H = 170;
+const MIN_SCALE = 0.48;
+export const MIN_SCREEN = {
+	width: 320,
+	height: Math.ceil(TOP_BAR_H + DOCK_H + STAGE_H * MIN_SCALE)
+};
+
 export const clampX = (x: number, half = 62) => Math.min(STAGE_W - half, Math.max(half, x));

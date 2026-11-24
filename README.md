@@ -43,7 +43,7 @@ just dev          # Vite + your cloud Convex dev deployment (needs `convex login
 room links show a "Local dev sign-in" box: type any name to get a player. It
 works only against a local backend; cloud deployments refuse it. Open several
 browser profiles (or private windows) to seat several players. The headless
-test plays three players (a phone, an older Android, a tablet held sideways)
+test plays three players (a phone, an older Android, a tablet)
 through a hand and saves screenshots to
 `e2e/shots/`.
 

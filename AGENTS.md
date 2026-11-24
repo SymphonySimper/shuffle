@@ -11,8 +11,8 @@ for how the game, the dealer and the backend are meant to work.
 - UI change: see it, don't assume it. Run `just dev-local` and screenshot the
   changed screen in headless Chromium (`playwright-core` with the system
   `chromium`) at phone size (390 x 844), zoomed in on what changed, and run
-  `just sizes` (every size in `e2e/devices.ts`, 320 px phones to desktop,
-  upright and sideways; it fails if a page scrolls sideways). Check its
+  `just sizes` (every size in `e2e/devices.ts`, 320 px phones to desktop;
+  it fails if a page scrolls sideways). Check its
   rare states too: error, empty, signed out, low effects. Dev pages show parts
   on their own: `/dev/table`, `/dev/loading`, `/dev/error`, `/dev/results`,
   `/dev/votes` (each file's top comment lists its options).
@@ -30,6 +30,10 @@ scaled to fit (`table/geometry.ts`), positions outside it are measured from
 the DOM, and widths come from `--column` / `--sheet` / `--gutter` in
 `layout.css`. Text and buttons shrink with `clamp()` rather than wrap or
 overflow.
+
+Every device gets the same layout: no sideways or tablet variants. A screen
+smaller than `MIN_SCREEN` (`table/geometry.ts`, about a phone held sideways)
+gets the "Not enough room" notice from the root layout instead.
 
 ## The look (`tests/design.test.ts`)
 
