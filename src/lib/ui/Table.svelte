@@ -1452,10 +1452,10 @@
 				{#if buttonHolder}
 					{@const mine = buttonHolder.userId === me?.userId}
 					{@const [bx, by] = mine ? HAND : avatarAt(buttonHolder.userId)}
-					<!-- on the button holder's tile, on the side towards the table (right of your hand) -->
+					<!-- on the button holder's tile, on the side towards the table (left of your hand) -->
 					<div
 						class="dealerbtn"
-						style:transform="translate({mine ? bx + 86 : bx - sideOf(buttonHolder.userId) * 30}px, {mine
+						style:transform="translate({mine ? bx - 94 : bx - sideOf(buttonHolder.userId) * 30}px, {mine
 							? by - 26
 							: by - 36}px)"
 					>

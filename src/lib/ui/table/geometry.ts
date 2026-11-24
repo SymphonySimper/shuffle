@@ -274,7 +274,7 @@ export const MY_BET: Pt = [160, 446];
 // ---- cards held in hand ------------------------------------------------------------
 // Once dealt, everyone picks their two cards up off the felt. Opponents hold
 // theirs behind their tile, peeking over its outer top corner; yours are held
-// at the bottom left, above the dock. A card is placed by its bottom centre and
+// at the bottom right, above the dock. A card is placed by its bottom centre and
 // turns about that point, so the pair fans out at the top like a real hand.
 
 /** A held card: bottom centre (stage px, from the anchor) and turn (degrees). */
@@ -297,8 +297,8 @@ export function heldFan(side: -1 | 1): [HeldCard, HeldCard] {
 		{ x: x + 4, y: -19, rot: lean + 11 }
 	];
 }
-/** Your hand: anchor (stage px), card width, and the pair from the anchor. Held at the bottom left. */
-export const HAND: Pt = [112, 640];
+/** Your hand: anchor (stage px), card width, and the pair from the anchor. Held at the bottom right. */
+export const HAND: Pt = [300, 640];
 export const HAND_W = 64;
 export const HAND_FAN: [HeldCard, HeldCard] = [
 	{ x: -26, y: 32, rot: -9 },
