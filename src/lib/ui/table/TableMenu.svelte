@@ -4,9 +4,8 @@
 	import { api } from '#convex/_generated/api.js';
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import { call } from '#lib/client/call.svelte.ts';
-	import { quality, setLowEffects } from '#lib/client/quality.svelte.ts';
-	import { setMuted, sound } from '#lib/client/sound.svelte.ts';
 	import { SKIP_WAIT_MS, type PublicView } from '#lib/rules/client.ts';
+	import MenuSheet from '../kit/MenuSheet.svelte';
 	import Avatar from './Avatar.svelte';
 
 	let {
@@ -87,9 +86,7 @@
 	}
 </script>
 
-<div class="scrim" role="presentation" onclick={onclose}></div>
-<div class="menu" role="dialog" aria-label="Table menu">
-	<div class="grab"></div>
+<MenuSheet label="Table menu" {onclose}>
 	<div class="grid">
 		{#if inLobby}
 			{#if isCreator}
@@ -213,88 +210,9 @@
 			</div>
 		{/if}
 	{/if}
-
-	<div class="prefs">
-		<label class="pref">
-			<span>Sound effects</span>
-			<input
-				type="checkbox"
-				class="switch"
-				checked={!sound.muted}
-				onchange={(e) => setMuted(!e.currentTarget.checked)}
-			/>
-		</label>
-		<label class="pref">
-			<span>Low effects<small>Fewer animations, saves battery</small></span>
-			<input
-				type="checkbox"
-				class="switch"
-				checked={quality.low}
-				onchange={(e) => setLowEffects(e.currentTarget.checked)}
-			/>
-		</label>
-	</div>
-</div>
+</MenuSheet>
 
 <style>
-	.scrim {
-		position: fixed;
-		inset: 0;
-		background: rgba(8, 2, 12, 0.55);
-		z-index: 40;
-	}
-	.menu {
-		position: fixed;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		max-width: 480px;
-		margin: 0 auto;
-		padding: 10px 14px calc(18px + env(safe-area-inset-bottom));
-		border-radius: 24px 24px 0 0;
-		background: #1e0a26;
-		z-index: 41;
-		color: #fff;
-	}
-	.grab {
-		width: 44px;
-		height: 5px;
-		border-radius: 3px;
-		background: rgba(255, 255, 255, 0.25);
-		margin: 0 auto 14px;
-	}
-	.grid {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 10px;
-	}
-	.tile {
-		height: 84px;
-		border-radius: 18px;
-		background: rgba(255, 255, 255, 0.07);
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 7px;
-		color: #fff;
-		font: 800 13px var(--font-body);
-	}
-	.tile svg {
-		width: 28px;
-		height: 28px;
-	}
-	.tile.on {
-		background: rgba(255, 207, 74, 0.16);
-		color: #ffcf4a;
-	}
-	.tile.red {
-		color: #ff8a96;
-		background: rgba(216, 31, 54, 0.14);
-	}
-	.tile:disabled {
-		opacity: 0.35;
-	}
 	.sub {
 		margin-top: 12px;
 		display: grid;
@@ -335,61 +253,5 @@
 	}
 	.person.pick :global(.avatar) {
 		box-shadow: 0 0 0 3px #ffcf4a;
-	}
-	/* each setting is its own rounded row, separated by a gap rather than a line */
-	.prefs {
-		margin-top: 14px;
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-	}
-	.pref {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		padding: 12px 14px;
-		border-radius: 16px;
-		background: rgba(255, 255, 255, 0.06);
-	}
-	.pref span {
-		flex: 1;
-		font: 16px var(--font-chunky);
-		letter-spacing: 0.3px;
-		color: #fff;
-	}
-	.pref small {
-		display: block;
-		font: 700 11px var(--font-body);
-		letter-spacing: 0;
-		color: rgba(255, 255, 255, 0.55);
-	}
-	.switch {
-		appearance: none;
-		width: 50px;
-		height: 30px;
-		border-radius: 999px;
-		background: rgba(255, 255, 255, 0.15);
-		position: relative;
-		transition: background 0.2s;
-		flex: none;
-		margin: 0;
-	}
-	.switch::after {
-		content: '';
-		position: absolute;
-		left: 3px;
-		top: 3px;
-		width: 24px;
-		height: 24px;
-		border-radius: 50%;
-		background: #fff;
-		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
-		transition: transform 0.2s;
-	}
-	.switch:checked {
-		background: #3fd68a;
-	}
-	.switch:checked::after {
-		transform: translateX(20px);
 	}
 </style>

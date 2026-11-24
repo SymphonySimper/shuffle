@@ -7,6 +7,7 @@
 	import { felt, knownRooms, ready } from '#lib/client/transition.svelte.ts';
 	import { CODE_LENGTH, isValidCode, normalizeCode } from '#lib/rules/client.ts';
 	import DevLogin from '#lib/ui/DevLogin.svelte';
+	import MenuSheet from '#lib/ui/kit/MenuSheet.svelte';
 	import TrayChip from '#lib/ui/kit/TrayChip.svelte';
 	import Avatar from '#lib/ui/table/Avatar.svelte';
 	import PCard from '#lib/ui/table/PCard.svelte';
@@ -50,7 +51,7 @@
 				<Avatar name={me.data.name} userId={me.data.userId} photo={me.data.avatar} size={40} />
 				<div class="hello"><small>{greeting},</small><b>{me.data.name}</b></div>
 			{/if}
-			<button class="ib" aria-label="Menu" onclick={() => (menu = !menu)}>
+			<button class="ib" aria-label="Menu" onclick={() => (menu = true)}>
 				<svg
 					viewBox="0 0 24 24"
 					fill="none"
@@ -62,13 +63,38 @@
 				</svg>
 			</button>
 			{#if menu}
-				<div class="scrim" role="presentation" onclick={() => (menu = false)}></div>
-				<nav class="pop">
-					<a href="/privacy">Privacy</a>
-					{#if auth.isAuthenticated}
-						<button onclick={() => ((menu = false), auth.signOut())}>Sign out</button>
-					{/if}
-				</nav>
+				<MenuSheet label="Menu" onclose={() => (menu = false)}>
+					<div class="grid">
+						<a class="tile" href="/privacy">
+							<svg
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2.2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							>
+								<path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6z" /><path
+									d="M9 12l2 2 4-4"
+								/>
+							</svg>Privacy
+						</a>
+						{#if auth.isAuthenticated}
+							<button class="tile red" onclick={() => ((menu = false), auth.signOut())}>
+								<svg
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2.2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+								>
+									<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3" />
+								</svg>Sign out
+							</button>
+						{/if}
+					</div>
+				</MenuSheet>
 			{/if}
 		</header>
 
@@ -299,40 +325,6 @@
 	.ib svg {
 		width: 20px;
 		height: 20px;
-	}
-	.scrim {
-		position: fixed;
-		inset: 0;
-		z-index: 30;
-	}
-	.pop {
-		position: absolute;
-		right: 0;
-		top: 50px;
-		z-index: 31;
-		min-width: 160px;
-		display: flex;
-		flex-direction: column;
-		padding: 6px;
-		border-radius: 16px;
-		background: rgba(24, 8, 30, 0.97);
-		box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-	}
-	.pop a,
-	.pop button {
-		padding: 10px 12px;
-		border-radius: 10px;
-		text-align: left;
-		font: 16px var(--font-chunky);
-		letter-spacing: 0.3px;
-		color: #fff;
-		background: none;
-		border: 0;
-		text-decoration: none;
-	}
-	.pop a:hover,
-	.pop button:hover {
-		background: rgba(255, 255, 255, 0.08);
 	}
 	.center {
 		flex: 1;
