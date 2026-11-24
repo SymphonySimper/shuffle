@@ -1,0 +1,201 @@
+<!--
+	The dealer: a walnut-and-brass TV with rabbit-ear antennas and a bow tie,
+	floating over the far end of the table. Its screen is a 15 x 9 dot matrix
+	showing the dealer's face. It bobs, leans towards whatever it is doing,
+	recoils when it fires its beam and flashes when it takes something in;
+	all of that comes from `dealer.pose`, written here every frame.
+	Drawn in stage pixels (the TV is centred on TV_PIVOT).
+-->
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import type { Dealer } from './dealer.svelte';
+	import { FACE_H, FACE_W, litDots } from './faces';
+
+	let { dealer }: { dealer: Dealer } = $props();
+
+	// The art is drawn round (200, 162); it is moved onto TV_PIVOT (206, 102).
+	const PX = 200;
+	const PY = 162;
+	const SCR: [number, number] = [200, 160];
+	const P = 3.7;
+	const dot = (x: number, y: number) => [SCR[0] - 7 * P + x * P, SCR[1] - 4 * P + y * P] as const;
+	const all = Array.from({ length: FACE_W * FACE_H }, (_, i) =>
+		dot(i % FACE_W, Math.floor(i / FACE_W))
+	);
+	const lit = $derived(litDots(dealer.face).map(([x, y]) => dot(x, y)));
+
+	let body = $state<SVGGElement>();
+	let antL = $state<SVGGElement>();
+	let antR = $state<SVGGElement>();
+	let tip = $state<SVGCircleElement>();
+	let glow = $state<SVGRectElement>();
+	let shadow = $state<SVGEllipseElement>();
+
+	onMount(() =>
+		dealer.onFrame(() => {
+			const p = dealer.pose;
+			const bob = dealer.calm ? 0 : p.bob;
+			const sway = dealer.calm ? 0 : p.sway;
+			body?.setAttribute(
+				'transform',
+				`translate(${p.dx.toFixed(2)} ${bob.toFixed(2)}) rotate(${p.tilt.toFixed(2)} ${PX} ${PY}) translate(200 194) scale(${(2 - p.sq).toFixed(3)} ${p.sq.toFixed(3)}) translate(-200 -194)`
+			);
+			antL?.setAttribute('transform', `rotate(${(p.antL + sway).toFixed(2)} 186 134)`);
+			antR?.setAttribute('transform', `rotate(${(p.antR - sway).toFixed(2)} 214 134)`);
+			tip?.setAttribute('opacity', p.tip.toFixed(3));
+			glow?.setAttribute('opacity', p.flash.toFixed(3));
+			shadow?.setAttribute('rx', (24 * (1 + bob / 14)).toFixed(1));
+			shadow?.setAttribute('cx', (200 + p.dx + p.tilt * 0.8).toFixed(1));
+		})
+	);
+</script>
+
+<svg class="tv" viewBox="0 0 412 200" aria-hidden="true">
+	<defs>
+		<linearGradient id="tv-wood" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#8a5130" />
+			<stop offset=".5" stop-color="#5e3119" />
+			<stop offset="1" stop-color="#3a1c0c" />
+		</linearGradient>
+		<linearGradient id="tv-brass" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#ffe9a0" />
+			<stop offset=".5" stop-color="#d9a234" />
+			<stop offset="1" stop-color="#8f5d0e" />
+		</linearGradient>
+		<linearGradient id="tv-glass" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#1a1424" />
+			<stop offset="1" stop-color="#07050b" />
+		</linearGradient>
+		<filter id="tv-led" x="-30%" y="-30%" width="160%" height="160%">
+			<feGaussianBlur stdDeviation="1.1" result="b" />
+			<feMerge>
+				<feMergeNode in="b" /><feMergeNode in="b" /><feMergeNode in="SourceGraphic" />
+			</feMerge>
+		</filter>
+		<filter id="tv-blur" x="-50%" y="-50%" width="200%" height="200%">
+			<feGaussianBlur stdDeviation="2.4" />
+		</filter>
+		<filter id="tv-drop" x="-30%" y="-30%" width="160%" height="160%">
+			<feDropShadow dx="0" dy="1.6" stdDeviation="1.2" flood-color="#0a0212" flood-opacity=".45" />
+		</filter>
+	</defs>
+	<g transform="translate(6 -60)">
+		<!-- its shadow on the felt, under the rail -->
+		<ellipse
+			bind:this={shadow}
+			cx="200"
+			cy="236"
+			rx="24"
+			ry="4"
+			fill="#05010a"
+			opacity=".22"
+			filter="url(#tv-blur)"
+		/>
+		<g bind:this={body}>
+			<g bind:this={antL}>
+				<path
+					d="M186 134 L176 114"
+					stroke="url(#tv-brass)"
+					stroke-width="2"
+					stroke-linecap="round"
+				/>
+				<circle cx="176" cy="114" r="3.2" fill="url(#tv-brass)" />
+				<circle
+					bind:this={tip}
+					cx="176"
+					cy="114"
+					r="7"
+					fill="#ffc54a"
+					opacity="0"
+					filter="url(#tv-blur)"
+				/>
+			</g>
+			<g bind:this={antR}>
+				<path
+					d="M214 134 L226 110"
+					stroke="url(#tv-brass)"
+					stroke-width="2"
+					stroke-linecap="round"
+				/>
+				<circle cx="226" cy="110" r="3.2" fill="#ff5a6e" />
+				<circle cx="226" cy="110" r="6" fill="#ff5a6e" opacity=".35" filter="url(#tv-blur)" />
+			</g>
+			<g filter="url(#tv-drop)">
+				<rect x="156" y="130" width="88" height="64" rx="14" fill="url(#tv-wood)" />
+				<path
+					d="M170 131 H230"
+					stroke="#b47a4c"
+					stroke-width="1.4"
+					opacity=".6"
+					stroke-linecap="round"
+				/>
+				<rect
+					x="161"
+					y="135"
+					width="78"
+					height="52"
+					rx="10"
+					fill="none"
+					stroke="url(#tv-brass)"
+					stroke-width="2.4"
+				/>
+			</g>
+			<rect x="164" y="138" width="72" height="46" rx="8" fill="url(#tv-glass)" />
+			<rect
+				bind:this={glow}
+				x="164"
+				y="138"
+				width="72"
+				height="46"
+				rx="8"
+				fill="#ffbf3c"
+				opacity="0"
+			/>
+			<g fill="#ffbf3c" opacity=".09">
+				{#each all as [x, y], i (i)}<circle cx={x} cy={y} r={P * 0.38} />{/each}
+			</g>
+			<g fill="#ffbf3c" filter="url(#tv-led)">
+				{#each lit as [x, y], i (i)}<circle cx={x} cy={y} r={P * 0.43} />{/each}
+			</g>
+			<path
+				d="M172 140 H208.6 Q192.8 153.6 166 159.2 V146 Q166 140 172 140 Z"
+				fill="#fff"
+				opacity=".07"
+			/>
+			<rect x="186" y="188.5" width="28" height="3.4" rx="1.7" fill="url(#tv-brass)" />
+			<g transform="translate(200 201) scale(.95)">
+				<path d="M-2.5 0 Q-9 -7 -15 -6 Q-17.5 0 -15 6 Q-9 7 -2.5 0 Z" fill="#120d18" />
+				<path d="M2.5 0 Q9 -7 15 -6 Q17.5 0 15 6 Q9 7 2.5 0 Z" fill="#120d18" />
+				<path
+					d="M-12.5 -3.4 Q-8 -4.4 -4 -1.4 M12.5 -3.4 Q8 -4.4 4 -1.4"
+					stroke="#4d4366"
+					stroke-width="1.1"
+					fill="none"
+					stroke-linecap="round"
+				/>
+				<rect
+					x="-3.6"
+					y="-4"
+					width="7.2"
+					height="8"
+					rx="2.6"
+					fill="#120d18"
+					stroke="#4d4366"
+					stroke-width=".6"
+				/>
+			</g>
+		</g>
+	</g>
+</svg>
+
+<style>
+	.tv {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 412px;
+		height: 200px;
+		overflow: visible;
+		pointer-events: none !important;
+	}
+</style>

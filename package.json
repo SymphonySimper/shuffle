@@ -31,7 +31,8 @@
 		"@noble/hashes": "2.4.0",
 		"canvas-confetti": "1.9.4",
 		"convex": "1.51.0",
-		"convex-svelte": "0.15.1"
+		"convex-svelte": "0.15.1",
+		"gsap": "3.13.0"
 	},
 	"devDependencies": {
 		"@edge-runtime/vm": "5.0.0",

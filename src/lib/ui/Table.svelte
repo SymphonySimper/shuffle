@@ -6,7 +6,8 @@
 -->
 <script lang="ts">
 	import { useQuery } from 'convex-svelte';
-	import { untrack } from 'svelte';
+	import { gsap } from 'gsap';
+	import { onMount, untrack } from 'svelte';
 	import { api } from '#convex/_generated/api.js';
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import { call } from '#lib/client/call.svelte.ts';
@@ -25,10 +26,11 @@
 		type PublicView,
 		type SeatView
 	} from '#lib/rules/client.ts';
+	import BeamLayer from './table/BeamLayer.svelte';
+	import Carry from './table/Carry.svelte';
 	import ChipPile from './table/ChipPile.svelte';
-	import Crow from './table/Crow.svelte';
-	import Crowlet from './table/Crowlet.svelte';
 	import { chipList, CHIP_COLOR, looksLike, pilesAround, seeded } from './table/chips';
+	import { Dealer } from './table/dealer.svelte';
 	import Dock from './table/Dock.svelte';
 	import {
 		BOARD,
@@ -64,8 +66,9 @@
 	} from './table/geometry';
 	import PCard from './table/PCard.svelte';
 	import Fire from './table/Fire.svelte';
-	import Pickup, { type Lying } from './table/Pickup.svelte';
+	import Pickup, { PICK_PATH, type Lying } from './table/Pickup.svelte';
 	import SeatTile from './table/SeatTile.svelte';
+	import Tv from './table/Tv.svelte';
 
 	let {
 		roomId,
@@ -163,12 +166,12 @@
 			.filter((p) => p.streetBet > 0 && p.seat !== null)
 			.map((p) => ({ userId: p.userId, amount: p.streetBet, at: betSpot(p.userId) }))
 	);
-	// The dealer's little crows carry chips about, so what's on the felt lags the
-	// server a little: bets stay put until a crow picks them up, and the pot only
-	// grows as each crow drops its chips (or shrinks as winnings are carried off).
+	// The dealer's beam carries chips about, so what's on the felt lags the server a
+	// little: bets stay put until the beam picks them up, and the pot only grows as
+	// each lot lands (or shrinks as winnings are carried off).
 	let held = $state<{ key: number; userId: string; amount: number; at: Pt }[]>([]);
 	let inbound = $state(0);
-	/** Winnings waiting in the pot for a crow to carry them off (null: none). */
+	/** Winnings waiting in the pot for the beam to carry them off (null: none). */
 	let potHold = $state<number | null>(null);
 	const middle = $derived(Math.max(0, (potHold ?? view.potValue - streetBets) - inbound));
 	const potPiles = $derived(pilesAround(looksLike(middle), POT_PILE, view.handNo));
@@ -307,40 +310,35 @@
 	const SHUFFLE_MS = quality.low ? 300 : 950;
 	const DEAL_GAP = quality.low ? 60 : 110;
 	let shuffling = $state(false);
-	// ---- the crow dealer ----
-	/** Goes up once per card dealt: the crow's wing flicks. */
-	let crowFlicks = $state(0);
-	/** Whoever the crow is dealing to right now (it looks at them). */
-	let dealtTo = $state<string | null>(null);
-	const CROW_RAIL = project(DECK[0], -24);
-	const crowFacing = $derived.by((): 'left' | 'right' => {
-		const who = dealtTo ?? view.toAct;
-		if (!who || who === me?.userId) return 'left';
-		return avatarAt(who)[0] > CROW_RAIL[0] + 4 ? 'right' : 'left';
+	// ---- the dealer: a floating TV that does everything with a beam ----
+	const dealer = new Dealer(() => quality.low);
+	onMount(() => dealer.start());
+	/** Card backs, for things crumbling into the dealer's screen. */
+	const BACKS = ['#2a3f9a', '#16225a', '#fff6e6', '#ffcf4a'];
+	// Between jobs it turns to whoever is acting.
+	$effect(() => {
+		const who = view.toAct;
+		untrack(() => {
+			if (dealer.busy) return;
+			if (!who) dealer.rest();
+			else dealer.look(who === me?.userId ? HAND[0] : avatarAt(who)[0]);
+		});
 	});
-	// ---- the little crows ----
-	interface CrowJob {
+	// ---- chips carried by the beam ----
+	interface CarryJob {
 		id: number;
-		from: Pt;
 		pick: Pt;
 		drop: Pt;
-		exit: Pt;
 		chip: number;
 		delay: number;
 		onpick?: () => void;
 		ondrop?: () => void;
 	}
-	let crowlets = $state<CrowJob[]>([]);
-	let crowsBusyUntil = 0;
-	/** They come from (and go back to) just behind the dealer's shoulders. */
-	/** They fly in from off screen, either side, and leave the same way (never via the dealer). */
-	const perch = (_i: number): Pt => [
-		Math.random() < 0.5 ? -40 : STAGE_W + 40,
-		60 + Math.random() * 360
-	];
+	let carries = $state<CarryJob[]>([]);
+	let carryBusyUntil = 0;
 	const topChip = (amount: number) => looksLike(amount).at(-1) ?? 5;
 	const flat = (u: number, v: number): Pt => project(u, v).slice(0, 2) as Pt;
-	// When a street ends every bet vanishes from the view at once: send a crow for each.
+	// When a street ends every bet vanishes from the view at once: the beam sweeps each in.
 	let lastBets = new Map<string, { amount: number; at: Pt }>();
 	let lastHand = -1;
 	$effect(() => {
@@ -359,13 +357,11 @@
 				const key = nextId++;
 				held.push({ key, userId, amount: b.amount, at: b.at });
 				inbound += b.amount;
-				const delay = i * 150;
-				crowlets.push({
+				const delay = i * 220;
+				carries.push({
 					id: nextId++,
-					from: perch(i),
 					pick: flat(...b.at),
 					drop: flat(POT_PILE[0] + ((i % 3) - 1) * 14, POT_PILE[1] + 6),
-					exit: perch(i + 1),
 					chip: topChip(b.amount),
 					delay,
 					onpick: () => (held = held.filter((h) => h.key !== key)),
@@ -374,12 +370,12 @@
 						play('bet', { volume: 0.35 });
 					}
 				});
-				crowsBusyUntil = Date.now() + delay + 1400;
+				carryBusyUntil = Date.now() + delay + 1400;
 				i++;
 			}
 		});
 	});
-	/** Winnings: a crow carries them from the pot to the winner (to your tray, for you). */
+	/** Winnings: the beam carries them from the pot to the winner (to your tray, for you). */
 	function deliver(to: string, chips: Chips) {
 		const amount = chips.reduce((s, n, i) => s + n * DENOMS[i]!, 0);
 		const dest: Pt | null =
@@ -390,17 +386,15 @@
 					: null;
 		if (!dest || !amount) return false;
 		potHold = (potHold ?? 0) + amount;
-		const k = crowlets.length;
-		crowlets.push({
+		carries.push({
 			id: nextId++,
-			from: perch(k),
 			pick: flat(...POT_PILE),
 			drop: dest,
-			exit: perch(k + 1),
 			chip: topChip(amount),
-			delay: Math.max(200, crowsBusyUntil - Date.now()),
+			delay: Math.max(200, carryBusyUntil - Date.now()),
 			onpick: () => {
 				potHold = potHold !== null && potHold > amount ? potHold - amount : null;
+				dealer.show('happy', 1.8);
 			},
 			ondrop: () => {
 				play('pot', { volume: 0.8 });
@@ -434,7 +428,6 @@
 		from: [Lying, Lying];
 		to: [HeldCard, HeldCard];
 		w: number;
-		glove: number;
 		delay: number;
 		duration: number;
 		toss: boolean;
@@ -461,8 +454,8 @@
 	/** A player's pair in hand: where it is held (stage px) and how. */
 	function handOf(userId: string) {
 		return userId === me?.userId
-			? { anchor: HAND, to: HAND_FAN, w: HAND_W, glove: 78 }
-			: { anchor: avatarAt(userId), to: heldFan(sideOf(userId)), w: HELD_W, glove: 46 };
+			? { anchor: HAND, to: HAND_FAN, w: HAND_W }
+			: { anchor: avatarAt(userId), to: heldFan(sideOf(userId)), w: HELD_W };
 	}
 	/** The felt pair as seen on screen, from `anchor`, for cards `w` wide in hand. */
 	function lying(userId: string, anchor: Pt, w: number): [Lying, Lying] {
@@ -489,23 +482,63 @@
 			dealing = null;
 			return;
 		}
-		const glove = !quality.low;
 		userIds.forEach((userId, i) => {
 			const h = handOf(userId);
 			dealing!.picked[userId] = true;
-			pickups.push({
+			const job: PickJob = {
 				id: nextId++,
 				userId,
 				anchor: h.anchor,
 				from: lying(userId, h.anchor, h.w),
 				to: h.to,
 				w: h.w,
-				glove: glove ? h.glove : 0,
 				delay: i * PICK_GAP,
 				duration: PICK_MS,
 				toss: false
-			});
+			};
+			pickups.push(job);
+			beamAlong(job);
 		});
+		gsap.delayedCall((userIds.length * PICK_GAP + PICK_MS) / 1000, () => dealer.rest());
+	}
+	/** The beam holds a pair while it travels from the felt into its player's hand. */
+	function beamAlong(job: PickJob) {
+		if (quality.low) return;
+		// the middle of a card placed by its bottom centre
+		const mid = (c: { x: number; y: number; rot: number }, sy: number): Pt => {
+			const a = (c.rot * Math.PI) / 180;
+			const half = 0.7 * job.w * sy;
+			return [job.anchor[0] + c.x + Math.sin(a) * half, job.anchor[1] + c.y - Math.cos(a) * half];
+		};
+		const avg = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+		const start = avg(mid(job.from[0], job.from[0].sy), mid(job.from[1], job.from[1].sy));
+		const end = avg(mid(job.to[0], 1), mid(job.to[1], 1));
+		const p = { x: start[0], y: start[1] };
+		const D = job.duration / 1000;
+		let beam: ReturnType<Dealer['grab']> = null;
+		gsap
+			.timeline({ delay: job.delay / 1000 })
+			.call(() => {
+				dealer.look(start[0]);
+				beam = dealer.grab(() => [p.x, p.y], { halo: job.w * 0.45, power: 0.6 });
+			})
+			.to(
+				p,
+				{ y: start[1] - 5, duration: (PICK_PATH.gripped - PICK_PATH.landed) * D },
+				PICK_PATH.landed * D
+			)
+			.to(
+				p,
+				{
+					x: end[0],
+					y: end[1],
+					duration: (PICK_PATH.fanned - PICK_PATH.gripped) * D,
+					ease: 'power2.inOut',
+					onStart: () => dealer.look(end[0])
+				},
+				PICK_PATH.gripped * D
+			)
+			.call(() => dealer.release(beam), [], PICK_PATH.fanned * D);
 	}
 	function pickedUp(job: PickJob) {
 		pickups = pickups.filter((j) => j.id !== job.id);
@@ -524,10 +557,28 @@
 			from: lying(userId, h.anchor, h.w),
 			to: h.to,
 			w: h.w,
-			glove: 0,
 			delay: 0,
 			duration: 450,
 			toss: true
+		});
+		muck(userId);
+	}
+	/** As a thrown-away pair lands, the beam takes it: it crumbles into the screen. */
+	function muck(userId: string) {
+		if (quality.low) return;
+		const pair = feltPair(userId);
+		const [x, y, k] = project((pair[0]!.u + pair[1]!.u) / 2, (pair[0]!.v + pair[1]!.v) / 2);
+		const w = pair[0]!.w * k;
+		gsap.delayedCall(0.2, () => {
+			dealer.show('focus', 1.4);
+			dealer.look(x);
+			const beam = dealer.grab([x, y], { flow: -1, halo: w * 0.8 });
+			gsap.delayedCall(0.22, () => {
+				dealer.release(beam);
+				dealer.dissolve([x, y], w * 1.5, w * 0.9, BACKS, 18).then(() => {
+					if (!dealer.busy) dealer.rest();
+				});
+			});
 		});
 	}
 	function flyFlat(d: number, from: Pt, to: Pt, endScale: number, done?: () => void, delay = 0) {
@@ -606,6 +657,12 @@
 		sampleFrames();
 	}
 
+	/** How many board cards were out, so the next hand can sweep them up. */
+	let boardSeen = 0;
+	const FACE_BITS = ['#fffdf6', '#f1e6d0', '#d81f36', '#1d1520'];
+	$effect(() => {
+		if (view.board.length) boardSeen = view.board.length;
+	});
 	const deckPt = (): Pt => {
 		const [x, y] = project(...DECK);
 		return [x, y];
@@ -616,6 +673,15 @@
 				// Riffle the deck, then deal one card at a time, twice round, in order.
 				const hand = e.handNo;
 				dealing = { hand, landed: {}, picked: {}, held: {} };
+				// last hand's board crumbles back into the dealer first
+				if (boardSeen && !quality.low)
+					BOARD.slice(0, boardSeen).forEach(([u, v], i) => {
+						const [x, y, k] = project(u, v);
+						gsap.delayedCall(i * 0.07, () =>
+							dealer.dissolve([x, y], BOARD_W * k, BOARD_W * k, FACE_BITS, 14)
+						);
+					});
+				boardSeen = 0;
 				shuffling = true;
 				play('shuffle', { volume: 0.8 });
 				setTimeout(() => (shuffling = false), SHUFFLE_MS);
@@ -623,6 +689,12 @@
 					dealing = null;
 					break;
 				}
+				// the beam holds the deck while it riffles and deals; the screen shows it working
+				const deckBeam = dealer.grab(deckPt(), { halo: 16 });
+				dealer.look(deckPt()[0]);
+				(['load1', 'load2', 'load3'] as const).forEach((f, i) =>
+					gsap.delayedCall(((i / 3) * SHUFFLE_MS) / 1000, () => dealer.show(f))
+				);
 				const from = toScreen(deckPt());
 				let n = 0;
 				for (let r = 0; r < 2; r++)
@@ -656,20 +728,22 @@
 							}
 						});
 						play('deal', { volume: 0.7, delay });
+						const lookAt = target[0];
 						setTimeout(() => {
-							crowFlicks++;
-							dealtTo = id;
+							if (dealer.face.startsWith('load')) dealer.show('focus');
+							dealer.look(lookAt);
 						}, delay);
 					}
 				// Once everyone has both cards, they pick them up, in the order they were dealt.
 				const pickers = e.dealt.filter((id) => id === me?.userId || slotMap.has(id));
 				setTimeout(
 					() => {
-						pickUp(hand, pickers);
-						dealtTo = null;
+						dealer.release(deckBeam);
+						dealer.show('idle');
 					},
-					SHUFFLE_MS + n * DEAL_GAP + FLY_MS + 250
+					SHUFFLE_MS + n * DEAL_GAP + FLY_MS
 				);
+				setTimeout(() => pickUp(hand, pickers), SHUFFLE_MS + n * DEAL_GAP + FLY_MS + 250);
 				break;
 			}
 			case 'chips': {
@@ -681,6 +755,7 @@
 					deliver(e.to, e.chips)
 				)
 					break;
+				if (e.reason === 'change') dealer.show('cash', 1.3);
 				// Chips sound when they land, at the end of their flight.
 				if (e.reason === 'win') play('pot', { volume: 0.8, delay: 60 });
 				else if (e.reason === 'change') play('throw', { volume: 0.55, delay: FLY_MS - 40 });
@@ -754,11 +829,18 @@
 						e.chips.reduce((s, x) => s + x, 0)
 					)
 				);
+				// change between the dealer and an opponent: the beam carries it
+				if (e.reason === 'change' && !quality.low && stageEl) {
+					const drop = slotMap.has(e.to) ? flat(...slotOfPlayer(e.to).stack) : b;
+					carries.push({ id: nextId++, pick: a, drop, chip: d, delay: 0 });
+					break;
+				}
 				for (let i = 0; i < n; i++) flyStage('chip', d, a, b, i * 60);
 				break;
 			}
 			case 'act':
 				if (e.allIn) {
+					dealer.show('wow', 1.5);
 					confetti(30);
 					play('allIn', { volume: 0.8 });
 					play('pot', { volume: 0.7, delay: 120 });
@@ -767,10 +849,29 @@
 					toss(e.userId);
 				} else if (e.kind === 'check') play('check', { volume: 0.8 });
 				break;
-			case 'board':
+			case 'board': {
 				e.cards.forEach((_, i) => play('flip', { volume: 0.75, delay: i * FLIP_GAP }));
+				if (quality.low) break;
+				// burn one (it crumbles), then the beam sweeps over each new card as it turns
+				const first = Math.max(0, view.board.length - e.cards.length);
+				const p = { x: deckPt()[0], y: deckPt()[1] };
+				dealer.show('focus', (e.cards.length * FLIP_GAP + 900) / 1000);
+				const beam = dealer.grab(() => [p.x, p.y], { halo: 16 });
+				dealer.dissolve([p.x + 18, p.y - 14], 16, 20, BACKS, 10);
+				const tl = gsap.timeline();
+				e.cards.forEach((_, i) => {
+					const [x, y] = project(...BOARD[Math.min(4, first + i)]!);
+					tl.to(
+						p,
+						{ x, y, duration: 0.24, ease: 'power2.out', onStart: () => dealer.look(x) },
+						(i * FLIP_GAP) / 1000 + 0.15
+					);
+				});
+				tl.call(() => dealer.release(beam), [], '+=0.35').call(() => dealer.rest(), [], '+=0.4');
 				break;
+			}
 			case 'win': {
+				dealer.show('happy', 1.8);
 				if (e.userId === me?.userId) play('win', { volume: 0.8, delay: 300 });
 				const tier = effectTier(e);
 				if (tier === 'takeover') confetti(180);
@@ -841,7 +942,6 @@
 			style:height="{stageH}px"
 			style:transform="translate({offX}px, {offY}px) scale({scale})"
 		>
-			<Crow part="body" x={CROW_RAIL[0]} y={CROW_RAIL[1] - 136} facing={crowFacing} />
 			<div class="scene" style={sceneStyle}>
 				<div class="table" style={tableStyle}>
 					<div class="rail"></div>
@@ -971,19 +1071,10 @@
 
 			<!-- flat overlay -->
 			<div class="overlay">
-				{#each crowlets as c (c.id)}
-					<Crowlet {...c} ondone={() => (crowlets = crowlets.filter((x) => x.id !== c.id))} />
-				{/each}
-				{#each ['left', 'right'] as const as side (side)}
-					{@const [wx, wy] = project(DECK[0] + (side === 'left' ? -40 : 40), 22)}
-					<Crow
-						part="wing"
-						{side}
-						x={wx}
-						y={wy}
-						flicks={side === 'right' ? crowFlicks : 0}
-						{shuffling}
-					/>
+				<BeamLayer {dealer} height={stageH} {scale} />
+				<Tv {dealer} />
+				{#each carries as c (c.id)}
+					<Carry {dealer} {...c} ondone={() => (carries = carries.filter((x) => x.id !== c.id))} />
 				{/each}
 				{#each others as p (p.userId)}
 					{#if p.stackValue > 0}
@@ -1029,7 +1120,7 @@
 					{/if}
 				{/each}
 				{#each pickups as j (j.id)}
-					<Pickup layer="cards" {...j} ondone={() => pickedUp(j)} />
+					<Pickup {...j} ondone={() => pickedUp(j)} />
 				{/each}
 				{#each others as p (p.userId)}
 					{@const [ax, ay] = avatarAt(p.userId)}
@@ -1048,9 +1139,6 @@
 						winner={winners.has(p.userId)}
 						onclick={() => onseat?.(p.userId)}
 					/>
-				{/each}
-				{#each pickups as j (j.id)}
-					<Pickup layer="glove" {...j} />
 				{/each}
 				<!-- your cards, in your hand: hold to peek -->
 				{#if me && seat && seat.hole.length === 2 && me.inHand && !me.folded && holding(me.userId)}

@@ -13,10 +13,10 @@ Decisions this mockup settles:
 - Avatar tiles (Google photos) with one nameplate style; no action tags.
 - Your cards lie face down; hold to peek, hand name shows small in the dock.
   Since 2026-11-24 the app goes further than this mockup: dealt cards don't
-  stay on the felt. A floating white glove picks each pair up; opponents hold
-  theirs behind their tile (fanned at the top, leaning outwards) and yours sit
-  at the bottom right above the dock. Only chips stay on the felt; the dealer
-  button sits on its holder's tile.
+  stay on the felt. The dealer's beam carries each pair to its player;
+  opponents hold theirs behind their tile (fanned at the top, leaning
+  outwards) and yours sit at the bottom right above the dock. Only chips stay
+  on the felt; the dealer button sits on its holder's tile.
 - Pot is a glowing number on the felt; chips on the table match the tray chips,
   stacked messily with real thickness and shadows. Bets stay in front of each
   player with a small amount label.
@@ -37,3 +37,24 @@ Decisions this mockup settles:
   Invite, Leave.
 - Production bakes textures and chip sprites into images and animates only
   transform and opacity, so it stays smooth on a Moto G52.
+
+## Dealer
+
+`dealer.html` plays one hand on a phone, looping (Slow motion under it). The
+dealer is a floating walnut-and-brass TV with rabbit-ear antennas, a bow tie
+and a 15 x 9 amber dot-matrix face. It has no hands: an amber beam does every
+dealer job.
+
+- The beam is a living tendril: it grows out of the TV, sways, flares where it
+  grips (a soft pool and a turning ring) and carries motes along it.
+- Shuffle (loading dots on the screen), deal (eyes follow each card), muck
+  (folded cards crumble into pixels that swirl into the screen), change (the
+  chip splits in the beam, `$ $` face), bets to the pot, burn and flop, pot to
+  the winner (grin), collect.
+- Things the beam moves have weight: they lift, arc with a shadow, land with a
+  squash and a puff. The TV bobs, leans towards its work and recoils when it
+  fires; its antennas spring.
+- Rejected on the way: a crow dealer (several takes), hand-drawn gloves, and
+  an amber "ember blob" body.
+- In the app the beam and particles are drawn on one canvas (no live blur);
+  with low effects there are no beams or particles and the TV holds still.
