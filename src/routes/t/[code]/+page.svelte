@@ -10,6 +10,7 @@
 	import { call } from '#lib/client/call.svelte.ts';
 	import { knownRooms, ready } from '#lib/client/transition.svelte.ts';
 	import { normalizeCode, type PublicView, type SeatView, type Vote } from '#lib/rules/client.ts';
+	import Loading from '#lib/ui/Loading.svelte';
 	import LockMoment from '#lib/ui/LockMoment.svelte';
 	import Lobby from '#lib/ui/Lobby.svelte';
 	import Results from '#lib/ui/Results.svelte';
@@ -129,7 +130,7 @@
 </script>
 
 {#if auth.isLoading || (auth.isAuthenticated && convexAuth.isLoading)}
-	<p class="p-8 text-center text-ink/60">Shuffling…</p>
+	<main class="lounge flex min-h-dvh"><Loading /></main>
 {:else if !auth.isAuthenticated}
 	<main
 		class="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-5 p-6 text-center"
@@ -172,7 +173,7 @@
 			onclose={() => goto('/')}
 		/>
 	{:else}
-		<p class="p-8 text-center text-ink/60">Finding the table…</p>
+		<main class="lounge flex min-h-dvh"><Loading label="Finding the table…" /></main>
 	{/if}
 {:else}
 	<div class="lounge flex h-dvh flex-col">

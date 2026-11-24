@@ -6,6 +6,7 @@
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import GameRow from '#lib/ui/GameRow.svelte';
 	import GameSheet from '#lib/ui/GameSheet.svelte';
+	import Loading from '#lib/ui/Loading.svelte';
 
 	const convexAuth = useAuth();
 	const games = useQuery(api.users.history, () => (convexAuth.isAuthenticated ? {} : 'skip'));
@@ -43,7 +44,7 @@
 		{#if !convexAuth.isLoading && !convexAuth.isAuthenticated}
 			<p class="note">Sign in on the home screen first.</p>
 		{:else if games.data === undefined}
-			<p class="note">Shuffling…</p>
+			<div class="wait"><Loading /></div>
 		{:else if days.length === 0}
 			<p class="note">No finished games yet.</p>
 		{:else}
@@ -69,6 +70,10 @@
 		margin: 0 auto;
 		padding: 14px 18px calc(24px + env(safe-area-inset-bottom));
 		overflow-y: auto;
+	}
+	.wait {
+		display: flex;
+		min-height: 70dvh;
 	}
 	header {
 		display: flex;

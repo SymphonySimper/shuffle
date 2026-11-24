@@ -57,7 +57,7 @@
 		const tl = gsap.timeline({ delay: delay / 1000, onUpdate: render });
 		tl.call(() => {
 			dealer.look(pick[0]);
-			beam = dealer.grab(() => [p.x, p.y - p.h], { halo: 12 });
+			beam = dealer.grab(() => [p.x, p.y - p.h], { halo: 12, hold: () => [chipEl] });
 		})
 			.call(
 				() => {

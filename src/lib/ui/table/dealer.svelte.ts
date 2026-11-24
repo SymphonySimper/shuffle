@@ -7,8 +7,10 @@
  *
  * The table calls: show() for a face, look() to turn towards someone, grab()
  * / release() for a beam, dissolve() to crumble something into the screen,
- * puff() for a landing. With low effects on there are no beams or particles;
- * the TV still turns and changes face.
+ * puff() for a landing. Whatever a beam holds (its `hold` elements) is
+ * engulfed in its light: an amber glow that grows and fades with the grip.
+ * With low effects on there are no beams or particles; the TV still turns and
+ * changes face.
  */
 import { gsap } from 'gsap';
 import { beam } from '#lib/client/sound.svelte.ts';
@@ -31,6 +33,20 @@ export interface Beam {
 	flow: number;
 	halo: number;
 	seed: number;
+	/** The elements it is holding, which glow while it does. */
+	hold?: () => Iterable<Element | null | undefined>;
+}
+/** Things a beam can hold: elements, or a function giving them (asked every frame). */
+export type Held = Element | Element[] | (() => Iterable<Element | null | undefined>);
+
+/** The amber glow of something in the beam's grip, `e` 0..1. */
+function engulfed(e: number) {
+	const f = (n: number) => n.toFixed(2);
+	return (
+		`drop-shadow(0 0 ${f(1 + 2.5 * e)}px rgba(255,214,120,${f(0.95 * e)})) ` +
+		`drop-shadow(0 0 ${f(9 * e)}px rgba(255,160,30,${f(0.7 * e)})) ` +
+		`sepia(${f(0.25 * e)}) saturate(${f(1 + 0.6 * e)}) brightness(${f(1 + 0.2 * e)})`
+	);
 }
 interface Bit {
 	x: number;
@@ -61,6 +77,8 @@ interface Ring {
 	t: number;
 }
 
+const held = (h?: Held): Beam['hold'] =>
+	h === undefined ? undefined : typeof h === 'function' ? h : () => (Array.isArray(h) ? h : [h]);
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const ease2in = (t: number) => t * t;
@@ -92,6 +110,8 @@ export class Dealer {
 	private revert: gsap.core.Tween | null = null;
 	/** When each beam sound last played, so a burst of beams is one sound, not six. */
 	private heard = { reach: 0, absorb: 0 };
+	/** Elements glowing right now (their inline filter is ours). */
+	private lit = new Set<HTMLElement>();
 
 	constructor(private low: () => boolean) {}
 
@@ -101,6 +121,7 @@ export class Dealer {
 			const dt = Math.min(deltaMs, 50) / 1000;
 			this.clock += dt;
 			this.step(dt);
+			this.engulf();
 			this.frames.forEach((f) => f(dt));
 		};
 		gsap.ticker.add(tick);
@@ -125,6 +146,7 @@ export class Dealer {
 			blinker.kill();
 			gsap.killTweensOf(this.pose);
 			this.beams.clear();
+			this.engulf();
 			this.bits = [];
 			this.sparks = [];
 			this.rings = [];
@@ -269,7 +291,7 @@ export class Dealer {
 	/** Reach out and hold `target` (a point, or a function for a moving one). */
 	grab(
 		target: Pt | (() => Pt),
-		opts: { halo?: number; flow?: number; power?: number } = {}
+		opts: { halo?: number; flow?: number; power?: number; quiet?: boolean; hold?: Held } = {}
 	): Beam | null {
 		if (this.low()) return null;
 		const b: Beam = {
@@ -279,10 +301,11 @@ export class Dealer {
 			power: opts.power ?? 1,
 			flow: opts.flow ?? 1,
 			halo: opts.halo ?? 14,
-			seed: rnd(0, 100)
+			seed: rnd(0, 100),
+			hold: held(opts.hold)
 		};
 		this.beams.add(b);
-		this.hum('reach', 0.55 * b.power);
+		if (!opts.quiet) this.hum('reach', 0.55 * b.power);
 		gsap.to(b, { grow: 1, duration: 0.32, ease: 'power3.out' });
 		gsap.to(b, { grip: 1, duration: 0.5, delay: 0.18, ease: 'elastic.out(1,.5)' });
 		gsap.to(this.pose, { tip: 1, duration: 0.15 });
@@ -372,6 +395,22 @@ export class Dealer {
 			life: rnd(0.45, 0.8),
 			r: rnd(1.2, 2.4)
 		});
+	}
+
+	/** Light up whatever the beams hold, as firmly as they hold it; put out the rest. */
+	private engulf() {
+		if (!this.lit.size && ![...this.beams].some((b) => b.hold)) return;
+		const now = new Map<HTMLElement, number>();
+		for (const b of this.beams) {
+			const e = b.grip * b.grow;
+			if (!b.hold || e < 0.02) continue;
+			for (const el of b.hold())
+				if (el instanceof HTMLElement) now.set(el, Math.max(now.get(el) ?? 0, Math.min(1, e)));
+		}
+		for (const el of this.lit) if (!now.has(el)) el.style.filter = '';
+		const pulse = 0.88 + 0.12 * Math.sin(this.clock * 9);
+		for (const [el, e] of now) el.style.filter = engulfed(e * pulse);
+		this.lit = new Set(now.keys());
 	}
 
 	private step(dt: number) {

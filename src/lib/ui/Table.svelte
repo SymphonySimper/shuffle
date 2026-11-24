@@ -70,6 +70,7 @@
 	import Num from './kit/Num.svelte';
 	import { driftOut, fadeIn, fadeOut, popIn, popOut } from './motion';
 	import Pickup, { type Lying } from './table/Pickup.svelte';
+	import ShuffleDeck, { RISE_S, SETTLE_S } from './table/ShuffleDeck.svelte';
 	import SeatTile, { type Move } from './table/SeatTile.svelte';
 	import Tv from './table/Tv.svelte';
 	import Avatar from './table/Avatar.svelte';
@@ -440,10 +441,16 @@
 	const FLIP_GAP = 200;
 	/** ...the first this long after it shows up in the view (while the beam reaches the deck). */
 	const BOARD_IN = 160;
-	/** The deck riffles for this long, then cards go out one at a time. */
-	const SHUFFLE_MS = quality.low ? 300 : 950;
+	/** The beam lifts the deck, shuffles it (one of the moves in shuffles.ts) and sets it down... */
+	const SHUFFLE_MOVES = 1.3;
+	/** ...taking this long (low effects: a quick riffle on the felt); then cards go out one at a time. */
+	const SHUFFLE_MS = quality.low ? 300 : (RISE_S + SHUFFLE_MOVES + SETTLE_S) * 1000;
 	const DEAL_GAP = quality.low ? 60 : 110;
 	let shuffling = $state(false);
+	/** The deck being shuffled in the air: where the beam holds it, and its cards. */
+	let shuffled: { aim: () => Pt; cards: () => Element[] } | null = null;
+	/** The deck's cards lying on the felt (they glow while the beam holds the deck). */
+	const deckCards = () => stageEl?.querySelectorAll('[data-tag="deck"]') ?? [];
 	// ---- the dealer: a floating TV that does everything with a beam ----
 	const dealer = new Dealer(() => quality.low);
 	/** How long a turn goes before the dealer starts to look at the clock. */
@@ -903,7 +910,12 @@
 				.timeline({ delay: (i * FLIP_GAP) / 1000 })
 				.call(() => {
 					dealer.look(project(u, v)[0]);
-					const beam = dealer.grab(pos, { halo: 15, power: 0.75 });
+					const tag = `[data-tag="board${from + i}"]`;
+					const beam = dealer.grab(pos, {
+						halo: 15,
+						power: 0.75,
+						hold: () => stageEl?.querySelectorAll(tag) ?? []
+					});
 					gsap.delayedCall(BOARD_IN / 1000 + 0.62, () => dealer.release(beam));
 				})
 				.to(at, { k: 1, duration: 0.26, ease: 'none' }, BOARD_IN / 1000);
@@ -937,13 +949,16 @@
 				boardSeen = 0;
 				shuffling = true;
 				play('shuffle', { volume: 0.8 });
-				setTimeout(() => (shuffling = false), SHUFFLE_MS);
+				setTimeout(() => ((shuffling = false), (shuffled = null)), SHUFFLE_MS);
 				if (!stageEl) {
 					dealing = null;
 					break;
 				}
 				// the beam holds the deck while it riffles and deals; the screen shows it working
-				const deckBeam = dealer.grab(deckPt(), { halo: 16 });
+				const deckBeam = dealer.grab(() => shuffled?.aim() ?? deckPt(), {
+					halo: 16,
+					hold: () => shuffled?.cards() ?? deckCards()
+				});
 				dealer.look(deckPt()[0]);
 				(['load1', 'load2', 'load3'] as const).forEach((f, i) =>
 					gsap.delayedCall(((i / 3) * SHUFFLE_MS) / 1000, () => dealer.show(f))
@@ -1203,8 +1218,10 @@
 					<div class="rail"></div>
 					<div class="velvet"></div>
 					<div class="plane">
-						<!-- deck: riffles at the start of a hand -->
-						{#if shuffling}
+						<!-- deck: shuffled at the start of a hand (in the air, on the overlay; low effects: a riffle here) -->
+						{#if shuffling && !quality.low}
+							<!-- up in the beam -->
+						{:else if shuffling}
 							{#each [0, 1, 2] as i (i)}
 								<div
 									class="riffle l"
@@ -1225,7 +1242,14 @@
 							{/each}
 						{:else}
 							{#each [0, 1, 2] as i (i)}
-								<PCard card={null} w={40} u={DECK[0] + i * 2} v={DECK[1] - i * 3} rot={i * 3} />
+								<PCard
+									card={null}
+									w={40}
+									u={DECK[0] + i * 2}
+									v={DECK[1] - i * 3}
+									rot={i * 3}
+									tag="deck"
+								/>
 							{/each}
 						{/if}
 						<!-- board -->
@@ -1327,6 +1351,21 @@
 
 			<!-- flat overlay -->
 			<div class="overlay">
+				{#if shuffling && !quality.low}
+					{@const [dx, dy, dk] = project(...DECK)}
+					<ShuffleDeck
+						at={[dx, dy]}
+						size={40 * dk}
+						lie={LIE}
+						hover={[dx, dy + 46]}
+						zoom={1.7}
+						seconds={SHUFFLE_MOVES}
+						count={6}
+						onready={(d) => (shuffled = d)}
+						onlook={(x) => dealer.look(dx + (x - dx) * 3)}
+						ondone={() => (shuffled = null)}
+					/>
+				{/if}
 				<BeamLayer {dealer} height={stageH} {scale} />
 				<Tv {dealer} />
 				<button

@@ -143,7 +143,7 @@
 			tl.call(
 				() => {
 					dealer.look(middle()[0]);
-					beam = dealer.grab(middle, { halo: w * 0.45, power: 0.6 });
+					beam = dealer.grab(middle, { halo: w * 0.45, power: 0.6, hold: () => cardEls });
 				},
 				[],
 				0
