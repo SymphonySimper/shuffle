@@ -27,6 +27,14 @@
 	const KING_HEARTS = 2 * 13 + 11;
 	const hour = new Date().getHours();
 	const greeting = hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening';
+	// The chip pile on the stat tile grows with how far up you are.
+	const pile = $derived.by(() => {
+		const n = me.data?.chipsNet ?? 0;
+		if (n >= 1000) return [5, 10, 25, 50];
+		if (n >= 250) return [10, 25, 50];
+		if (n > 0) return [25, 50];
+		return [n < 0 ? 5 : 50];
+	});
 	const signed = (n: number) => (n > 0 ? '+' : '') + n.toLocaleString('en-IN');
 </script>
 
@@ -109,7 +117,18 @@
 			<div class="content">
 				<div class="stats">
 					<div class="stat">
-						<TrayChip d={50} size={34} />
+						<span
+							class="slide"
+							class:down={me.data.chipsNet < 0}
+							class:rich={me.data.chipsNet >= 1000}
+							style:--n={pile.length}
+							aria-hidden="true"
+						>
+							{#each pile as d, i (i)}
+								<span class="sc" style:--i={i}><TrayChip {d} size={30} /></span>
+							{/each}
+							{#if me.data.chipsNet >= 1000}<span class="glint"></span>{/if}
+						</span>
 						<div>
 							<b class:up={me.data.chipsNet > 0} class:down={me.data.chipsNet < 0}>
 								{signed(me.data.chipsNet)}
@@ -396,6 +415,54 @@
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 10px;
+	}
+	/* a stack slid across the felt: chips fan out and slide in one by one */
+	.slide {
+		position: relative;
+		flex: none;
+		width: calc(30px + (var(--n) - 1) * 9px);
+		height: calc(30px + (var(--n) - 1) * 3px);
+	}
+	.sc {
+		position: absolute;
+		left: calc(var(--i) * 9px);
+		bottom: calc(var(--i) * 3px);
+		display: grid;
+		filter: drop-shadow(-2px 1px 1px rgba(0, 0, 0, 0.35));
+		animation: slide-in 0.4s cubic-bezier(0.2, 1, 0.3, 1) backwards;
+		animation-delay: calc(0.15s + var(--i) * 0.08s);
+	}
+	.slide.down .sc {
+		opacity: 0.55;
+		filter: grayscale(0.5);
+	}
+	.glint {
+		position: absolute;
+		right: -3px;
+		top: -4px;
+		width: 10px;
+		height: 10px;
+		background: #fff3b0;
+		clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+		animation: twinkle 2.4s ease-in-out 0.8s infinite;
+	}
+	@keyframes slide-in {
+		from {
+			opacity: 0;
+			transform: translateX(-16px) rotate(-30deg);
+		}
+	}
+	@keyframes twinkle {
+		0%,
+		60%,
+		100% {
+			opacity: 0.2;
+			transform: scale(0.6) rotate(0deg);
+		}
+		75% {
+			opacity: 1;
+			transform: scale(1.1) rotate(45deg);
+		}
 	}
 	.stat {
 		display: flex;
