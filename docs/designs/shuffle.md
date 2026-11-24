@@ -306,11 +306,20 @@ than 2 hours, in case a scheduled job was lost.
 
 *   **Layers**: static SVG room and table images (lamp light and vignette drawn
     as gradients), slow drifting smoke images, interactive cards and chips,
-    and one lazily created canvas for particle bursts. Only `transform` and
-    `opacity` are animated; no blur filters, blend modes or animated shadows.
-*   **Dealer**: inline SVG character with groups animated by CSS keyframes
-    (idle, shuffle, deal, push chips, pocket, shrug). **Bouncers** close a door
-    on lock.
+    and one lazily created canvas for particle bursts. On DOM elements only
+    `transform` and `opacity` are animated; no blur filters, blend modes or
+    animated shadows. The dealer's beam and particles draw on one canvas, only
+    while something is moving, with no live blur.
+*   **Dealer**: a floating walnut-and-brass TV (rabbit-ear antennas, bow tie,
+    15 x 9 amber dot-matrix face) over the far end of the table. It has no
+    hands: an amber beam does every dealer job (shuffle, deal, carry dealt
+    cards to players, bets to the pot, change, burn and board, pay the winner,
+    take folded hands and the old board back as pixels into its screen). It
+    leans towards whoever is acting. Animated with GSAP. With low effects there
+    are no beams or particles and the TV holds still. Rejected directions:
+    hand-drawn characters (a crow dealer in several takes, an ember blob),
+    gloves or hands, chip-carrying creatures, pixel art. A **padlock** snaps
+    shut or springs open on lock and unlock.
 *   **Effects**: one layer maps events to tiers. Flourish: check, call, fold,
     high card or pair wins. Moment: two pair to four of a kind, all-in, loan,
     bust. Takeover: straight flush and royal flush. Reduced-motion or the
