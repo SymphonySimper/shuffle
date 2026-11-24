@@ -116,7 +116,8 @@
 	const sideScale = $derived(
 		Math.min((wrapW - DOCK_W - SIDE_GAP) / STAGE_W, wrapH / (stageH + HAND_REACH))
 	);
-	const side = $derived(!!me && sideScale > fit(wrapW, wrapH - DOCK_H));
+	const SIDE_PAYS = 1.4;
+	const side = $derived(!!me && sideScale > SIDE_PAYS * fit(wrapW, wrapH - DOCK_H));
 	const scale = $derived(side ? sideScale : fit(boxW, boxH));
 	const offX = $derived((boxW - STAGE_W * scale) / 2);
 	$effect(() => {
