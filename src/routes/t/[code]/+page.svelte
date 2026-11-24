@@ -196,8 +196,9 @@
 						<path d="M15 5l-7 7 7 7" />
 					</svg>
 				</a>
-				<div class="mid">
-					{#if r.room.vote?.status === 'open'}
+				<div class="mid"></div>
+				{#if r.room.vote?.status === 'open'}
+					<div class="ballot">
 						<VoteBar
 							roomId={r.room._id}
 							vote={r.room.vote as Vote}
@@ -205,8 +206,8 @@
 							{names}
 							{avatars}
 						/>
-					{/if}
-				</div>
+					</div>
+				{/if}
 				<button class="ib" aria-label="Hand rankings" onclick={() => openRules('hands')}>
 					<svg
 						viewBox="0 0 24 24"
@@ -369,7 +370,12 @@
 	}
 	.mid {
 		flex: 1;
-		min-width: 0;
+	}
+	.ballot {
+		position: absolute;
+		top: calc(100% + 8px);
+		left: var(--gutter);
+		right: var(--gutter);
 	}
 	.ib {
 		width: 40px;

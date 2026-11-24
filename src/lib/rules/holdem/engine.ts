@@ -325,7 +325,7 @@ const needsToAct = (s: HoldemState, p: Player) =>
 	(p.streetBet < s.currentBet || (p.needsAction && s.players.filter(canAct).length >= 2));
 
 function setTurn(s: HoldemState, userId: string | null, now: number) {
-	if (s.toAct !== userId) s.turnNo += 1;
+	if (userId !== null || s.toAct !== null) s.turnNo += 1;
 	s.toAct = userId;
 	s.turnStartedAt = now;
 }

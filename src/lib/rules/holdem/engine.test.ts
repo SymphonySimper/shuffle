@@ -152,6 +152,20 @@ describe('a hand with antes only', () => {
 	});
 });
 
+describe('turn numbers', () => {
+	it('a new street is a new turn, even when the same player acts again', () => {
+		let s = ok(startHand(game(2), deriveDeck('ab'.repeat(32), 1, 1), T));
+		const [x, y] = [s.toAct!, s.players.find((p) => p.userId !== s.toAct)!.userId];
+		s = play(s, x, { kind: 'bet', amount: 10 });
+		s = play(s, y, { kind: 'raise', to: 20 });
+		const asked = s.turnNo;
+		s = play(s, x, { kind: 'call' });
+		expect(s.phase).toBe('flop');
+		expect(s.toAct).toBe(x);
+		expect(s.turnNo).toBeGreaterThan(asked);
+	});
+});
+
 describe('nobody left to bet against', () => {
 	it('runs out the board when the only other player is all-in from the ante', () => {
 		let s = game(2);

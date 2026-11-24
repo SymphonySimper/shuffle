@@ -1091,7 +1091,13 @@
 	const tableStyle = `top:${TABLE_TOP}px;width:${TW}px;height:${TH}px;margin:${-TH / 2}px 0 0 ${-TW / 2}px;transform:rotateX(${TILT_DEG}deg)`;
 </script>
 
-<div class="wrap" class:low-effects={quality.low} style:view-transition-name="felt">
+<div
+	class="wrap"
+	class:low-effects={quality.low}
+	style:view-transition-name="felt"
+	data-hand={view.handNo}
+	data-turn={view.turnNo}
+>
 	<div class="box" bind:clientWidth={boxW} bind:clientHeight={boxH}>
 		<div
 			class="stage"
@@ -1257,7 +1263,14 @@
 					{#if p.stackValue > 0}
 						{@const s = slotOfPlayer(p.userId)}
 						{@const [x, y] = project(s.stack[0], s.stack[1] + 20)}
-						<div class="stk" style:left="{x}px" style:top="{y}px"><Num value={p.stackValue} /></div>
+						<div
+							class="stk"
+							style:left="{x}px"
+							style:top="{y}px"
+							aria-label="{p.name} has {p.stackValue}"
+						>
+							<Num value={p.stackValue} />
+						</div>
 					{/if}
 				{/each}
 				{#each shownBets as b (b.userId)}

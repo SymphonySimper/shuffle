@@ -301,7 +301,7 @@
 					<span class="bubble" in:popIn out:driftOut>{emote.char}</span>
 				{/key}
 			{/if}
-			<span class="stack"><Num value={me.stackValue} /></span>
+			<span class="stack" aria-label="You have {me.stackValue}"><Num value={me.stackValue} /></span>
 			{#if me.debt > 0}<em class="debt">owes {me.debt}</em>{/if}
 		</div>
 		<div class="tray">

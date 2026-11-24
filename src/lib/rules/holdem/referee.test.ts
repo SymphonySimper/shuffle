@@ -344,6 +344,10 @@ function playGame(n: number, settings: Settings, seed: string, moves: [number, n
 			ref.acted(prev, s, actor.userId);
 			expect(conservationGap(s), 'chips are conserved').toBe(0);
 			if (s.phase === 'between') break;
+			expect(
+				s.turnNo,
+				'every turn gets a new number, so a stale move cannot land on it'
+			).toBeGreaterThan(prev.turnNo);
 			if (s.phase === prev.phase) {
 				expect(s.toAct, 'next to act, clockwise').toBe(ref.expectedNext(s, actor.seat!));
 			} else {
