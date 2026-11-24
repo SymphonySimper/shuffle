@@ -70,6 +70,7 @@
 		width: 54px;
 		height: 54px;
 		margin: 0 auto;
+		transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
 	}
 	.ring {
 		position: relative;
@@ -106,6 +107,15 @@
 	.folded .ring,
 	.away .ring {
 		filter: grayscale(1);
+	}
+	/* whoever is playing grows, so the table always shows whose turn it is */
+	.seat.acting {
+		z-index: 2;
+	}
+	.acting .tile {
+		/* grows upwards, so the name below stays put */
+		transform-origin: 50% 100%;
+		transform: scale(1.3);
 	}
 	.acting .ring {
 		box-shadow:

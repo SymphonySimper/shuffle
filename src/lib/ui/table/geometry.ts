@@ -23,6 +23,16 @@ export const SQUASH = Math.cos(ANG);
 
 export type Pt = [number, number];
 
+/**
+ * The whole table is drawn at this size about its centre, leaving room round
+ * it for the seats, which sit outside the rail.
+ */
+export const TABLE_SCALE = 0.8;
+/** Stage point the table shrinks towards (its centre). */
+export const TABLE_CENTRE: Pt = [ORIGIN_X, TABLE_TOP];
+/** Width of the wooden rail round the felt (table plane). */
+export const RAIL = 24;
+
 /** Table-plane point -> stage pixels, plus the perspective scale at that point. */
 export function project(u: number, v: number): [number, number, number] {
 	const dx = u - TW / 2;
@@ -30,12 +40,17 @@ export function project(u: number, v: number): [number, number, number] {
 	const y = dy * Math.cos(ANG);
 	const z = dy * Math.sin(ANG);
 	const k = PERSPECTIVE / (PERSPECTIVE - z);
-	return [ORIGIN_X + dx * k, ORIGIN_Y + (TABLE_TOP + y - ORIGIN_Y) * k, k];
+	const x0 = ORIGIN_X + dx * k;
+	const y0 = ORIGIN_Y + (TABLE_TOP + y - ORIGIN_Y) * k;
+	const [cx, cy] = TABLE_CENTRE;
+	return [cx + (x0 - cx) * TABLE_SCALE, cy + (y0 - cy) * TABLE_SCALE, k * TABLE_SCALE];
 }
 
 export interface Slot {
-	/** Avatar position (table plane; projected for the overlay). */
+	/** The rail's outer edge in front of this seat (table plane). */
 	avatar: Pt;
+	/** Where the avatar sits on screen: just outside the rail (stage px). */
+	seat: Pt;
 	/** Where the face-down cards lie, and their angle. */
 	cards: Pt;
 	rot: number;
@@ -48,6 +63,7 @@ export interface Slot {
 /** You, at the bottom (your avatar and stack live in the dock). */
 export const ME_SLOT: Slot = {
 	avatar: [160, 610],
+	seat: [36, STAGE_H + 60],
 	cards: [160, 520],
 	rot: 0,
 	bet: [160, 450],
@@ -92,6 +108,16 @@ export function rimAt(s: number): { at: Pt; out: Pt } {
 	return arc(R, R, Math.PI, s);
 }
 
+/** Avatar centre, on screen, this far beyond the rail's outer edge (stage px). */
+const SEAT_OUT = 34;
+/** Screen point SEAT_OUT px straight out from rail point r (outward normal n, table plane). */
+function outside(r: Pt, n: Pt): Pt {
+	const [ax, ay] = project(...r);
+	const [bx, by] = project(r[0] + n[0] * 8, r[1] + n[1] * 8);
+	const l = Math.hypot(bx - ax, by - ay) || 1;
+	return [ax + ((bx - ax) / l) * SEAT_OUT, ay + ((by - ay) / l) * SEAT_OUT];
+}
+
 /** Everything that belongs to the seat at rim distance s. */
 export function seatAt(s: number): Slot {
 	const { at, out } = rimAt(s);
@@ -105,11 +131,12 @@ export function seatAt(s: number): Slot {
 	// Cards lie facing the player; turned less than the rim so they stay readable.
 	const rot = (Math.atan2(ox, -oy) * 180) / Math.PI;
 	return {
-		avatar: p(-10),
-		cards: p(32, -16),
+		avatar: p(-RAIL),
+		seat: outside(p(-RAIL), out),
+		cards: p(24, -16),
 		rot: Math.abs(rot) > 100 ? rot - Math.sign(rot) * 180 : rot,
-		bet: p(74, 14),
-		stack: p(26, 40)
+		bet: p(60, 12),
+		stack: p(20, 36)
 	};
 }
 
@@ -123,16 +150,12 @@ const EASY_GAP = 150;
 // SCREEN[i] is how far an avatar travels on screen going from rim 0 to rim i.
 const SCREEN: number[] = [0];
 {
-	let prev = project(...rimAvatar(0));
+	let prev = seatAt(0).seat;
 	for (let i = 1; i <= Math.ceil(RIM); i++) {
-		const q = project(...rimAvatar(i));
+		const q = seatAt(i).seat;
 		SCREEN.push(SCREEN[i - 1]! + Math.hypot(q[0] - prev[0], q[1] - prev[1]));
 		prev = q;
 	}
-}
-function rimAvatar(s: number): Pt {
-	const { at, out } = rimAt(s);
-	return [at[0] + out[0] * 10, at[1] + out[1] * 10];
 }
 /** Screen distance travelled from rim a to rim b (a <= b, either may exceed RIM). */
 function screenLen(a: number, b: number): number {
@@ -235,9 +258,9 @@ export function slotsFor(
 }
 
 /** Board card centres. */
-export const BOARD: Pt[] = [64, 112, 160, 208, 256].map((u) => [u, 236] as Pt);
+export const BOARD: Pt[] = [52, 106, 160, 214, 268].map((u) => [u, 236] as Pt);
 /** Board card width. */
-export const BOARD_W = 44;
+export const BOARD_W = 50;
 export const POT_LABEL: Pt = [160, 318];
 export const POT_PILE: Pt = [160, 378];
 export const DECK: Pt = [160, 40];

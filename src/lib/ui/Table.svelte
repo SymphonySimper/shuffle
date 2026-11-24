@@ -48,6 +48,8 @@
 		slotsFor,
 		STAGE_AREA,
 		STAGE_H,
+		TABLE_CENTRE,
+		TABLE_SCALE,
 		STAGE_W,
 		TABLE_TOP,
 		TH,
@@ -111,8 +113,8 @@
 	function avatarAt(userId: string): Pt {
 		if (userId === me?.userId) return ME_AVATAR;
 		if (!slotMap.has(userId)) return [STAGE_W / 2, 40];
-		const [x, y] = project(...slotOfPlayer(userId).avatar);
-		return [clampX(x), y];
+		const [x, y] = slotOfPlayer(userId).seat;
+		return [clampX(x, 42), y];
 	}
 	const slotMap = $derived(
 		slotsFor(
@@ -197,6 +199,8 @@
 			})
 			.sort((a, b) => b.won - a.won);
 	});
+	/** The hand whose showdown panel was tapped away. */
+	let hiddenHand = $state(-1);
 	/** When this hand's results appeared here, for the next-hand countdown. */
 	let resultAt = $state(0);
 	let resultHand = -1;
@@ -695,7 +699,7 @@
 		// Thrown chips stay on the felt until the server's bet event slides them in.
 		await call(api.games.act, { roomId, turnNo: view.turnNo, intent: intent as never });
 	}
-	const sceneStyle = `perspective:${PERSPECTIVE}px;perspective-origin:${ORIGIN_X}px ${ORIGIN_Y}px`;
+	const sceneStyle = `perspective:${PERSPECTIVE}px;perspective-origin:${ORIGIN_X}px ${ORIGIN_Y}px;transform-origin:${TABLE_CENTRE[0]}px ${TABLE_CENTRE[1]}px;transform:scale(${TABLE_SCALE})`;
 	const tableStyle = `top:${TABLE_TOP}px;width:${TW}px;height:${TH}px;margin:${-TH / 2}px 0 0 ${-TW / 2}px;transform:rotateX(${TILT_DEG}deg)`;
 </script>
 
@@ -785,7 +789,7 @@
 									u={s.stack[0] + col.du}
 									v={s.stack[1] + col.dv}
 									chips={col.chips}
-									size={0.62 * even(s.stack)}
+									size={0.54 * even(s.stack)}
 									seed={ci + 3}
 									label={false}
 								/>
@@ -894,8 +898,11 @@
 					{/if}
 				{/each}
 				{#each shownBets as b (b.userId)}
-					{@const [x, y] = project(b.at[0], b.at[1] + 10)}
-					<div class="amt" style:left="{x}px" style:top="{y}px">{b.amount}</div>
+					<!-- a single chip shows its own value -->
+					{#if looksLike(b.amount).length > 1}
+						{@const [x, y] = project(b.at[0], b.at[1] + 10)}
+						<div class="amt" style:left="{x}px" style:top="{y}px">{b.amount}</div>
+					{/if}
 				{/each}
 				{#if buttonHolder}
 					{@const [x, y] = project(
@@ -935,9 +942,19 @@
 						{EMOJI[b.emote] ?? ''}
 					</div>
 				{/each}
-				{#if lineup.length}
-					{@const [lx, ly] = project(160, 274)}
-					<div class="lineup" style:left="{lx}px" style:top="{ly}px">
+				{#if lineup.length && hiddenHand !== result?.handNo}
+					<!-- showdown: the table dims and the result sits on its own panel; tap outside to look at the table -->
+					<button
+						class="hush"
+						aria-label="Hide the showdown"
+						onclick={() => (hiddenHand = result?.handNo ?? -1)}
+					></button>
+					<div class="lineup" style:left="{TABLE_CENTRE[0]}px" style:top="{TABLE_CENTRE[1]}px">
+						<div class="sdboard">
+							{#each view.board as c (c)}
+								<PCard card={c} w={34} win={best.has(c)} lose={!best.has(c)} />
+							{/each}
+						</div>
 						<div class="hands">
 							{#each lineup as h, i (h.userId)}
 								<div class="hand" class:won={h.won > 0} style:--i={i}>
@@ -1138,8 +1155,8 @@
 	}
 	.slot {
 		position: absolute;
-		width: 44px;
-		height: 62px;
+		width: 50px;
+		height: 70px;
 		border-radius: 7px;
 		transform: translate(-50%, -50%);
 		border: 2px dashed rgba(255, 230, 160, 0.28);
@@ -1297,15 +1314,40 @@
 		border-bottom: 0;
 	}
 	/* showdown: the shown hands laid out under the board */
+	.hush {
+		position: absolute;
+		inset: -40px -400px;
+		border: 0;
+		background: radial-gradient(
+			ellipse at 50% 52%,
+			rgba(14, 5, 20, 0.55),
+			rgba(14, 5, 20, 0.8) 70%
+		);
+		animation: fade 0.3s ease-out;
+	}
 	.lineup {
 		position: absolute;
-		width: 246px;
-		transform: translate(-50%, 0);
+		width: 268px;
+		transform: translate(-50%, -50%);
+		padding: 12px 10px 10px;
+		border-radius: 22px;
+		background: rgba(26, 10, 32, 0.94);
+		box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 8px;
+		gap: 10px;
 		pointer-events: none !important;
+		animation: pop 0.32s cubic-bezier(0.2, 1.3, 0.4, 1);
+	}
+	.sdboard {
+		display: flex;
+		gap: 4px;
+	}
+	@keyframes fade {
+		from {
+			opacity: 0;
+		}
 	}
 	.hands {
 		display: flex;
@@ -1321,16 +1363,14 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		background: rgba(8, 20, 12, 0.72);
-		box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+		background: rgba(255, 255, 255, 0.06);
 		animation: deal-in 0.4s cubic-bezier(0.2, 1.3, 0.4, 1) calc(var(--i) * 0.12s) backwards;
 	}
 	.hand.won {
 		background: linear-gradient(rgba(120, 80, 0, 0.92), rgba(70, 40, 0, 0.92));
 		box-shadow:
 			0 0 0 2px #ffcf4a,
-			0 0 22px 4px rgba(255, 200, 60, 0.45),
-			0 6px 14px rgba(0, 0, 0, 0.35);
+			0 0 22px 4px rgba(255, 200, 60, 0.4);
 	}
 	.pair {
 		display: flex;
