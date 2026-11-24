@@ -4,6 +4,9 @@
 	it fills its parent (used for your own two cards).
 -->
 <script lang="ts">
+	import { gsap } from 'gsap';
+	import { onMount } from 'svelte';
+	import { quality } from '#lib/client/quality.svelte.ts';
 	import { rankOf, suitOf, type Card } from '#lib/rules/client.ts';
 
 	let {
@@ -14,7 +17,8 @@
 		rot = 0,
 		win = false,
 		lose = false,
-		enter
+		enter,
+		from
 	}: {
 		card: Card | null;
 		w?: number;
@@ -23,8 +27,10 @@
 		rot?: number;
 		win?: boolean;
 		lose?: boolean;
-		/** Flip in when it appears, after this many ms (board cards). */
+		/** Come in when it appears, after this many ms (board cards): slide out face down, flip over. */
 		enter?: number;
+		/** Where it slides in from, relative to where it lies (table px). */
+		from?: [number, number];
 	} = $props();
 
 	/** Suits drawn as shapes (24 x 24), so every suit is the same size whatever fonts the phone has. */
@@ -39,25 +45,43 @@
 	const suit = $derived(card === null ? '' : SUIT_PATH[suitOf(card)]);
 	const red = $derived(card !== null && (suitOf(card) === 'h' || suitOf(card) === 'd'));
 	const placed = $derived(u !== undefined && v !== undefined);
+
+	let el = $state<HTMLElement>();
+	/** Still face down on its way in. */
+	let down = $state(false);
+	onMount(() => {
+		if (enter === undefined || !placed || !el || quality.low) return;
+		down = card !== null;
+		const [fx, fy] = from ?? [0, 0];
+		gsap.set(el, { xPercent: -50, yPercent: -50, x: fx, y: fy, rotation: rot - 10, autoAlpha: 0 });
+		const tl = gsap.timeline({ delay: enter / 1000 });
+		tl.set(el, { autoAlpha: 1 })
+			.to(el, { x: 0, y: 0, rotation: rot, duration: 0.26, ease: 'power3.out' })
+			// lift off the felt, turn over, drop back
+			.to(el, { z: 14, rotationY: 90, duration: 0.13, ease: 'power1.in' })
+			.call(() => void (down = false))
+			.fromTo(el, { rotationY: -90 }, { rotationY: 0, duration: 0.3, ease: 'back.out(1.7)' })
+			.to(el, { z: 0, duration: 0.22, ease: 'bounce.out' }, '<0.06');
+		return () => tl.kill();
+	});
+	const faceUp = $derived(card !== null && !down);
 </script>
 
 <div
+	bind:this={el}
 	class="card"
 	class:placed
-	class:face={card !== null}
-	class:back={card === null}
+	class:face={faceUp}
+	class:back={!faceUp}
 	class:win
 	class:lose
-	class:enter={enter !== undefined && placed}
-	style:--rot="{rot}deg"
-	style:--delay="{enter ?? 0}ms"
 	style:--w="{w}px"
 	style:left={placed ? `${u}px` : undefined}
 	style:top={placed ? `${v}px` : undefined}
 	style:transform={placed ? `translate(-50%,-50%) rotate(${rot}deg)` : undefined}
 	style:color={red ? '#d81f36' : '#1d1520'}
 >
-	{#if card !== null}
+	{#if faceUp}
 		<div class="idx">
 			<b>{rank}</b><svg class="mini" viewBox="0 0 24 24" aria-hidden="true">
 				<path d={suit} fill="currentColor" />
@@ -150,20 +174,6 @@
 			0 0 0 2px #ffd23a,
 			0 0 16px 5px rgba(255, 205, 60, 0.8),
 			0 5px 9px rgba(0, 0, 0, 0.4);
-	}
-	.enter {
-		animation: flip-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
-		animation-delay: var(--delay);
-	}
-	@keyframes flip-in {
-		from {
-			transform: translate(-50%, -50%) rotate(var(--rot)) rotateY(90deg) scale(1.15);
-			opacity: 0;
-		}
-		to {
-			transform: translate(-50%, -50%) rotate(var(--rot));
-			opacity: 1;
-		}
 	}
 	.lose {
 		filter: brightness(0.55) saturate(0.6);

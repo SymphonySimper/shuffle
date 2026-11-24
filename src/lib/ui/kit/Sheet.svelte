@@ -1,5 +1,6 @@
 <!-- A bottom sheet over a dimmed screen. Tap outside or the close button to dismiss. -->
 <script lang="ts">
+	import { fadeIn, fadeOut, slideDown, slideUp } from '../motion';
 	import type { Snippet } from 'svelte';
 	let {
 		title,
@@ -15,8 +16,8 @@
 	} = $props();
 </script>
 
-<div class="scrim" role="presentation" onclick={onclose}></div>
-<div class="sheet" role="dialog" aria-label={title}>
+<div class="scrim" role="presentation" onclick={onclose} in:fadeIn out:fadeOut></div>
+<div class="sheet" role="dialog" in:slideUp out:slideDown aria-label={title}>
 	<div class="grab"></div>
 	{#if title}
 		<header>

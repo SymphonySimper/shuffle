@@ -66,18 +66,24 @@
 			<stop offset="0" stop-color="#1a1424" />
 			<stop offset="1" stop-color="#07050b" />
 		</linearGradient>
-		<filter id="tv-led" x="-30%" y="-30%" width="160%" height="160%">
-			<feGaussianBlur stdDeviation="1.1" result="b" />
-			<feMerge>
-				<feMergeNode in="b" /><feMergeNode in="b" /><feMergeNode in="SourceGraphic" />
-			</feMerge>
-		</filter>
-		<filter id="tv-blur" x="-50%" y="-50%" width="200%" height="200%">
-			<feGaussianBlur stdDeviation="2.4" />
-		</filter>
-		<filter id="tv-drop" x="-30%" y="-30%" width="160%" height="160%">
-			<feDropShadow dx="0" dy="1.6" stdDeviation="1.2" flood-color="#0a0212" flood-opacity=".45" />
-		</filter>
+		<!-- soft glows as gradients, not blur filters: the TV moves every frame -->
+		<radialGradient id="tv-dot">
+			<stop offset=".35" stop-color="#ffbf3c" stop-opacity=".55" />
+			<stop offset="1" stop-color="#ffbf3c" stop-opacity="0" />
+		</radialGradient>
+		<radialGradient id="tv-tip">
+			<stop offset="0" stop-color="#ffc54a" />
+			<stop offset="1" stop-color="#ffc54a" stop-opacity="0" />
+		</radialGradient>
+		<radialGradient id="tv-red">
+			<stop offset="0" stop-color="#ff5a6e" stop-opacity=".6" />
+			<stop offset="1" stop-color="#ff5a6e" stop-opacity="0" />
+		</radialGradient>
+		<radialGradient id="tv-shadow">
+			<stop offset="0" stop-color="#05010a" />
+			<stop offset=".55" stop-color="#05010a" stop-opacity=".6" />
+			<stop offset="1" stop-color="#05010a" stop-opacity="0" />
+		</radialGradient>
 	</defs>
 	<g transform="translate(6 -60)">
 		<!-- its shadow on the felt, under the rail -->
@@ -86,10 +92,9 @@
 			cx="200"
 			cy="236"
 			rx="24"
-			ry="4"
-			fill="#05010a"
-			opacity=".22"
-			filter="url(#tv-blur)"
+			ry="6"
+			fill="url(#tv-shadow)"
+			opacity=".3"
 		/>
 		<g bind:this={body}>
 			<g bind:this={antL}>
@@ -100,15 +105,7 @@
 					stroke-linecap="round"
 				/>
 				<circle cx="176" cy="114" r="3.2" fill="url(#tv-brass)" />
-				<circle
-					bind:this={tip}
-					cx="176"
-					cy="114"
-					r="7"
-					fill="#ffc54a"
-					opacity="0"
-					filter="url(#tv-blur)"
-				/>
+				<circle bind:this={tip} cx="176" cy="114" r="9" fill="url(#tv-tip)" opacity="0" />
 			</g>
 			<g bind:this={antR}>
 				<path
@@ -118,9 +115,10 @@
 					stroke-linecap="round"
 				/>
 				<circle cx="226" cy="110" r="3.2" fill="#ff5a6e" />
-				<circle cx="226" cy="110" r="6" fill="#ff5a6e" opacity=".35" filter="url(#tv-blur)" />
+				<circle cx="226" cy="110" r="8" fill="url(#tv-red)" />
 			</g>
-			<g filter="url(#tv-drop)">
+			<rect x="155" y="131" width="90" height="65" rx="15" fill="#0a0212" opacity=".3" />
+			<g>
 				<rect x="156" y="130" width="88" height="64" rx="14" fill="url(#tv-wood)" />
 				<path
 					d="M170 131 H230"
@@ -154,7 +152,10 @@
 			<g fill="#ffbf3c" opacity=".09">
 				{#each all as [x, y], i (i)}<circle cx={x} cy={y} r={P * 0.38} />{/each}
 			</g>
-			<g fill="#ffbf3c" filter="url(#tv-led)">
+			<g fill="url(#tv-dot)">
+				{#each lit as [x, y], i (i)}<circle cx={x} cy={y} r={P * 1.05} />{/each}
+			</g>
+			<g fill="#ffbf3c">
 				{#each lit as [x, y], i (i)}<circle cx={x} cy={y} r={P * 0.43} />{/each}
 			</g>
 			<path

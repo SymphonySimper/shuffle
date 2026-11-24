@@ -310,6 +310,15 @@ than 2 hours, in case a scheduled job was lost.
     `transform` and `opacity` are animated; no blur filters, blend modes or
     animated shadows. The dealer's beam and particles draw on one canvas, only
     while something is moving, with no live blur.
+*   **Motion**: anything that moves across the table (dealt cards, thrown
+    chips, picked-up hands, board cards) runs on a GSAP timeline along a
+    curve, starting and ending at the size of what it replaces, so nothing
+    jumps when it lands. Cards are dealt low and glide to a stop; chips are
+    tossed in an arc and hop once; board cards slide out of the deck face
+    down and turn over, after the last street's bets reach the pot. Numbers
+    roll to their new value. Things that come and go (bubbles, labels, the
+    showdown panel, sheets) have in and out transitions. With low effects
+    flights are short and straight and nothing else animates.
 *   **Dealer**: a floating walnut-and-brass TV (rabbit-ear antennas, bow tie,
     15 x 9 amber dot-matrix face) over the far end of the table. It has no
     hands: an amber beam does every dealer job (shuffle, deal, carry dealt

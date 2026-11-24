@@ -66,7 +66,9 @@
 	} from './table/geometry';
 	import PCard from './table/PCard.svelte';
 	import Fire from './table/Fire.svelte';
-	import Pickup, { PICK_PATH, type Lying } from './table/Pickup.svelte';
+	import Num from './kit/Num.svelte';
+	import { driftOut, fadeIn, fadeOut, popIn, popOut } from './motion';
+	import Pickup, { type Lying } from './table/Pickup.svelte';
 	import SeatTile from './table/SeatTile.svelte';
 	import Tv from './table/Tv.svelte';
 
@@ -175,6 +177,21 @@
 	let potHold = $state<number | null>(null);
 	const middle = $derived(Math.max(0, (potHold ?? view.potValue - streetBets) - inbound));
 	const potPiles = $derived(pilesAround(looksLike(middle), POT_PILE, view.handNo));
+	// the pot's number gives a little bounce as chips land in it
+	let potEl = $state<HTMLElement>();
+	let potWas = 0;
+	$effect(() => {
+		const m = middle;
+		untrack(() => {
+			if (m > potWas && potWas > 0 && potEl && !quality.low)
+				gsap.fromTo(
+					potEl,
+					{ scale: 1.16 },
+					{ scale: 1, duration: 0.6, ease: 'elastic.out(1,.45)' }
+				);
+			potWas = m;
+		});
+	});
 	const shownBets = $derived([
 		...bets,
 		...held.filter((h) => !bets.some((b) => b.userId === h.userId))
@@ -269,7 +286,8 @@
 			d,
 			[from.left + from.width / 2, from.top + from.height / 2],
 			toScreen([x, y]),
-			(30 / 46) * k * scale,
+			TRAY_K,
+			0.75 * k * scale,
 			() => tossed.push({ id, d, u, v })
 		);
 	}
@@ -284,8 +302,15 @@
 		tossed = tossed.filter((x) => x !== t);
 		const chip = document.querySelector<HTMLElement>(`.tray .chip[aria-label="Throw a ${t.d}"]`);
 		const r = chip?.getBoundingClientRect();
-		const [x, y] = project(t.u, t.v);
-		if (r) flyFlat(t.d, toScreen([x, y]), [r.left + r.width / 2, r.top + r.height / 2], 1);
+		const [x, y, k] = project(t.u, t.v);
+		if (r)
+			flyFlat(
+				t.d,
+				toScreen([x, y]),
+				[r.left + r.width / 2, r.top + r.height / 2],
+				0.75 * k * scale,
+				TRAY_K
+			);
 	}
 	let preview = $state<number | null>(null);
 
@@ -296,16 +321,31 @@
 		d: number;
 		from: Pt;
 		to: Pt;
+		/** Size at the start and end (1 = 40 px chip, 34 px card). */
+		startScale?: number;
 		endScale: number;
+		/** Height over width at the start and end: LIE when lying on the felt, 1 face-on. */
+		startSq?: number;
+		endSq?: number;
 		delay: number;
 		/** Final rotation (cards land at the seat's angle). */
 		rot?: number;
+		/** Pushed along the felt rather than thrown. */
+		slide?: boolean;
 		done?: () => void;
 	}
 	let flights = $state<Flight[]>([]);
-	const FLY_MS = quality.low ? 180 : 340;
-	/** Flop cards turn over one after another, this far apart. */
-	const FLIP_GAP = 140;
+	/** Chips land this long after they're thrown (sounds are timed to it). */
+	const FLY_MS = quality.low ? 180 : 360;
+	const DEAL_FLY_MS = quality.low ? 180 : 420;
+	/** A flying chip is 40 px; the tray's are 46. */
+	const TRAY_K = 46 / 40;
+	/** How squashed things lying on the tilted felt look. */
+	const LIE = 0.72;
+	/** Flop cards come out one after another, this far apart... */
+	const FLIP_GAP = 200;
+	/** ...the first this long after it shows up in the view (while the beam reaches the deck). */
+	const BOARD_IN = 160;
 	/** The deck riffles for this long, then cards go out one at a time. */
 	const SHUFFLE_MS = quality.low ? 300 : 950;
 	const DEAL_GAP = quality.low ? 60 : 110;
@@ -341,7 +381,8 @@
 	// When a street ends every bet vanishes from the view at once: the beam sweeps each in.
 	let lastBets = new Map<string, { amount: number; at: Pt }>();
 	let lastHand = -1;
-	$effect(() => {
+	// before the DOM updates, so the pot never shows those bets before they land in it
+	$effect.pre(() => {
 		const now = bets;
 		const hand = view.handNo;
 		const cleared = streetBets === 0;
@@ -497,48 +538,8 @@
 				toss: false
 			};
 			pickups.push(job);
-			beamAlong(job);
 		});
 		gsap.delayedCall((userIds.length * PICK_GAP + PICK_MS) / 1000, () => dealer.rest());
-	}
-	/** The beam holds a pair while it travels from the felt into its player's hand. */
-	function beamAlong(job: PickJob) {
-		if (quality.low) return;
-		// the middle of a card placed by its bottom centre
-		const mid = (c: { x: number; y: number; rot: number }, sy: number): Pt => {
-			const a = (c.rot * Math.PI) / 180;
-			const half = 0.7 * job.w * sy;
-			return [job.anchor[0] + c.x + Math.sin(a) * half, job.anchor[1] + c.y - Math.cos(a) * half];
-		};
-		const avg = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-		const start = avg(mid(job.from[0], job.from[0].sy), mid(job.from[1], job.from[1].sy));
-		const end = avg(mid(job.to[0], 1), mid(job.to[1], 1));
-		const p = { x: start[0], y: start[1] };
-		const D = job.duration / 1000;
-		let beam: ReturnType<Dealer['grab']> = null;
-		gsap
-			.timeline({ delay: job.delay / 1000 })
-			.call(() => {
-				dealer.look(start[0]);
-				beam = dealer.grab(() => [p.x, p.y], { halo: job.w * 0.45, power: 0.6 });
-			})
-			.to(
-				p,
-				{ y: start[1] - 5, duration: (PICK_PATH.gripped - PICK_PATH.landed) * D },
-				PICK_PATH.landed * D
-			)
-			.to(
-				p,
-				{
-					x: end[0],
-					y: end[1],
-					duration: (PICK_PATH.fanned - PICK_PATH.gripped) * D,
-					ease: 'power2.inOut',
-					onStart: () => dealer.look(end[0])
-				},
-				PICK_PATH.gripped * D
-			)
-			.call(() => dealer.release(beam), [], PICK_PATH.fanned * D);
 	}
 	function pickedUp(job: PickJob) {
 		pickups = pickups.filter((j) => j.id !== job.id);
@@ -581,38 +582,81 @@
 			});
 		});
 	}
-	function flyFlat(d: number, from: Pt, to: Pt, endScale: number, done?: () => void, delay = 0) {
-		flights.push({ id: nextId++, kind: 'chip', d, from, to, endScale, delay, done });
+	function flyFlat(
+		d: number,
+		from: Pt,
+		to: Pt,
+		startScale: number,
+		endScale: number,
+		done?: () => void
+	) {
+		flights.push({
+			id: nextId++,
+			kind: 'chip',
+			d,
+			from,
+			to,
+			startScale,
+			endScale,
+			startSq: startScale === TRAY_K ? 1 : LIE,
+			endSq: endScale === TRAY_K ? 1 : LIE,
+			delay: 0,
+			done
+		});
 	}
+	/**
+	 * Something thrown across the screen. Cards are dealt low and glide to a stop;
+	 * chips are tossed in an arc, spinning, and hop once where they land. Each
+	 * starts and ends the size (and squash, lying on the tilted felt) of what it
+	 * replaces, and stays hidden until its turn comes.
+	 */
 	function flight(node: HTMLElement, f: Flight) {
 		const dx = f.to[0] - f.from[0];
 		const dy = f.to[1] - f.from[1];
-		const spin = f.kind === 'chip' ? 360 : (f.rot ?? 0);
-		const a = node.animate(
-			[
-				{ transform: 'translate(-50%,-50%) scale(1) rotate(0deg)' },
-				{
-					transform: `translate(calc(-50% + ${dx * 0.55}px), calc(-50% + ${dy * 0.55 - 40}px)) scale(${(1 + f.endScale) / 2}) rotate(${spin * 0.55}deg)`,
-					offset: 0.6
-				},
-				{
-					transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${f.endScale}, ${f.endScale * 0.72}) rotate(${spin}deg)`
-				}
-			],
-			{
-				duration: FLY_MS,
-				delay: f.delay,
-				easing: 'cubic-bezier(.3,.7,.4,1)',
-				fill: 'both'
-			}
-		);
-		a.onfinish = () => {
-			flights = flights.filter((x) => x.id !== f.id);
-			f.done?.();
+		const card = f.kind === 'card';
+		const calm = quality.low;
+		const dist = Math.hypot(dx, dy);
+		const lift =
+			calm || f.slide ? 0 : card ? Math.min(26, dist * 0.1) : Math.min(80, 26 + dist * 0.2);
+		const spin = card
+			? (f.rot ?? 0)
+			: calm || f.slide
+				? 0
+				: (dx >= 0 ? 1 : -1) * (300 + dist * 0.4);
+		const s0 = f.startScale ?? 1;
+		const s1 = f.endScale;
+		const q0 = f.startSq ?? LIE;
+		const q1 = f.endSq ?? LIE;
+		const along = gsap.parseEase(card ? 'power3.out' : 'power1.out');
+		const turn = gsap.parseEase(card ? 'back.out(1.6)' : 'power2.out');
+		const st = { t: 0, hop: 0 };
+		const render = () => {
+			const e = along(st.t);
+			const air = 4 * st.t * (1 - st.t);
+			const s = (s0 + (s1 - s0) * e) * (1 + (card ? 0.06 : 0.22) * air);
+			// in the air a card turns a little towards you; a chip shows its face
+			const sq = q0 + (q1 - q0) * e + (card ? 0.16 : 0.12) * air;
+			const y =
+				dy * e - lift * (card ? air : 4 * e * (1 - e)) - 5 * s1 * Math.sin(Math.PI * st.hop);
+			node.style.transform = `translate(-50%,-50%) translate(${(dx * e).toFixed(2)}px,${y.toFixed(2)}px) scale(${s.toFixed(4)},${(s * sq).toFixed(4)}) rotate(${(spin * turn(st.t)).toFixed(2)}deg)`;
 		};
+		node.style.visibility = 'hidden';
+		render();
+		const tl = gsap.timeline({
+			delay: f.delay / 1000,
+			onStart: () => void (node.style.visibility = ''),
+			onUpdate: render,
+			onComplete: () => {
+				flights = flights.filter((x) => x.id !== f.id);
+				f.done?.();
+			}
+		});
+		tl.to(st, { t: 1, duration: (card ? DEAL_FLY_MS : FLY_MS) / 1000, ease: 'none' });
+		if (!card && !calm && !f.slide) tl.to(st, { hop: 1, duration: 0.16, ease: 'sine.out' });
+		return { destroy: () => void tl.kill() };
 	}
 	/** Chips flying into your tray from a point on screen. */
-	function toTray(src: Pt, chips: Chips) {
+	function toTray(src: Pt, chips: Chips, startScale = 0.75 * scale) {
 		chipList(chips)
 			.slice(0, 5)
 			.forEach((d, i) => {
@@ -624,13 +668,15 @@
 						d,
 						from: src,
 						to: r,
-						endScale: 1,
+						startScale,
+						endScale: TRAY_K,
+						endSq: 1,
 						delay: i * 60
 					});
 			});
 	}
-	/** Stage-space flight helper for server events. */
-	function flyStage(kind: 'chip' | 'card', d: number, from: Pt, to: Pt, delay = 0, endScale = 0.7) {
+	/** Stage-space flight helper for server events (chips the size of an opponent's). */
+	function flyStage(kind: 'chip' | 'card', d: number, from: Pt, to: Pt, delay = 0) {
 		if (!stageEl || flights.length > 24) return;
 		flights.push({
 			id: nextId++,
@@ -638,7 +684,8 @@
 			d,
 			from: toScreen(from),
 			to: toScreen(to),
-			endScale: endScale * scale,
+			startScale: 0.75 * scale,
+			endScale: 0.75 * scale,
 			delay
 		});
 	}
@@ -667,6 +714,69 @@
 		const [x, y] = project(...DECK);
 		return [x, y];
 	};
+	// ---- the board ---------------------------------------------------------------------
+	/**
+	 * How many board cards are on the felt. New ones wait in the deck until the
+	 * beam has swept the last street's bets into the pot, then come out.
+	 */
+	let boardOut = $state(0);
+	let boardStarted = false;
+	$effect(() => {
+		const n = view.board.length;
+		const hand = view.handNo;
+		untrack(() => {
+			if (!boardStarted || n <= boardOut || quality.low || !stageEl) {
+				if (boardStarted)
+					for (let i = 0; i < n - boardOut; i++)
+						play('flip', { volume: 0.75, delay: i * FLIP_GAP });
+				boardStarted = true;
+				boardOut = n;
+				return;
+			}
+			const from = boardOut;
+			const wait = Math.max(0, carryBusyUntil - Date.now() - 500);
+			gsap.delayedCall(wait / 1000, () => {
+				if (view.handNo !== hand || boardOut >= n) return;
+				boardOut = n;
+				dealBoard(from, n);
+			});
+		});
+	});
+	/**
+	 * Board cards from..n-1 come out: the burn card crumbles, and a tendril of the
+	 * beam flicks each card out of the deck and holds it while it turns over
+	 * (the slide and flip are PCard's enter).
+	 */
+	function dealBoard(from: number, n: number) {
+		const count = n - from;
+		for (let i = 0; i < count; i++)
+			play('flip', { volume: 0.75, delay: BOARD_IN + i * FLIP_GAP + 390 });
+		const [dx, dy] = deckPt();
+		dealer.show('focus', (BOARD_IN + count * FLIP_GAP + 900) / 1000);
+		dealer.dissolve([dx + 18, dy - 14], 16, 20, BACKS, 10);
+		const slide = gsap.parseEase('power3.out');
+		for (let i = 0; i < count; i++) {
+			const [u, v] = BOARD[Math.min(4, from + i)]!;
+			const at = { k: 0 };
+			const pos = (): Pt => {
+				const k = slide(at.k);
+				const [x, y] = project(DECK[0] + (u - DECK[0]) * k, DECK[1] + (v - DECK[1]) * k);
+				return [x, y];
+			};
+			gsap
+				.timeline({ delay: (i * FLIP_GAP) / 1000 })
+				.call(() => {
+					dealer.look(project(u, v)[0]);
+					const beam = dealer.grab(pos, { halo: 15, power: 0.75 });
+					gsap.delayedCall(BOARD_IN / 1000 + 0.62, () => dealer.release(beam));
+				})
+				.to(at, { k: 1, duration: 0.26, ease: 'none' }, BOARD_IN / 1000);
+		}
+		gsap.delayedCall((BOARD_IN + count * FLIP_GAP + 1100) / 1000, () => {
+			if (!dealer.busy) dealer.rest();
+		});
+	}
+
 	function handle(e: GameEvent) {
 		switch (e.t) {
 			case 'hand': {
@@ -696,6 +806,8 @@
 					gsap.delayedCall(((i / 3) * SHUFFLE_MS) / 1000, () => dealer.show(f))
 				);
 				const from = toScreen(deckPt());
+				// the top card of the deck, as big as it looks lying there
+				const deckK = (40 / 34) * project(...DECK)[2]! * scale;
 				let n = 0;
 				for (let r = 0; r < 2; r++)
 					for (const id of e.dealt) {
@@ -720,6 +832,7 @@
 							d: 0,
 							from,
 							to: toScreen(target),
+							startScale: deckK,
 							endScale: size * scale,
 							rot,
 							delay,
@@ -765,9 +878,8 @@
 				// Your own chips: thrown chips slide forward from where they lay; otherwise
 				// they come out of (or go back into) your tray, never from a corner.
 				if (me && e.from === me.userId && toSpot && stageEl) {
-					const dest = toScreen(
-						project(...(e.reason === 'bet' ? betSpot(e.from) : toSpot)).slice(0, 2) as Pt
-					);
+					const [bx, by, bk] = project(...(e.reason === 'bet' ? betSpot(e.from) : toSpot));
+					const dest = toScreen([bx, by]);
 					const thrown = committed && Date.now() - committed.at < 4000 ? committed.chips : null;
 					committed = null;
 					if (thrown) {
@@ -779,7 +891,9 @@
 								d: t.d,
 								from: toScreen([x, y]),
 								to: dest,
-								endScale: (30 / 40) * k * scale,
+								startScale: 0.75 * k * scale,
+								endScale: 0.75 * bk * scale,
+								slide: true,
 								delay: i * 40
 							});
 						});
@@ -795,7 +909,9 @@
 										d,
 										from: r,
 										to: dest,
-										endScale: 0.75 * scale,
+										startScale: TRAY_K,
+										startSq: 1,
+										endScale: 0.75 * bk * scale,
 										delay: i * 60
 									});
 							});
@@ -849,27 +965,6 @@
 					toss(e.userId);
 				} else if (e.kind === 'check') play('check', { volume: 0.8 });
 				break;
-			case 'board': {
-				e.cards.forEach((_, i) => play('flip', { volume: 0.75, delay: i * FLIP_GAP }));
-				if (quality.low) break;
-				// burn one (it crumbles), then the beam sweeps over each new card as it turns
-				const first = Math.max(0, view.board.length - e.cards.length);
-				const p = { x: deckPt()[0], y: deckPt()[1] };
-				dealer.show('focus', (e.cards.length * FLIP_GAP + 900) / 1000);
-				const beam = dealer.grab(() => [p.x, p.y], { halo: 16 });
-				dealer.dissolve([p.x + 18, p.y - 14], 16, 20, BACKS, 10);
-				const tl = gsap.timeline();
-				e.cards.forEach((_, i) => {
-					const [x, y] = project(...BOARD[Math.min(4, first + i)]!);
-					tl.to(
-						p,
-						{ x, y, duration: 0.24, ease: 'power2.out', onStart: () => dealer.look(x) },
-						(i * FLIP_GAP) / 1000 + 0.15
-					);
-				});
-				tl.call(() => dealer.release(beam), [], '+=0.35').call(() => dealer.rest(), [], '+=0.4');
-				break;
-			}
 			case 'win': {
 				dealer.show('happy', 1.8);
 				if (e.userId === me?.userId) play('win', { volume: 0.8, delay: 300 });
@@ -974,14 +1069,15 @@
 						{/if}
 						<!-- board -->
 						{#each BOARD as [u, v], i (i)}
-							{#if view.board[i] !== undefined}
+							{#if view.board[i] !== undefined && i < boardOut}
 								{@const c = view.board[i]!}
 								<PCard
 									card={c}
 									w={BOARD_W}
 									{u}
 									{v}
-									enter={i < 3 ? i * FLIP_GAP : 0}
+									enter={BOARD_IN + (i < 3 ? i * FLIP_GAP : 0)}
+									from={[DECK[0] - u, DECK[1] - v]}
 									win={cardState(c) === 'win'}
 									lose={cardState(c) === 'lose'}
 								/>
@@ -992,7 +1088,7 @@
 						<!-- pot -->
 						{#if middle > 0 && !lineup.length}
 							<div class="potnum" style:left="{POT_LABEL[0]}px" style:top="{POT_LABEL[1]}px">
-								{middle}
+								<span class="potval" bind:this={potEl}><Num value={middle} /></span>
 							</div>
 						{/if}
 						{#each potPiles as p, i (i)}<ChipPile
@@ -1080,20 +1176,28 @@
 					{#if p.stackValue > 0}
 						{@const s = slotOfPlayer(p.userId)}
 						{@const [x, y] = project(s.stack[0], s.stack[1] + 20)}
-						<div class="stk" style:left="{x}px" style:top="{y}px">{p.stackValue}</div>
+						<div class="stk" style:left="{x}px" style:top="{y}px"><Num value={p.stackValue} /></div>
 					{/if}
 				{/each}
 				{#each shownBets as b (b.userId)}
 					<!-- a single chip shows its own value -->
 					{#if looksLike(b.amount).length > 1}
 						{@const [x, y] = project(b.at[0], b.at[1] + 10)}
-						<div class="amt" style:left="{x}px" style:top="{y}px">{b.amount}</div>
+						<div class="amt" style:left="{x}px" style:top="{y}px"><Num value={b.amount} /></div>
 					{/if}
 				{/each}
 				<!-- fire sits on its own layer: it blends with the table behind it -->
 				{#each others.filter((p) => p.allIn && handLive) as p (p.userId)}
 					{@const [ax, ay] = avatarAt(p.userId)}
-					<div class="firepos" style:left="{ax}px" style:top="{ay - 15}px"><Fire /></div>
+					<div
+						class="firepos"
+						style:left="{ax}px"
+						style:top="{ay - 15}px"
+						in:fadeIn={{ duration: 400 }}
+						out:fadeOut={{ duration: 400 }}
+					>
+						<Fire />
+					</div>
 				{/each}
 				<!-- everyone else's cards, held behind their tile -->
 				{#each others as p (p.userId)}
@@ -1120,7 +1224,7 @@
 					{/if}
 				{/each}
 				{#each pickups as j (j.id)}
-					<Pickup {...j} ondone={() => pickedUp(j)} />
+					<Pickup {...j} dealer={j.toss ? undefined : dealer} ondone={() => pickedUp(j)} />
 				{/each}
 				{#each others as p (p.userId)}
 					{@const [ax, ay] = avatarAt(p.userId)}
@@ -1180,8 +1284,9 @@
 					<!-- on the button holder's tile, on the side towards the table (left of your hand) -->
 					<div
 						class="dealerbtn"
-						style:left="{mine ? bx - 94 : bx - sideOf(buttonHolder.userId) * 30}px"
-						style:top="{mine ? by - 26 : by - 36}px"
+						style:transform="translate({mine ? bx - 94 : bx - sideOf(buttonHolder.userId) * 30}px, {mine
+							? by - 26
+							: by - 36}px)"
 					>
 						D
 					</div>
@@ -1189,7 +1294,7 @@
 				{#each bubbles as b (b.id)}
 					{@const [x, y] =
 						b.userId === me?.userId ? ([60, STAGE_H - 10] as Pt) : avatarAt(b.userId)}
-					<div class="bubble" style:left="{x + 30}px" style:top="{y - 50}px">
+					<div class="bubble" style:left="{x + 30}px" style:top="{y - 50}px" in:popIn out:driftOut>
 						{EMOJI[b.emote] ?? ''}
 					</div>
 				{/each}
@@ -1199,8 +1304,16 @@
 						class="hush"
 						aria-label="Hide the showdown"
 						onclick={() => (hiddenHand = result?.handNo ?? -1)}
+						in:fadeIn
+						out:fadeOut
 					></button>
-					<div class="lineup" style:left="{TABLE_CENTRE[0]}px" style:top="{TABLE_CENTRE[1]}px">
+					<div
+						class="lineup"
+						style:left="{TABLE_CENTRE[0]}px"
+						style:top="{TABLE_CENTRE[1]}px"
+						in:popIn={{ start: 0.7 }}
+						out:popOut
+					>
 						<div class="sdboard">
 							{#each view.board as c (c)}
 								<PCard card={c} w={34} win={best.has(c)} lose={!best.has(c)} />
@@ -1230,7 +1343,15 @@
 					</div>
 				{/if}
 				{#each labels as l (l.id)}
-					<div class="label" style:left="{l.at[0]}px" style:top="{l.at[1] - 44}px">{l.text}</div>
+					<div
+						class="label"
+						style:left="{l.at[0]}px"
+						style:top="{l.at[1] - 44}px"
+						in:popIn
+						out:driftOut
+					>
+						{l.text}
+					</div>
 				{/each}
 				<!-- hit areas: chips you threw (tap to take back) and your cards (hold to peek) -->
 				{#each tossed as t (t.id)}
@@ -1413,6 +1534,9 @@
 		border: 2px dashed rgba(255, 230, 160, 0.28);
 		background: rgba(0, 0, 0, 0.14);
 	}
+	.potval {
+		display: inline-block;
+	}
 	.potnum {
 		position: absolute;
 		transform: translate(-50%, -50%);
@@ -1544,8 +1668,12 @@
 		box-shadow: 0 2px 0 #c6b48f;
 		pointer-events: none !important;
 	}
+	/* moves round the table by sliding from seat to seat */
 	.dealerbtn {
 		position: absolute;
+		left: -11px;
+		top: -11px;
+		transition: transform 0.6s cubic-bezier(0.3, 1.2, 0.5, 1);
 		width: 22px;
 		height: 22px;
 		border-radius: 50%;
@@ -1554,7 +1682,6 @@
 		font: 13px/22px var(--font-chunky);
 		text-align: center;
 		box-shadow: 0 3px 0 #b6a789;
-		transform: translate(-50%, -50%);
 		pointer-events: none !important;
 	}
 	.bubble {
@@ -1566,7 +1693,6 @@
 		line-height: 1;
 		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3);
 		transform: rotate(-5deg);
-		animation: pop 0.25s cubic-bezier(0.2, 1.4, 0.4, 1);
 		pointer-events: none !important;
 	}
 	.bubble::after {
@@ -1588,7 +1714,6 @@
 			rgba(14, 5, 20, 0.55),
 			rgba(14, 5, 20, 0.8) 70%
 		);
-		animation: fade 0.3s ease-out;
 	}
 	.lineup {
 		position: absolute;
@@ -1603,16 +1728,10 @@
 		align-items: center;
 		gap: 10px;
 		pointer-events: none !important;
-		animation: pop 0.32s cubic-bezier(0.2, 1.3, 0.4, 1);
 	}
 	.sdboard {
 		display: flex;
 		gap: 4px;
-	}
-	@keyframes fade {
-		from {
-			opacity: 0;
-		}
 	}
 	.hands {
 		display: flex;
@@ -1708,7 +1827,6 @@
 		color: #ffcf4a;
 		font: 14px var(--font-chunky);
 		white-space: nowrap;
-		animation: pop 0.25s ease-out;
 		pointer-events: none !important;
 	}
 	.firepos {
@@ -1767,11 +1885,5 @@
 			transparent 18deg 60deg
 		);
 		mask: radial-gradient(circle, transparent 60%, #000 62% 88%, transparent 90%);
-	}
-	@keyframes pop {
-		from {
-			scale: 0.4;
-			opacity: 0;
-		}
 	}
 </style>

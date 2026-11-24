@@ -5,6 +5,7 @@
 	<div class="grid">; add class "red" for a leave-style action.
 -->
 <script lang="ts">
+	import { fadeIn, fadeOut, slideDown, slideUp } from '../motion';
 	import type { Snippet } from 'svelte';
 	import { quality, setLowEffects } from '#lib/client/quality.svelte.ts';
 	import { setMuted, sound } from '#lib/client/sound.svelte.ts';
@@ -15,8 +16,8 @@
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
 
-<div class="scrim" role="presentation" onclick={onclose}></div>
-<div class="menu" role="dialog" aria-label={label}>
+<div class="scrim" role="presentation" onclick={onclose} in:fadeIn out:fadeOut></div>
+<div class="menu" role="dialog" in:slideUp out:slideDown aria-label={label}>
 	<div class="grab"></div>
 	{@render children()}
 
@@ -48,7 +49,6 @@
 		inset: 0;
 		background: rgba(8, 2, 12, 0.6);
 		z-index: 40;
-		animation: scrim-in 0.2s ease-out;
 	}
 	.menu {
 		position: fixed;
@@ -63,7 +63,6 @@
 		box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.45);
 		z-index: 41;
 		color: #fff;
-		animation: menu-in 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
 	}
 	.grab {
 		width: 44px;
@@ -161,15 +160,5 @@
 	}
 	.switch:checked::after {
 		transform: translateX(20px);
-	}
-	@keyframes scrim-in {
-		from {
-			opacity: 0;
-		}
-	}
-	@keyframes menu-in {
-		from {
-			transform: translateY(100%);
-		}
 	}
 </style>

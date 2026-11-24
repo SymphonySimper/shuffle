@@ -14,6 +14,8 @@
 		type PublicView,
 		type SeatView
 	} from '#lib/rules/client.ts';
+	import Num from '../kit/Num.svelte';
+	import { fadeOut, popIn, popOut, slideUp } from '../motion';
 	import Avatar from './Avatar.svelte';
 	import { CHIP_COLOR } from './chips';
 
@@ -135,7 +137,11 @@
 
 <div class="dock" class:waiting={!legal} class:out={me.folded || me.status !== 'active'}>
 	{#if raising && legal}
-		<div class="strip">
+		<div
+			class="strip"
+			in:slideUp={{ y: 16, duration: 220, opacity: 0 }}
+			out:fadeOut={{ duration: 140 }}
+		>
 			<div class="row">
 				<div class="val">{amount}</div>
 				<input
@@ -154,7 +160,11 @@
 			</div>
 		</div>
 	{:else if seat?.loan.canBorrow && !legal}
-		<div class="strip">
+		<div
+			class="strip"
+			in:slideUp={{ y: 16, duration: 220, opacity: 0 }}
+			out:fadeOut={{ duration: 140 }}
+		>
 			<div class="row">
 				<div class="val">{Math.min(borrow, loanMax)}</div>
 				<input
@@ -287,7 +297,7 @@
 	<div class="row2">
 		<div class="me" class:turn={!!legal}>
 			<Avatar name={me.name} userId={me.userId} {photo} size={42} />
-			<span class="stack">{me.stackValue}</span>
+			<span class="stack"><Num value={me.stackValue} /></span>
 			{#if peeking && seat?.holding}<em>{seat.holding}</em>{:else if me.debt > 0}<em class="debt">
 					owes {me.debt}
 				</em>{/if}
@@ -310,7 +320,7 @@
 		</div>
 		<div class="emotes">
 			{#if picking}
-				<div class="picker">
+				<div class="picker" in:popIn={{ start: 0.6 }} out:popOut>
 					{#each Object.entries(EMOJI) as [k, v] (k)}
 						<button onclick={() => ((picking = false), onemote(k))}>{v}</button>
 					{/each}
@@ -540,6 +550,7 @@
 	}
 	.picker {
 		position: absolute;
+		transform-origin: 100% 100%;
 		right: 0;
 		bottom: 56px;
 		display: grid;
