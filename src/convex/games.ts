@@ -1,7 +1,7 @@
 import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import { internalMutation } from './_generated/server';
-import { act as applyIntent } from '../lib/rules/holdem/engine';
+import { act as applyIntent, everyoneSkipped } from '../lib/rules/holdem/engine';
 import { IDLE_END_MS } from '../lib/rules/holdem/settings';
 import type { HoldemState, Intent } from '../lib/rules/holdem/types';
 import { vChips } from './schema';
@@ -19,7 +19,8 @@ const vIntent = v.union(
 	v.object({ kind: v.literal('borrow'), amount: v.number() }),
 	v.object({ kind: v.literal('sitOut') }),
 	v.object({ kind: v.literal('return') }),
-	v.object({ kind: v.literal('show') })
+	v.object({ kind: v.literal('show') }),
+	v.object({ kind: v.literal('skip') })
 );
 const BETTING = new Set(['fold', 'check', 'call', 'bet', 'raise', 'allIn']);
 
@@ -71,6 +72,12 @@ const act_ = userMutation(
 					...room.recentVotes,
 					{ ...vote, status: 'cancelled' as const, closedAt: now }
 				].slice(-10)
+			});
+		// everyone has skipped the wait after a hand: deal now (a beat later, so the last tick shows)
+		if (intent.kind === 'skip' && everyoneSkipped(value))
+			await ctx.scheduler.runAfter(700, internal.games.nextHand, {
+				gameId: game._id,
+				handNo: value.handNo
 			});
 		if (value.phase === 'between' && (intent.kind === 'borrow' || intent.kind === 'return'))
 			await ctx.scheduler.runAfter(1_500, internal.games.nextHand, {

@@ -48,6 +48,8 @@ export interface HandResult {
 	winners: { userId: string; amount: number; category: Category | null; cards: Card[] }[];
 	revealed: { userId: string; cards: Card[]; category: Category; best: Card[] }[];
 	pocketed: number;
+	/** Who has tapped to skip the wait before the next hand (once everyone has, it deals). */
+	skipped?: string[];
 }
 
 export interface HoldemState {
@@ -82,7 +84,8 @@ export type Intent =
 	| { kind: 'borrow'; amount: number }
 	| { kind: 'sitOut' }
 	| { kind: 'return' }
-	| { kind: 'show' };
+	| { kind: 'show' }
+	| { kind: 'skip' };
 
 /**
  * Who sees an event: everyone, or `only` one user (hole cards). Not `to`: chip

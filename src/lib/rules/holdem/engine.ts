@@ -394,6 +394,8 @@ export function act(
 			return setSitting(state, userId, intent.kind === 'sitOut');
 		case 'show':
 			return show(state, userId);
+		case 'skip':
+			return skip(state, userId);
 	}
 	const legal = legalActions(state, userId);
 	if (!legal) return fail(BETTING_PHASES.includes(state.phase) ? 'NOT_YOUR_TURN' : 'NO_HAND');
@@ -735,6 +737,26 @@ function show(state: HoldemState, userId: string): Result<HoldemState> {
 		value: s,
 		events: [{ t: 'reveal', userId, cards, category, best: v?.cards ?? cards }]
 	};
+}
+
+/** Between hands: this player is done looking and would like the next hand now. */
+function skip(state: HoldemState, userId: string): Result<HoldemState> {
+	const p = findPlayer(state, userId);
+	if (state.phase !== 'between' || !state.lastHand || !p || p.status !== 'active')
+		return fail('ILLEGAL_ACTION');
+	if (state.lastHand.skipped?.includes(userId)) return { ok: true, value: state, events: [] };
+	const s = clone(state);
+	s.lastHand!.skipped = [...(s.lastHand!.skipped ?? []), userId];
+	return { ok: true, value: s, events: [] };
+}
+
+/** Everyone still playing has skipped the wait, so the next hand can be dealt now. */
+export function everyoneSkipped(s: HoldemState): boolean {
+	const skipped = s.lastHand?.skipped ?? [];
+	const active = s.players.filter((p) => p.status === 'active');
+	return (
+		s.phase === 'between' && active.length > 0 && active.every((p) => skipped.includes(p.userId))
+	);
 }
 
 // ---------------------------------------------------------------------------

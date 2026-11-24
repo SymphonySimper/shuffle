@@ -71,6 +71,7 @@
 	import Pickup, { type Lying } from './table/Pickup.svelte';
 	import SeatTile from './table/SeatTile.svelte';
 	import Tv from './table/Tv.svelte';
+	import Avatar from './table/Avatar.svelte';
 
 	let {
 		roomId,
@@ -225,8 +226,30 @@
 			})
 			.sort((a, b) => b.won - a.won);
 	});
-	/** The hand whose showdown panel was tapped away. */
+	// After a showdown, a tap is a vote to skip the wait: the panel stays up with
+	// everyone's tick, and once everyone still playing has skipped, the next hand
+	// is dealt. Spectators have no say; a tap just hides the panel for them.
+	/** The hand whose showdown panel was tapped away (spectators). */
 	let hiddenHand = $state(-1);
+	/** The hand you tapped to skip (shown at once, before the server confirms). */
+	let skippedHand = $state(-1);
+	const skippers = $derived(new Set(result?.skipped ?? []));
+	const voters = $derived(view.players.filter((p) => p.seat !== null && p.status === 'active'));
+	const canSkip = $derived(!!me && voters.some((p) => p.userId === me!.userId));
+	const iSkipped = $derived(
+		!!me && (skippers.has(me.userId) || (skippedHand === result?.handNo && !!result))
+	);
+	function skipWait() {
+		if (!result) return;
+		if (!canSkip) {
+			hiddenHand = result.handNo;
+			return;
+		}
+		if (iSkipped) return;
+		skippedHand = result.handNo;
+		play('tap', { volume: 0.5 });
+		call(api.games.act, { roomId, intent: { kind: 'skip' } });
+	}
 	/** When this hand's results appeared here, for the next-hand countdown. */
 	let resultAt = $state(0);
 	let resultHand = -1;
@@ -1299,11 +1322,11 @@
 					</div>
 				{/each}
 				{#if lineup.length && hiddenHand !== result?.handNo}
-					<!-- showdown: the table dims and the result sits on its own panel; tap outside to look at the table -->
+					<!-- showdown: the table dims and the result sits on its own panel; a tap anywhere votes to skip -->
 					<button
 						class="hush"
-						aria-label="Hide the showdown"
-						onclick={() => (hiddenHand = result?.handNo ?? -1)}
+						aria-label={canSkip ? 'Skip to the next hand' : 'Hide the showdown'}
+						onclick={skipWait}
 						in:fadeIn
 						out:fadeOut
 					></button>
@@ -1340,6 +1363,25 @@
 								aria-label="Next hand soon"
 							></div>
 						{/key}
+						{#if canSkip}
+							<div class="skips">
+								<span class="votes" aria-label="Who has skipped">
+									{#each voters as p (p.userId)}
+										{@const done = skippers.has(p.userId) || (p.userId === me?.userId && iSkipped)}
+										<span class="voter" class:done>
+											<Avatar
+												name={p.name}
+												userId={p.userId}
+												photo={avatars.get(p.userId) ?? null}
+												size={22}
+											/>
+											{#if done}<i in:popIn>✓</i>{/if}
+										</span>
+									{/each}
+								</span>
+								<small>{iSkipped ? 'Waiting for the others' : 'Tap to skip'}</small>
+							</div>
+						{/if}
 					</div>
 				{/if}
 				{#each labels as l (l.id)}
@@ -1708,15 +1750,53 @@
 		border-bottom: 0;
 	}
 	/* showdown: the shown hands laid out under the board */
+	/* far bigger than the stage, so it reaches every edge of a wide screen */
 	.hush {
 		position: absolute;
-		inset: -40px -400px;
+		inset: -2000px;
 		border: 0;
 		background: radial-gradient(
-			ellipse at 50% 52%,
+			ellipse 300px 360px at 50% calc(50% + 10px),
 			rgba(14, 5, 20, 0.55),
-			rgba(14, 5, 20, 0.8) 70%
+			rgba(14, 5, 20, 0.8)
 		);
+	}
+	.skips {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+		margin-top: -2px;
+	}
+	.votes {
+		display: flex;
+		gap: 5px;
+	}
+	.voter {
+		position: relative;
+		opacity: 0.45;
+		transition: opacity 0.2s;
+	}
+	.voter.done {
+		opacity: 1;
+	}
+	.voter i {
+		position: absolute;
+		right: -4px;
+		bottom: -4px;
+		width: 13px;
+		height: 13px;
+		border-radius: 50%;
+		background: #3ddc84;
+		color: #062012;
+		font: 900 9px/13px var(--font-body);
+		font-style: normal;
+		text-align: center;
+	}
+	.skips small {
+		font: 800 10px/1 var(--font-body);
+		color: rgba(255, 255, 255, 0.6);
+		letter-spacing: 0.3px;
 	}
 	.lineup {
 		position: absolute;

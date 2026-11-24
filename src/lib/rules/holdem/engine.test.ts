@@ -10,6 +10,7 @@ import {
 	conservationGap,
 	createGame,
 	endGame,
+	everyoneSkipped,
 	forcedSkip,
 	leaveSeat,
 	legalActions,
@@ -102,6 +103,22 @@ describe('a hand with antes only', () => {
 		s = ok(act(s, 'b', { kind: 'show' }, T));
 		expect(publicView(s).players.find((p) => p.userId === 'b')!.shown).toHaveLength(2);
 		expect(act(s, 'c', { kind: 'show' }, T).ok).toBe(false);
+	});
+
+	it('deals early once everyone still playing has skipped the wait', () => {
+		let s = game(3);
+		s = ok(startHand(s, deriveDeck('c'.repeat(64), 1, 1), T));
+		expect(act(s, 'a', { kind: 'skip' }, T).ok).toBe(false); // mid-hand
+		s = play(s, 'b', { kind: 'bet', amount: 20 });
+		s = play(s, 'c', { kind: 'fold' });
+		s = play(s, 'a', { kind: 'fold' });
+		s = ok(act(s, 'a', { kind: 'skip' }, T));
+		expect(ok(act(s, 'a', { kind: 'skip' }, T))).toBe(s); // twice is once
+		s = ok(act(s, 'b', { kind: 'sitOut' }, T)); // sitting out doesn't hold anyone up
+		expect(everyoneSkipped(s)).toBe(false);
+		s = ok(act(s, 'c', { kind: 'skip' }, T));
+		expect(publicView(s).lastHand?.skipped).toEqual(['a', 'c']);
+		expect(everyoneSkipped(s)).toBe(true);
 	});
 
 	it('pays with tossed chips and returns change', () => {

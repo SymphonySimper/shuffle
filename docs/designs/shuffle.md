@@ -243,8 +243,11 @@ deck as an input; tests pass fixed decks.
 *   **Staging tray**: shows "need X more", Check, Bet X, Call, or "Call X (Y
     change)" and "Raise to Z" when the tossed chips exceed the call. The server
     re-checks everything.
-*   **Next hand** starts automatically 6 seconds after a hand ends if at least
-    2 active players have chips; that pause is also the borrowing window.
+*   **Next hand** starts automatically 6 seconds after a hand ends (12 after a
+    showdown, so everyone can read the hands) if at least 2 active players
+    have chips; that pause is also the borrowing window. After a showdown a
+    tap is a vote to skip the wait: the panel stays up showing who has
+    skipped, and once every active player has, the next hand is dealt.
 *   **Hand evaluator**: best 5 of 7 by checking all 21 combinations; returns
     the category and the five cards for highlighting.
 
