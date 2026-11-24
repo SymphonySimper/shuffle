@@ -45,6 +45,8 @@ async function gameSummary(ctx: QueryCtx, row: Doc<'results'>) {
 		.withIndex('by_game', (q) => q.eq('gameId', row.gameId))
 		.collect();
 	const others = rows.filter((r) => r.userId !== null && r.userId !== row.userId);
+	// The dealer is ranked too, behind any player he ties with (as on the results podium).
+	const dealer = rows.find((r) => r.userId === null);
 	const players = [];
 	for (const r of others.slice(0, 4)) {
 		const user = await ctx.db.get(r.userId!);
@@ -55,8 +57,11 @@ async function gameSummary(ctx: QueryCtx, row: Doc<'results'>) {
 		code: row.code ?? (await ctx.db.get(row.roomId))?.code ?? null,
 		endedAt: row.endedAt,
 		net: row.net,
-		/** 1 for the biggest winner at the table. */
-		place: 1 + others.filter((r) => r.net > row.net).length,
+		/** 1 for the biggest winner at the table, the dealer included. */
+		place:
+			1 + others.filter((r) => r.net > row.net).length + (dealer && dealer.net > row.net ? 1 : 0),
+		/** How many were ranked: the players and the dealer. */
+		field: others.length + 1 + (dealer ? 1 : 0),
 		/** Everyone else who played, up to four of them. */
 		players,
 		others: others.length

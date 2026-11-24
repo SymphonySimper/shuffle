@@ -21,7 +21,7 @@
 			{#if game.place === 1 && game.net > 0}<i class="crown" aria-label="Top of the table"></i>{/if}
 		</b>
 		<small>
-			{when} · {game.net === 0 ? `${game.others + 1} players` : `${place} of ${game.others + 1}`}
+			{when} · {game.net === 0 ? `${game.others + 1} players` : `${place} of ${game.field}`}
 		</small>
 	</div>
 	<div class="faces">

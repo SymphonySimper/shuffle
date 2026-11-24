@@ -1,4 +1,4 @@
-<!-- End of a game: a podium for the top three, everyone's net, and what the dealer made. -->
+<!-- End of a game: everyone ranked by net, the dealer among them, with a podium for the top three. -->
 <script lang="ts" module>
 	export type ResultRow = {
 		userId: string;
@@ -18,9 +18,29 @@
 
 	let { players }: { players: ResultRow[] } = $props();
 
-	const rows = $derived(players.toSorted((a, b) => b.net - a.net));
 	// Every chip a player is up came from someone: whatever is left over went to the dealer.
-	const dealerNet = $derived(-rows.reduce((a, r) => a + r.net, 0));
+	const dealerNet = $derived(-players.reduce((a, r) => a + r.net, 0));
+	// The dealer is ranked with everyone else (behind players he ties with).
+	type Entry = ResultRow & { dealer: boolean };
+	const rows: Entry[] = $derived(
+		[
+			...players.map((p) => ({ ...p, dealer: false })),
+			{
+				userId: 'dealer',
+				name: DEALER_NAME,
+				avatar: null,
+				stack: 0,
+				debt: 0,
+				net: dealerNet,
+				dealer: true
+			}
+		].sort((a, b) => b.net - a.net || Number(a.dealer) - Number(b.dealer))
+	);
+	// His face says how the house did.
+	const dealerFace = $derived(dealerNet > 0 ? 'cash' : dealerNet < 0 ? 'cry' : 'idle');
+	const dealerNote = $derived(
+		dealerNet > 0 ? 'interest and odd chips' : dealerNet < 0 ? 'got stiffed on loans' : 'broke even'
+	);
 	const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 	// Podium order on screen: 2nd, 1st, 3rd.
 	const podium = $derived(
@@ -34,7 +54,11 @@
 	{#each podium as r (r.userId)}
 		<div class="step p{r.place}">
 			{#if r.place === 1}<span class="crown" aria-hidden="true">👑</span>{/if}
-			<Avatar name={r.name} userId={r.userId} photo={r.avatar} size={r.place === 1 ? 58 : 46} />
+			{#if r.dealer}
+				<DealerAvatar face={dealerFace} size={r.place === 1 ? 58 : 46} />
+			{:else}
+				<Avatar name={r.name} userId={r.userId} photo={r.avatar} size={r.place === 1 ? 58 : 46} />
+			{/if}
 			<b class="nm">{r.name}</b>
 			<span class="net" class:up={r.net > 0} class:down={r.net < 0}>{sign(r.net)}</span>
 			<div class="block"><span>{r.place}</span></div>
@@ -46,30 +70,22 @@
 	{#each rows as r, i (r.userId)}
 		<li>
 			<span class="pos">{i + 1}</span>
-			<Avatar name={r.name} userId={r.userId} photo={r.avatar} size={34} />
+			{#if r.dealer}
+				<DealerAvatar face={dealerFace} size={34} />
+			{:else}
+				<Avatar name={r.name} userId={r.userId} photo={r.avatar} size={34} />
+			{/if}
 			<span class="who">
 				<b>{r.name}</b>
-				<small>{r.stack} chips{r.debt ? ` · owes ${r.debt}` : ''}</small>
+				<small>
+					{r.dealer
+						? `the dealer · ${dealerNote}`
+						: `${r.stack} chips${r.debt ? ` · owes ${r.debt}` : ''}`}
+				</small>
 			</span>
 			<span class="net" class:up={r.net > 0} class:down={r.net < 0}>{sign(r.net)}</span>
 		</li>
 	{/each}
-	<li class="house">
-		<span class="pos"></span>
-		<!-- his face says how the house did -->
-		<DealerAvatar face={dealerNet > 0 ? 'cash' : dealerNet < 0 ? 'cry' : 'idle'} size={34} />
-		<span class="who">
-			<b>{DEALER_NAME}</b>
-			<small>
-				the dealer · {dealerNet > 0
-					? 'interest and odd chips'
-					: dealerNet < 0
-						? 'got stiffed on loans'
-						: 'broke even'}
-			</small>
-		</span>
-		<span class="net" class:up={dealerNet > 0} class:down={dealerNet < 0}>{sign(dealerNet)}</span>
-	</li>
 </ul>
 
 <style>
@@ -187,9 +203,5 @@
 	.who small {
 		font: 700 11px var(--font-body);
 		color: rgba(255, 255, 255, 0.55);
-	}
-	.house {
-		margin-top: 4px;
-		background: none;
 	}
 </style>

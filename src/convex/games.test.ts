@@ -322,7 +322,7 @@ describe('one table at a time', () => {
 		const me = await t.query(internal.users.meAsUser, { asUser: users[0]! });
 		expect(me?.table).toBeNull();
 		expect(me?.recent).toHaveLength(1);
-		expect(me?.recent[0]).toMatchObject({ others: 1, code: rows[0]!.code });
+		expect(me?.recent[0]).toMatchObject({ others: 1, field: 3, code: rows[0]!.code });
 		const game = await t.query(internal.users.gameAsUser, {
 			asUser: users[1]!,
 			gameId: me!.recent[0]!.gameId
