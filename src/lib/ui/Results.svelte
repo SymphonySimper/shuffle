@@ -12,7 +12,9 @@
 </script>
 
 <script lang="ts">
+	import { quality } from '#lib/client/quality.svelte.ts';
 	import { DEALER_NAME } from '#lib/rules/client.ts';
+	import Crown from './kit/Crown.svelte';
 	import DealerAvatar from './table/DealerAvatar.svelte';
 	import Avatar from './table/Avatar.svelte';
 
@@ -50,15 +52,26 @@
 	);
 </script>
 
-<div class="podium">
+<div class="podium" class:calm={quality.low}>
 	{#each podium as r (r.userId)}
 		<div class="step p{r.place}">
-			{#if r.place === 1}<span class="crown" aria-hidden="true">👑</span>{/if}
-			{#if r.dealer}
-				<DealerAvatar face={dealerFace} size={r.place === 1 ? 58 : 46} />
-			{:else}
-				<Avatar name={r.name} userId={r.userId} photo={r.avatar} size={r.place === 1 ? 58 : 46} />
-			{/if}
+			<div class="face">
+				{#if r.place === 1}
+					<!-- the winner: a slow sunburst behind, a crown floating just over their head -->
+					<span class="halo" aria-hidden="true"></span>
+					<span class="crown"><Crown size={50} /></span>
+					{#if !quality.low}
+						<span class="twinkle t1" aria-hidden="true"></span>
+						<span class="twinkle t2" aria-hidden="true"></span>
+						<span class="twinkle t3" aria-hidden="true"></span>
+					{/if}
+				{/if}
+				{#if r.dealer}
+					<DealerAvatar face={dealerFace} size={r.place === 1 ? 58 : 46} />
+				{:else}
+					<Avatar name={r.name} userId={r.userId} photo={r.avatar} size={r.place === 1 ? 58 : 46} />
+				{/if}
+			</div>
 			<b class="nm">{r.name}</b>
 			<span class="net" class:up={r.net > 0} class:down={r.net < 0}>{sign(r.net)}</span>
 			<div class="block"><span>{r.place}</span></div>
@@ -94,7 +107,8 @@
 		justify-content: center;
 		align-items: flex-end;
 		gap: 10px;
-		padding: 18px 0 0;
+		/* headroom for the winner's floating crown */
+		padding: 50px 0 0;
 	}
 	.step {
 		position: relative;
@@ -104,11 +118,99 @@
 		align-items: center;
 		gap: 4px;
 	}
+	.face {
+		position: relative;
+		display: grid;
+		place-items: center;
+	}
+	.face > :global(:is(.avatar, .dealer-avatar)) {
+		position: relative;
+		z-index: 2;
+	}
+	/* amber rays turning slowly behind the winner, fading out at the edges */
+	.halo {
+		position: absolute;
+		z-index: 0;
+		left: 50%;
+		top: 50%;
+		width: 136px;
+		height: 136px;
+		margin: -68px 0 0 -68px;
+		border-radius: 50%;
+		background:
+			radial-gradient(closest-side, rgba(255, 207, 74, 0.45), rgba(255, 207, 74, 0) 70%),
+			repeating-conic-gradient(rgba(255, 207, 74, 0.32) 0 9deg, transparent 9deg 30deg);
+		mask: radial-gradient(closest-side, #000 20%, transparent 92%);
+		animation: spin 18s linear infinite;
+		pointer-events: none;
+	}
+	/* the crown floats over their head, its band just tucked behind the tile */
 	.crown {
 		position: absolute;
-		top: -22px;
-		font-size: 24px;
-		transform: rotate(-8deg);
+		z-index: 1;
+		left: 50%;
+		top: -30px;
+		margin-left: -25px;
+		line-height: 0;
+		filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.35)) drop-shadow(0 0 10px rgba(255, 207, 74, 0.5));
+		animation: float 2.6s ease-in-out infinite alternate;
+	}
+	.twinkle {
+		position: absolute;
+		z-index: 3;
+		width: 12px;
+		height: 12px;
+		background: #fff6d0;
+		clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+		filter: drop-shadow(0 0 4px #ffcf4a);
+		animation: twinkle 2.2s ease-in-out infinite;
+		pointer-events: none;
+	}
+	.t1 {
+		left: -14px;
+		top: -26px;
+	}
+	.t2 {
+		right: -16px;
+		top: -10px;
+		width: 9px;
+		height: 9px;
+		animation-delay: 0.8s;
+	}
+	.t3 {
+		left: -8px;
+		bottom: 6px;
+		width: 8px;
+		height: 8px;
+		animation-delay: 1.5s;
+	}
+	.calm .halo,
+	.calm .crown {
+		animation: none;
+	}
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	@keyframes float {
+		from {
+			transform: translateY(1px) rotate(-9deg);
+		}
+		to {
+			transform: translateY(-5px) rotate(-4deg);
+		}
+	}
+	@keyframes twinkle {
+		0%,
+		100% {
+			opacity: 0;
+			transform: scale(0.3) rotate(0deg);
+		}
+		50% {
+			opacity: 1;
+			transform: scale(1) rotate(45deg);
+		}
 	}
 	.nm {
 		max-width: 100px;
