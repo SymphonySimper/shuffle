@@ -1,8 +1,18 @@
 <!-- A bottom sheet over a dimmed screen. Tap outside or the close button to dismiss. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	let { title, onclose, children }: { title?: string; onclose: () => void; children: Snippet } =
-		$props();
+	let {
+		title,
+		onclose,
+		toolbar,
+		children
+	}: {
+		title?: string;
+		onclose: () => void;
+		/** Stays pinned under the title while the body scrolls (tabs, filters). */
+		toolbar?: Snippet;
+		children: Snippet;
+	} = $props();
 </script>
 
 <div class="scrim" role="presentation" onclick={onclose}></div>
@@ -24,6 +34,7 @@
 			</button>
 		</header>
 	{/if}
+	{#if toolbar}<div class="toolbar">{@render toolbar()}</div>{/if}
 	<div class="body">{@render children()}</div>
 </div>
 
@@ -80,6 +91,10 @@
 	header svg {
 		width: 18px;
 		height: 18px;
+	}
+	.toolbar {
+		flex: none;
+		padding: 0 16px 10px;
 	}
 	.body {
 		overflow-y: auto;

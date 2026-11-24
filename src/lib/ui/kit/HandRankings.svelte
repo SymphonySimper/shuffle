@@ -1,4 +1,7 @@
-<!-- Poker hands, best first, each shown with five example cards; cards that don't count are dimmed. -->
+<!--
+	Poker hands, best first: one compact line each (name, five example cards,
+	cards that don't count dimmed), so all ten fit on a phone screen at once.
+-->
 <script lang="ts">
 	import PCard from '../table/PCard.svelte';
 
@@ -10,56 +13,36 @@
 	const HANDS: { name: string; tip: string; cards: string[]; counts: number }[] = [
 		{
 			name: 'Royal flush',
-			tip: 'A K Q J 10, all one suit',
+			tip: 'A-K-Q-J-10, one suit',
 			cards: ['Ah', 'Kh', 'Qh', 'Jh', 'Th'],
 			counts: 5
 		},
 		{
 			name: 'Straight flush',
-			tip: 'Five in a row, one suit',
+			tip: 'In a row, one suit',
 			cards: ['Th', '9h', '8h', '7h', '6h'],
 			counts: 5
 		},
 		{
 			name: 'Four of a kind',
-			tip: 'Four of the same rank',
+			tip: 'Four the same',
 			cards: ['Ah', 'Ac', 'Ad', 'As', 'Kh'],
 			counts: 4
 		},
-		{
-			name: 'Full house',
-			tip: 'Three of a kind plus a pair',
-			cards: ['Ah', 'Ac', 'Ad', 'Ks', 'Kh'],
-			counts: 5
-		},
-		{
-			name: 'Flush',
-			tip: 'Any five of one suit',
-			cards: ['Kc', 'Tc', '8c', '7c', '5c'],
-			counts: 5
-		},
-		{
-			name: 'Straight',
-			tip: 'Five in a row, any suits',
-			cards: ['Th', '9c', '8d', '7s', '6h'],
-			counts: 5
-		},
+		{ name: 'Full house', tip: 'Three + a pair', cards: ['Ah', 'Ac', 'Ad', 'Ks', 'Kh'], counts: 5 },
+		{ name: 'Flush', tip: 'Any five, one suit', cards: ['Kc', 'Tc', '8c', '7c', '5c'], counts: 5 },
+		{ name: 'Straight', tip: 'Five in a row', cards: ['Th', '9c', '8d', '7s', '6h'], counts: 5 },
 		{
 			name: 'Three of a kind',
-			tip: 'Three of the same rank',
+			tip: 'Three the same',
 			cards: ['Ah', 'Ad', 'Ac', 'Ks', 'Qh'],
 			counts: 3
 		},
-		{
-			name: 'Two pair',
-			tip: 'Two different pairs',
-			cards: ['Ah', 'Ac', 'Kd', 'Ks', '7h'],
-			counts: 4
-		},
-		{ name: 'Pair', tip: 'Two of the same rank', cards: ['Ah', 'Ac', 'Kd', 'Js', '7h'], counts: 2 },
+		{ name: 'Two pair', tip: 'Two pairs', cards: ['Ah', 'Ac', 'Kd', 'Ks', '7h'], counts: 4 },
+		{ name: 'Pair', tip: 'Two the same', cards: ['Ah', 'Ac', 'Kd', 'Js', '7h'], counts: 2 },
 		{
 			name: 'High card',
-			tip: 'Nothing else: highest card plays',
+			tip: 'Highest card plays',
 			cards: ['Ah', 'Kc', 'Qd', '9s', '7h'],
 			counts: 1
 		}
@@ -69,12 +52,13 @@
 <ol class="hands">
 	{#each HANDS as h, i (h.name)}
 		<li>
-			<div class="title"><b>{i + 1}</b><span>{h.name}</span><small>{h.tip}</small></div>
-			<div class="cards">
+			<b class="n">{i + 1}</b>
+			<span class="title"><span>{h.name}</span><small>{h.tip}</small></span>
+			<span class="cards">
 				{#each h.cards as c, j (c)}
-					<div class:off={j >= h.counts}><PCard card={card(c)} w={42} /></div>
+					<span class:off={j >= h.counts}><PCard card={card(c)} w={27} /></span>
 				{/each}
-			</div>
+			</span>
 		</li>
 	{/each}
 </ol>
@@ -85,38 +69,49 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: 12px;
+		gap: 4px;
 	}
 	li {
-		padding: 10px 12px 12px;
-		border-radius: 16px;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 6px 10px 6px 8px;
+		border-radius: 14px;
 		background: rgba(255, 255, 255, 0.05);
 	}
-	.title {
-		display: flex;
-		align-items: baseline;
-		gap: 8px;
-		margin-bottom: 8px;
+	li:nth-child(odd) {
+		background: rgba(255, 255, 255, 0.025);
 	}
-	.title b {
-		font: 18px/1 var(--font-chunky);
+	.n {
+		width: 16px;
+		text-align: center;
+		font: 15px var(--font-chunky);
 		color: #ffcf4a;
-		width: 20px;
+		flex: none;
+	}
+	.title {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
 	}
 	.title span {
-		font: 18px/1 var(--font-chunky);
-		letter-spacing: 0.3px;
+		font: 15px/1.1 var(--font-chunky);
+		letter-spacing: 0.2px;
+		color: #fff;
+		white-space: nowrap;
 	}
 	.title small {
-		margin-left: auto;
-		font: 800 11px var(--font-body);
-		color: rgba(255, 255, 255, 0.6);
-		text-align: right;
+		font: 700 10.5px/1.3 var(--font-body);
+		color: rgba(255, 255, 255, 0.55);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.cards {
 		display: flex;
-		gap: 6px;
-		padding-left: 28px;
+		gap: 3px;
+		flex: none;
 	}
 	.off {
 		filter: brightness(0.45) saturate(0.4);

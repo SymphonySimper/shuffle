@@ -1,6 +1,13 @@
-<!-- Rules in two tabs: the hand rankings, and how this table plays. -->
+<!-- Rules in two tabs: the hand rankings, and a glanceable how-to-play. The tabs stay pinned. -->
 <script lang="ts">
-	import { rulesSummary, type Settings } from '#lib/rules/client.ts';
+	import {
+		IDLE_END_MS,
+		INTEREST_PERCENT,
+		loanCap,
+		minBet,
+		startingStack,
+		type Settings
+	} from '#lib/rules/client.ts';
 	import HandRankings from './kit/HandRankings.svelte';
 	import Sheet from './kit/Sheet.svelte';
 	import TrayChip from './kit/TrayChip.svelte';
@@ -15,92 +22,87 @@
 	$effect(() => {
 		current = tab;
 	});
-	const sections = $derived(rulesSummary(settings));
-	const line = (title: string) => sections.find((s) => s.title === title)?.lines ?? [];
 	const STREETS = [
-		{ name: 'Deal', note: 'Two cards each, face down', shown: 0 },
-		{ name: 'Flop', note: 'Three shared cards', shown: 3 },
-		{ name: 'Turn', note: 'A fourth', shown: 4 },
-		{ name: 'River', note: 'A fifth, then showdown', shown: 5 }
+		{ name: 'Deal', note: '2 each, face down', shown: 0 },
+		{ name: 'Flop', note: '3 shared', shown: 3 },
+		{ name: 'Turn', note: '1 more', shown: 4 },
+		{ name: 'River', note: 'last one', shown: 5 }
 	];
 	const BOARD = [12 + 13 * 3, 7 + 13 * 2, 2, 7 + 13, 0 + 13 * 3];
 </script>
 
 <Sheet title={current === 'hands' ? 'Hand rankings' : 'How to play'} {onclose}>
-	<div class="tabs">
-		<button class:on={current === 'hands'} onclick={() => (current = 'hands')}>HANDS</button>
-		<button class:on={current === 'rules'} onclick={() => (current = 'rules')}>RULES</button>
-	</div>
+	{#snippet toolbar()}
+		<div class="tabs">
+			<button class:on={current === 'hands'} onclick={() => (current = 'hands')}>HANDS</button>
+			<button class:on={current === 'rules'} onclick={() => (current = 'rules')}>RULES</button>
+		</div>
+	{/snippet}
 
 	{#if current === 'hands'}
 		<HandRankings />
-		<p class="foot">
-			Best five cards from your two plus the five on the table. Ties split the pot.
-		</p>
+		<p class="foot">Best five of your two + the five on the table. Ties split the pot.</p>
 	{:else}
 		<section>
-			<h3>A hand, start to finish</h3>
+			<h3>A hand</h3>
 			<div class="streets">
 				{#each STREETS as s (s.name)}
 					<div class="street">
 						<div class="mini">
 							{#if s.shown === 0}
-								<PCard card={null} w={22} /><PCard card={null} w={22} />
+								<PCard card={null} w={16} /><PCard card={null} w={16} />
 							{:else}
-								{#each { length: 5 } as _, i (i)}
-									{#if i < s.shown}<PCard card={BOARD[i]!} w={22} />{:else}<span class="gap"
-										></span>{/if}
-								{/each}
+								{#each { length: s.shown } as _, i (i)}<PCard card={BOARD[i]!} w={16} />{/each}
 							{/if}
 						</div>
 						<b>{s.name}</b><small>{s.note}</small>
 					</div>
 				{/each}
 			</div>
-			<p>
-				Everyone gets a turn to bet after each step. Last one standing, or the best hand at the end,
-				takes the pot.
-			</p>
+			<p>A betting round after each. Last one in, or the best hand at the end, wins.</p>
 		</section>
 
 		<section>
-			<h3>On your turn</h3>
+			<h3>Your turn</h3>
 			<div class="acts">
-				<div><span class="pill fold">FOLD</span>Give up this hand.</div>
-				<div><span class="pill call">CHECK</span>Pass, when nobody has bet.</div>
-				<div><span class="pill call">CALL</span>Match the bet in front of you.</div>
-				<div><span class="pill raise">RAISE</span>Bet more. Everyone has to answer.</div>
+				<div><span class="pill fold">FOLD</span>give up</div>
+				<div><span class="pill call">CHECK</span>pass, no bet yet</div>
+				<div><span class="pill call">CALL</span>match the bet</div>
+				<div><span class="pill raise">RAISE</span>bet more</div>
 			</div>
-			<p>Hold your face-down cards to peek at them. Let go and they hide again.</p>
-		</section>
-
-		<section>
-			<h3>Chips and change</h3>
-			<div class="chips">
-				<TrayChip d={5} size={34} /><TrayChip d={10} size={34} /><TrayChip
-					d={25}
-					size={34}
-				/><TrayChip d={50} size={34} />
-			</div>
-			<p>
-				Tap or flick chips from your tray to throw them in; tap one on the felt to take it back.
-				Throw more than you owe and the dealer gives change: a 50 for a 45 call gets 5 back.
-			</p>
+			<p>Hold your cards to peek. Tap or flick chips to throw them; overpay and you get change.</p>
 		</section>
 
 		<section>
 			<h3>This table</h3>
-			{#each line('This table') as l (l)}<p>{l}</p>{/each}
+			<div class="facts">
+				<span><TrayChip d={50} size={18} />{startingStack(settings)} each</span>
+				<span>{settings.ante ? `Ante ${settings.ante}` : 'No ante'}</span>
+				<span>
+					{settings.blinds ? `Blinds ${settings.blinds.small}/${settings.blinds.big}` : 'No blinds'}
+				</span>
+				<span>Min bet {minBet(settings)}</span>
+			</div>
+			<p>A raise is at least the size of the last bet or raise.</p>
 		</section>
 
-		<section>
-			<h3>Loans</h3>
-			{#each line('Loans') as l (l)}<p>{l}</p>{/each}
-		</section>
-
-		<section>
-			<h3>Votes</h3>
-			{#each line('Votes') as l (l)}<p>{l}</p>{/each}
+		<section class="two">
+			<div>
+				<h3>Loans</h3>
+				<ul>
+					<li>Broke? Borrow up to {loanCap(settings)} between hands</li>
+					<li>{INTEREST_PERCENT}% a hand</li>
+					<li>Half of each win's profit pays it back</li>
+				</ul>
+			</div>
+			<div>
+				<h3>Votes</h3>
+				<ul>
+					<li>Kick, skip (after 60 s), end, lock</li>
+					<li>Passes at over half yes, or more yes than no at 60 s</li>
+					<li>Ends itself after {IDLE_END_MS / 3_600_000} h idle</li>
+				</ul>
+			</div>
 		</section>
 	{/if}
 </Sheet>
@@ -111,7 +113,6 @@
 		grid-template-columns: 1fr 1fr;
 		gap: 6px;
 		padding: 4px;
-		margin-bottom: 14px;
 		border-radius: 14px;
 		background: rgba(0, 0, 0, 0.3);
 	}
@@ -129,71 +130,74 @@
 		color: #3a1d00;
 	}
 	section {
-		padding: 12px 14px;
-		margin-bottom: 12px;
+		padding: 10px 12px;
+		margin-bottom: 8px;
 		border-radius: 16px;
 		background: rgba(255, 255, 255, 0.05);
 	}
 	h3 {
-		margin: 0 0 8px;
-		font: 18px var(--font-chunky);
+		margin: 0 0 6px;
+		font: 16px var(--font-chunky);
 		color: #ffcf4a;
 		letter-spacing: 0.3px;
 	}
 	p {
 		margin: 6px 0 0;
-		font: 600 13.5px/1.45 var(--font-body);
-		color: rgba(255, 246, 230, 0.85);
+		font: 600 12.5px/1.4 var(--font-body);
+		color: rgba(255, 246, 230, 0.75);
 	}
 	.streets {
 		display: grid;
-		gap: 8px;
+		grid-template-columns: repeat(4, 1fr);
+		gap: 6px;
 	}
 	.street {
-		display: grid;
-		grid-template-columns: 132px 52px 1fr;
+		display: flex;
+		flex-direction: column;
 		align-items: center;
-		gap: 8px;
+		gap: 3px;
+		padding: 6px 2px;
+		border-radius: 10px;
+		background: rgba(0, 0, 0, 0.2);
 	}
 	.mini {
 		display: flex;
-		gap: 3px;
-	}
-	.gap {
-		width: 22px;
-		height: 31px;
-		border-radius: 4px;
-		border: 1.5px dashed rgba(255, 230, 160, 0.3);
+		gap: 1px;
+		height: 23px;
+		align-items: center;
 	}
 	.street b {
-		font: 15px var(--font-chunky);
+		font: 13px var(--font-chunky);
+		color: #fff;
 	}
 	.street small {
-		font: 700 12px var(--font-body);
-		color: rgba(255, 255, 255, 0.65);
+		font: 700 10px var(--font-body);
+		color: rgba(255, 255, 255, 0.6);
+		text-align: center;
 	}
 	.acts {
 		display: grid;
-		gap: 8px;
-		font: 600 13.5px var(--font-body);
+		grid-template-columns: 1fr 1fr;
+		gap: 6px 10px;
+		font: 700 12.5px var(--font-body);
 		color: rgba(255, 246, 230, 0.85);
 	}
 	.acts div {
 		display: flex;
 		align-items: center;
-		gap: 10px;
+		gap: 8px;
 	}
 	.pill {
-		width: 74px;
+		width: 58px;
 		text-align: center;
-		padding: 5px 0;
-		border-radius: 10px;
-		font: 14px var(--font-chunky);
+		padding: 4px 0;
+		border-radius: 9px;
+		font: 12px var(--font-chunky);
 		flex: none;
 	}
 	.pill.fold {
 		color: #ff8a96;
-		background: rgba(216, 31, 54, 0.18);
+		background: rgba(216, 31, 54, 0.22);
 	}
 	.pill.call {
 		color: #3a1d00;
@@ -203,13 +207,36 @@
 		color: #fff;
 		background: linear-gradient(#3fd68a, #159a5a);
 	}
-	.chips {
+	.facts {
 		display: flex;
-		gap: 10px;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.facts span {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 4px 10px;
+		border-radius: 999px;
+		font: 13px var(--font-chunky);
+		letter-spacing: 0.3px;
+		color: #fff;
+		background: rgba(0, 0, 0, 0.25);
+	}
+	.two {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 12px;
+	}
+	ul {
+		margin: 0;
+		padding-left: 16px;
+		font: 600 12px/1.4 var(--font-body);
+		color: rgba(255, 246, 230, 0.75);
 	}
 	.foot {
-		margin-top: 12px;
+		margin-top: 10px;
 		text-align: center;
-		color: rgba(255, 255, 255, 0.6);
+		color: rgba(255, 255, 255, 0.55);
 	}
 </style>

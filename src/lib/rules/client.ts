@@ -23,6 +23,8 @@ export type { Vote, VoteType } from './votes';
 export { VOTE_MS, SKIP_WAIT_MS } from './votes';
 export {
 	DEFAULT_SETTINGS,
+	IDLE_END_MS,
+	INTEREST_PERCENT,
 	MAX_SEATS,
 	NEXT_HAND_DELAY_MS,
 	loanCap,
