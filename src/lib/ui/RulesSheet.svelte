@@ -31,7 +31,7 @@
 	const BOARD = [12 + 13 * 3, 7 + 13 * 2, 2, 7 + 13, 0 + 13 * 3];
 </script>
 
-<Sheet title={current === 'hands' ? 'Hand rankings' : 'How to play'} {onclose}>
+<Sheet title="Rules" {onclose}>
 	{#snippet toolbar()}
 		<div class="tabs">
 			<button class:on={current === 'hands'} onclick={() => (current = 'hands')}>HANDS</button>
@@ -39,75 +39,120 @@
 		</div>
 	{/snippet}
 
-	{#if current === 'hands'}
-		<HandRankings />
-		<p class="foot">Best five of your two + the five on the table. Ties split the pot.</p>
-	{:else}
-		<section>
-			<h3>A hand</h3>
-			<div class="streets">
-				{#each STREETS as s (s.name)}
-					<div class="street">
-						<div class="mini">
-							{#if s.shown === 0}
-								<PCard card={null} w={16} /><PCard card={null} w={16} />
-							{:else}
-								{#each { length: s.shown } as _, i (i)}<PCard card={BOARD[i]!} w={16} />{/each}
-							{/if}
+	<!-- both tabs share one grid cell: the sheet is as tall as the taller one, so switching never resizes it -->
+	<div class="panes">
+		<div
+			class="pane"
+			class:off={current !== 'hands'}
+			aria-hidden={current !== 'hands'}
+			inert={current !== 'hands'}
+			data-dir="left"
+		>
+			<HandRankings />
+			<p class="foot">Best five of your two + the five on the table. Ties split the pot.</p>
+		</div>
+		<div
+			class="pane"
+			class:off={current !== 'rules'}
+			aria-hidden={current !== 'rules'}
+			inert={current !== 'rules'}
+			data-dir="right"
+		>
+			<section>
+				<h3>A hand</h3>
+				<div class="streets">
+					{#each STREETS as s (s.name)}
+						<div class="street">
+							<div class="mini">
+								{#if s.shown === 0}
+									<PCard card={null} w={16} /><PCard card={null} w={16} />
+								{:else}
+									{#each { length: s.shown } as _, i (i)}<PCard card={BOARD[i]!} w={16} />{/each}
+								{/if}
+							</div>
+							<b>{s.name}</b><small>{s.note}</small>
 						</div>
-						<b>{s.name}</b><small>{s.note}</small>
-					</div>
-				{/each}
-			</div>
-			<p>A betting round after each. Last one in, or the best hand at the end, wins.</p>
-		</section>
+					{/each}
+				</div>
+				<p>A betting round after each. Last one in, or the best hand at the end, wins.</p>
+			</section>
 
-		<section>
-			<h3>Your turn</h3>
-			<div class="acts">
-				<div><span class="pill fold">FOLD</span>give up</div>
-				<div><span class="pill call">CHECK</span>pass, no bet yet</div>
-				<div><span class="pill call">CALL</span>match the bet</div>
-				<div><span class="pill raise">RAISE</span>bet more</div>
-			</div>
-			<p>Hold your cards to peek. Tap or flick chips to throw them; overpay and you get change.</p>
-		</section>
+			<section>
+				<h3>Your turn</h3>
+				<div class="acts">
+					<div><span class="pill fold">FOLD</span>give up</div>
+					<div><span class="pill call">CHECK</span>pass, no bet yet</div>
+					<div><span class="pill call">CALL</span>match the bet</div>
+					<div><span class="pill raise">RAISE</span>bet more</div>
+				</div>
+				<p>
+					Hold your cards to peek. Tap or flick chips to throw them; overpay and you get change.
+				</p>
+			</section>
 
-		<section>
-			<h3>This table</h3>
-			<div class="facts">
-				<span><TrayChip d={50} size={18} />{startingStack(settings)} each</span>
-				<span>{settings.ante ? `Ante ${settings.ante}` : 'No ante'}</span>
-				<span>
-					{settings.blinds ? `Blinds ${settings.blinds.small}/${settings.blinds.big}` : 'No blinds'}
-				</span>
-				<span>Min bet {minBet(settings)}</span>
-			</div>
-			<p>A raise is at least the size of the last bet or raise.</p>
-		</section>
+			<section>
+				<h3>This table</h3>
+				<div class="facts">
+					<span><TrayChip d={50} size={18} />{startingStack(settings)} each</span>
+					<span>{settings.ante ? `Ante ${settings.ante}` : 'No ante'}</span>
+					<span>
+						{settings.blinds
+							? `Blinds ${settings.blinds.small}/${settings.blinds.big}`
+							: 'No blinds'}
+					</span>
+					<span>Min bet {minBet(settings)}</span>
+				</div>
+				<p>A raise is at least the size of the last bet or raise.</p>
+			</section>
 
-		<section class="two">
-			<div>
-				<h3>Loans</h3>
-				<ul>
-					<li>Broke? Borrow up to {loanCap(settings)} between hands</li>
-					<li>{INTEREST_PERCENT}% a hand</li>
-					<li>Half of each win's profit pays it back</li>
-				</ul>
-			</div>
-			<div>
-				<h3>Votes</h3>
-				<ul>
-					<li>Kick, skip (after 60 s), end, lock</li>
-					<li>Passes at over half yes, or more yes than no at 60 s</li>
-					<li>Ends itself after {IDLE_END_MS / 3_600_000} h idle</li>
-				</ul>
-			</div>
-		</section>
-	{/if}
+			<section class="two">
+				<div>
+					<h3>Loans</h3>
+					<ul>
+						<li>Broke? Borrow up to {loanCap(settings)} between hands</li>
+						<li>{INTEREST_PERCENT}% a hand</li>
+						<li>Half of each win's profit pays it back</li>
+					</ul>
+				</div>
+				<div>
+					<h3>Votes</h3>
+					<ul>
+						<li>Kick, skip (after 60 s), end, lock</li>
+						<li>Passes at over half yes, or more yes than no at 60 s</li>
+						<li>Ends itself after {IDLE_END_MS / 3_600_000} h idle</li>
+					</ul>
+				</div>
+			</section>
+		</div>
+	</div>
 </Sheet>
 
 <style>
+	.panes {
+		display: grid;
+	}
+	.pane {
+		grid-area: 1 / 1;
+		transition:
+			opacity 0.2s ease,
+			transform 0.24s ease,
+			visibility 0s linear 0s;
+	}
+	.pane.off {
+		opacity: 0;
+		visibility: hidden;
+		pointer-events: none;
+		transition:
+			opacity 0.2s ease,
+			transform 0.24s ease,
+			visibility 0s linear 0.24s;
+	}
+	.pane.off[data-dir='left'] {
+		transform: translateX(-16px);
+	}
+	.pane.off[data-dir='right'] {
+		transform: translateX(16px);
+	}
 	.tabs {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
