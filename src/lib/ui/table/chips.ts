@@ -39,8 +39,39 @@ export interface Pile {
 }
 
 /**
- * Split chips into a few messy stacks around a centre point: one stack per
- * denomination (capped in height), the overflow scattered as loose chips.
+ * The chips actually in a pile, less `amount` of them (taken biggest first):
+ * the pot's real chips without the bets still on their way in. Null when that
+ * amount can't be taken out exactly.
+ */
+export function without(chips: Chips, amount: number): number[] | null {
+	const left = [...chips];
+	for (let i = DENOMS.length - 1; i >= 0 && amount > 0; i--)
+		while (amount >= DENOMS[i]! && left[i]! > 0) {
+			left[i]!--;
+			amount -= DENOMS[i]!;
+		}
+	return amount === 0 ? chipList(left as unknown as Chips) : null;
+}
+
+/** Where the pot's stacks go round its centre, nearest first (table px). */
+const SPOTS: [number, number][] = [
+	[-16, -4],
+	[14, -2],
+	[-2, 12],
+	[28, 12],
+	[-30, 12],
+	[4, -16],
+	[-34, -8],
+	[38, -4],
+	[14, 24],
+	[-18, 26],
+	[-48, 2],
+	[50, 8]
+];
+/**
+ * Lay chips out as messy stacks around a centre point: each denomination in
+ * stacks of up to 8, so a pot of many small chips spreads out instead of
+ * being swapped for fewer big ones. Past the last spot, chips aren't drawn.
  */
 export function pilesAround(chips: number[], [cu, cv]: [number, number], seed = 1): Pile[] {
 	if (!chips.length) return [];
@@ -48,23 +79,14 @@ export function pilesAround(chips: number[], [cu, cv]: [number, number], seed = 
 	const groups = new Map<number, number[]>();
 	for (const d of chips) groups.set(d, [...(groups.get(d) ?? []), d]);
 	const piles: Pile[] = [];
-	const spots: [number, number][] = [
-		[-16, -4],
-		[14, -2],
-		[-2, 12],
-		[26, 12],
-		[-28, 12],
-		[4, -16]
-	];
-	let k = 0;
-	for (const [, list] of groups) {
-		const tall = list.slice(0, 7);
-		const [du, dv] = spots[k++ % spots.length]!;
-		piles.push({ u: cu + du, v: cv + dv, chips: tall });
-		for (const d of list.slice(7, 13)) {
-			const a = rnd() * Math.PI * 2;
-			piles.push({ u: cu + Math.cos(a) * 34, v: cv + Math.sin(a) * 22, chips: [d] });
+	for (const [, list] of groups)
+		for (let i = 0; i < list.length && piles.length < SPOTS.length; i += 8) {
+			const [du, dv] = SPOTS[piles.length]!;
+			piles.push({
+				u: cu + du + (rnd() - 0.5) * 4,
+				v: cv + dv + (rnd() - 0.5) * 3,
+				chips: list.slice(i, i + 8)
+			});
 		}
-	}
 	return piles;
 }

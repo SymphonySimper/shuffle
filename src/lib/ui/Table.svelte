@@ -29,7 +29,7 @@
 	import BeamLayer from './table/BeamLayer.svelte';
 	import Carry from './table/Carry.svelte';
 	import ChipPile from './table/ChipPile.svelte';
-	import { chipList, CHIP_COLOR, looksLike, pilesAround, seeded } from './table/chips';
+	import { chipList, CHIP_COLOR, looksLike, pilesAround, seeded, without } from './table/chips';
 	import { Dealer } from './table/dealer.svelte';
 	import Dock from './table/Dock.svelte';
 	import {
@@ -69,7 +69,7 @@
 	import Num from './kit/Num.svelte';
 	import { driftOut, fadeIn, fadeOut, popIn, popOut } from './motion';
 	import Pickup, { type Lying } from './table/Pickup.svelte';
-	import SeatTile from './table/SeatTile.svelte';
+	import SeatTile, { type Move } from './table/SeatTile.svelte';
 	import Tv from './table/Tv.svelte';
 	import Avatar from './table/Avatar.svelte';
 
@@ -177,7 +177,12 @@
 	/** Winnings waiting in the pot for the beam to carry them off (null: none). */
 	let potHold = $state<number | null>(null);
 	const middle = $derived(Math.max(0, (potHold ?? view.potValue - streetBets) - inbound));
-	const potPiles = $derived(pilesAround(looksLike(middle), POT_PILE, view.handNo));
+	// the chips players actually put in (not swapped for fewer, bigger ones), less
+	// the bets still on their way; winnings being carried off are just an amount
+	const potChips = $derived(
+		(potHold === null ? without(view.pot, view.potValue - middle) : null) ?? looksLike(middle)
+	);
+	const potPiles = $derived(pilesAround(potChips, POT_PILE, view.handNo));
 	// the pot's number gives a little bounce as chips land in it
 	let potEl = $state<HTMLElement>();
 	let potWas = 0;
@@ -363,6 +368,8 @@
 	const DEAL_FLY_MS = quality.low ? 180 : 420;
 	/** A flying chip is 40 px; the tray's are 46. */
 	const TRAY_K = 46 / 40;
+	/** Opponents' bets are drawn this much smaller than yours, beside their small stacks. */
+	const BET_K = 0.7;
 	/** How squashed things lying on the tilted felt look. */
 	const LIE = 0.72;
 	/** Flop cards come out one after another, this far apart... */
@@ -707,8 +714,8 @@
 			d,
 			from: toScreen(from),
 			to: toScreen(to),
-			startScale: 0.75 * scale,
-			endScale: 0.75 * scale,
+			startScale: 0.75 * BET_K * scale,
+			endScale: 0.75 * BET_K * scale,
 			delay
 		});
 	}
@@ -801,9 +808,16 @@
 		});
 	}
 
+	/**
+	 * Everyone's last move this street (a badge on their tile). A new street wipes
+	 * them, except folds, which last the hand. Kept in event order, so the move that
+	 * closes a street still shows until that street's cards come.
+	 */
+	let moves = $state<Record<string, Move>>({});
 	function handle(e: GameEvent) {
 		switch (e.t) {
 			case 'hand': {
+				moves = {};
 				// Riffle the deck, then deal one card at a time, twice round, in order.
 				const hand = e.handNo;
 				dealing = { hand, landed: {}, picked: {}, held: {} };
@@ -978,7 +992,14 @@
 				for (let i = 0; i < n; i++) flyStage('chip', d, a, b, i * 60);
 				break;
 			}
+			case 'board':
+				moves = Object.fromEntries(Object.entries(moves).filter(([, m]) => m.kind === 'fold'));
+				break;
 			case 'act':
+				moves[e.userId] = {
+					kind: e.allIn ? 'allIn' : (e.kind as Move['kind']),
+					amount: e.amount ?? 0
+				};
 				if (e.allIn) {
 					dealer.show('wow', 1.5);
 					confetti(30);
@@ -1128,7 +1149,7 @@
 								v={b.at[1]}
 								chips={looksLike(b.amount).slice(0, 6)}
 								seed={b.amount}
-								size={b.userId === me?.userId ? 1 : even(b.at)}
+								size={b.userId === me?.userId ? 1 : BET_K * even(b.at)}
 							/>
 						{/each}
 						<!-- each opponent's own chips, one column per denomination -->
@@ -1264,6 +1285,8 @@
 						away={p.status === 'sitting_out'}
 						allIn={p.allIn && handLive}
 						winner={winners.has(p.userId)}
+						move={handLive ? (moves[p.userId] ?? null) : null}
+						side={sideOf(p.userId)}
 						onclick={() => onseat?.(p.userId)}
 					/>
 				{/each}
@@ -1332,6 +1355,7 @@
 					></button>
 					<div
 						class="lineup"
+						class:roomy={lineup.length <= 6}
 						style:left="{TABLE_CENTRE[0]}px"
 						style:top="{TABLE_CENTRE[1]}px"
 						in:popIn={{ start: 0.7 }}
@@ -1339,7 +1363,12 @@
 					>
 						<div class="sdboard">
 							{#each view.board as c (c)}
-								<PCard card={c} w={44} win={best.has(c)} lose={!best.has(c)} />
+								<PCard
+									card={c}
+									w={lineup.length <= 6 ? 50 : 44}
+									win={best.has(c)}
+									lose={!best.has(c)}
+								/>
 							{/each}
 						</div>
 						<div class="hands">
@@ -1832,6 +1861,33 @@
 		align-items: center;
 		background: rgba(255, 255, 255, 0.06);
 		animation: deal-in 0.4s cubic-bezier(0.2, 1.3, 0.4, 1) calc(var(--i) * 0.12s) backwards;
+	}
+	/* up to six hands there's room to spare: spread out */
+	.lineup.roomy {
+		padding: 22px 14px 18px;
+		gap: 22px;
+	}
+	.roomy .sdboard {
+		gap: 7px;
+	}
+	.roomy .hands {
+		gap: 14px 10px;
+	}
+	.roomy .hand {
+		padding: 13px 5px 11px;
+	}
+	.roomy .pair {
+		margin-bottom: 8px;
+	}
+	.roomy .who {
+		font-size: 17px;
+	}
+	.roomy .what {
+		font-size: 13px;
+		margin-top: 2px;
+	}
+	.roomy .skips {
+		gap: 9px;
 	}
 	.hand.won {
 		background: linear-gradient(rgba(120, 80, 0, 0.92), rgba(70, 40, 0, 0.92));
