@@ -12,11 +12,14 @@ const imports = (file: string) =>
 		...readFileSync(file, 'utf8').matchAll(/from\s+['"]([^'"]+)['"]|import\(['"]([^'"]+)['"]\)/g)
 	].map((m) => m[1] ?? m[2]!);
 
+/** The dev pages (src/routes/dev) run the engine locally to fake a table; they render nothing in a build. */
+const isShipped = (f: string) => !f.startsWith(join('src', 'routes', 'dev'));
+
 describe('import boundaries', () => {
 	it('browser code imports rules only through rules/client.ts', () => {
 		const offenders: string[] = [];
 		for (const dir of ['src/routes', 'src/lib/ui', 'src/lib/client'])
-			for (const f of files(dir))
+			for (const f of files(dir).filter(isShipped))
 				for (const i of imports(f))
 					if (i.includes('rules/') && !i.endsWith('rules/client.ts')) offenders.push(`${f}: ${i}`);
 		expect(offenders).toEqual([]);

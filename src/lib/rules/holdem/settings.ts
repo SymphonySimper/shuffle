@@ -3,7 +3,13 @@ import type { Settings } from './types';
 
 export const MAX_SEATS = 8;
 export const MIN_PLAYERS = 2;
+/** Pause before the next hand after everyone else folded. */
 export const NEXT_HAND_DELAY_MS = 6_000;
+/** Longer after a showdown, so everyone can read the hands. */
+export const SHOWDOWN_DELAY_MS = 12_000;
+/** How long the table waits before dealing again after this hand. */
+export const nextHandDelay = (lastHand: { uncontested: boolean } | null): number =>
+	lastHand && !lastHand.uncontested ? SHOWDOWN_DELAY_MS : NEXT_HAND_DELAY_MS;
 export const IDLE_END_MS = 2 * 60 * 60 * 1000;
 /** Interest per dealt hand, in percent of the debt. */
 export const INTEREST_PERCENT = 2;

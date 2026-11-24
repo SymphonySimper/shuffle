@@ -27,6 +27,8 @@ export {
 	INTEREST_PERCENT,
 	MAX_SEATS,
 	NEXT_HAND_DELAY_MS,
+	SHOWDOWN_DELAY_MS,
+	nextHandDelay,
 	loanCap,
 	minBet,
 	startingStack,

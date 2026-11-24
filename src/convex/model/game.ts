@@ -13,7 +13,7 @@ import {
 	results,
 	startHand
 } from '../../lib/rules/holdem/engine';
-import { IDLE_END_MS, NEXT_HAND_DELAY_MS } from '../../lib/rules/holdem/settings';
+import { IDLE_END_MS, nextHandDelay } from '../../lib/rules/holdem/settings';
 import type { GameEvent, HoldemState, Result, Settings } from '../../lib/rules/holdem/types';
 import { publicView, seatView } from '../../lib/rules/holdem/views';
 import { fail, membersOf } from './util';
@@ -105,7 +105,7 @@ export async function writeGame(
 	}
 
 	if (events.some((e) => e.t === 'handEnd') && state.phase === 'between')
-		await ctx.scheduler.runAfter(NEXT_HAND_DELAY_MS, internal.games.nextHand, {
+		await ctx.scheduler.runAfter(nextHandDelay(state.lastHand), internal.games.nextHand, {
 			gameId: game._id,
 			handNo: state.handNo
 		});

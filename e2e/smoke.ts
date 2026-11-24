@@ -116,10 +116,10 @@ try {
 			acted = true;
 			await p.waitForTimeout(400);
 		}
-		if (await alice.locator('.ribbon').isVisible()) break;
+		if (await alice.locator('.lineup .hand.won').isVisible()) break;
 		if (!acted) await alice.waitForTimeout(300);
 	}
-	await alice.locator('.ribbon').waitFor({ timeout: 5_000 });
+	await alice.locator('.lineup .hand.won').waitFor({ timeout: 5_000 });
 	step('a hand finished at showdown');
 	await alice.waitForTimeout(600);
 	await alice.screenshot({ path: `${SHOTS}/5-showdown.png` });

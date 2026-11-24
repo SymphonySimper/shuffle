@@ -16,6 +16,7 @@
 	import {
 		DENOMS,
 		effectTier,
+		nextHandDelay,
 		SKIP_WAIT_MS,
 		type Card,
 		type Chips,
@@ -25,10 +26,13 @@
 		type SeatView
 	} from '#lib/rules/client.ts';
 	import ChipPile from './table/ChipPile.svelte';
+	import Crow from './table/Crow.svelte';
+	import Crowlet from './table/Crowlet.svelte';
 	import { chipList, CHIP_COLOR, looksLike, pilesAround, seeded } from './table/chips';
 	import Dock from './table/Dock.svelte';
 	import {
 		BOARD,
+		BOARD_W,
 		clampX,
 		DECK,
 		dealerButtonSpot,
@@ -40,7 +44,7 @@
 		POT_LABEL,
 		POT_PILE,
 		project,
-		SLOTS,
+		ME_SLOT,
 		slotsFor,
 		STAGE_AREA,
 		STAGE_H,
@@ -90,9 +94,11 @@
 	// ---- stage scaling -----------------------------------------------------------
 	let boxW = $state(STAGE_W);
 	let boxH = $state(STAGE_H);
-	const scale = $derived(Math.min(boxW / STAGE_W, boxH / STAGE_H));
+	// Spectators have no dock: leave room under the table for the seats at the bottom.
+	const stageH = $derived(me ? STAGE_H : STAGE_H + 64);
+	const scale = $derived(Math.min(boxW / STAGE_W, boxH / stageH));
 	const offX = $derived((boxW - STAGE_W * scale) / 2);
-	const offY = $derived(boxH - STAGE_H * scale);
+	const offY = $derived(boxH - stageH * scale);
 	let stageEl = $state<HTMLElement>();
 	/** Stage coordinates -> viewport coordinates. */
 	function toScreen([x, y]: Pt): Pt {
@@ -114,8 +120,7 @@
 			mySeat
 		)
 	);
-	const slotIndex = (userId: string) => slotMap.get(userId) ?? 0;
-	const slotOfPlayer = (userId: string) => SLOTS[slotIndex(userId)]!;
+	const slotOfPlayer = (userId: string) => slotMap.get(userId) ?? ME_SLOT;
 	/**
 	 * A player's chips as up to four short columns side by side (5s, 10s, 25s,
 	 * 50s), capped in height so a big stack stays tidy.
@@ -140,13 +145,24 @@
 
 	// ---- pot and bets (display only) ------------------------------------------------
 	const streetBets = $derived(view.players.reduce((a, p) => a + p.streetBet, 0));
-	const middle = $derived(Math.max(0, view.potValue - streetBets));
-	const potPiles = $derived(pilesAround(looksLike(middle), POT_PILE, view.handNo));
 	const bets = $derived(
 		view.players
 			.filter((p) => p.streetBet > 0 && p.seat !== null)
 			.map((p) => ({ userId: p.userId, amount: p.streetBet, at: betSpot(p.userId) }))
 	);
+	// The dealer's little crows carry chips about, so what's on the felt lags the
+	// server a little: bets stay put until a crow picks them up, and the pot only
+	// grows as each crow drops its chips (or shrinks as winnings are carried off).
+	let held = $state<{ key: number; userId: string; amount: number; at: Pt }[]>([]);
+	let inbound = $state(0);
+	/** Winnings waiting in the pot for a crow to carry them off (null: none). */
+	let potHold = $state<number | null>(null);
+	const middle = $derived(Math.max(0, (potHold ?? view.potValue - streetBets) - inbound));
+	const potPiles = $derived(pilesAround(looksLike(middle), POT_PILE, view.handNo));
+	const shownBets = $derived([
+		...bets,
+		...held.filter((h) => !bets.some((b) => b.userId === h.userId))
+	]);
 
 	// ---- showdown ---------------------------------------------------------------------
 	const result = $derived(view.phase === 'between' ? view.lastHand : null);
@@ -159,10 +175,32 @@
 	const showdown = $derived(!!result && !result.uncontested && best.size > 0);
 	const cardState = (c: Card) => (showdown ? (best.has(c) ? 'win' : 'lose') : null);
 	const myShown = $derived(me?.shown ?? null);
-	const ribbon = $derived.by(() => {
-		if (!result || result.uncontested) return null;
-		const w = view.players.find((p) => winners.has(p.userId) && p.shownName);
-		return w ? { userId: w.userId, text: w.shownName! } : null;
+	// At a showdown the dealer lines the shown hands up under the board, winners first.
+	const lineup = $derived.by(() => {
+		if (!result || result.uncontested) return [];
+		const won = new Map(result.winners.map((w) => [w.userId, w.amount]));
+		return result.revealed
+			.map((r) => {
+				const p = view.players.find((x) => x.userId === r.userId);
+				return {
+					userId: r.userId,
+					name: r.userId === me?.userId ? 'You' : (p?.name ?? ''),
+					cards: r.cards,
+					hand: p?.shownName ?? '',
+					won: won.get(r.userId) ?? 0
+				};
+			})
+			.sort((a, b) => b.won - a.won);
+	});
+	/** When this hand's results appeared here, for the next-hand countdown. */
+	let resultAt = $state(0);
+	let resultHand = -1;
+	$effect(() => {
+		const h = result?.handNo;
+		if (h !== undefined && h !== resultHand) {
+			resultHand = h;
+			resultAt = Date.now();
+		}
 	});
 
 	// ---- your cards: hold to peek -----------------------------------------------------
@@ -254,6 +292,108 @@
 	const SHUFFLE_MS = quality.low ? 300 : 950;
 	const DEAL_GAP = quality.low ? 60 : 110;
 	let shuffling = $state(false);
+	// ---- the crow dealer ----
+	/** Goes up once per card dealt: the crow's wing flicks. */
+	let crowFlicks = $state(0);
+	/** Whoever the crow is dealing to right now (it looks at them). */
+	let dealtTo = $state<string | null>(null);
+	const CROW_RAIL = project(DECK[0], -24);
+	const crowFacing = $derived.by((): 'left' | 'right' => {
+		const who = dealtTo ?? view.toAct;
+		if (!who || who === me?.userId) return 'left';
+		return avatarAt(who)[0] > CROW_RAIL[0] + 4 ? 'right' : 'left';
+	});
+	// ---- the little crows ----
+	interface CrowJob {
+		id: number;
+		from: Pt;
+		pick: Pt;
+		drop: Pt;
+		exit: Pt;
+		chip: number;
+		delay: number;
+		onpick?: () => void;
+		ondrop?: () => void;
+	}
+	let crowlets = $state<CrowJob[]>([]);
+	let crowsBusyUntil = 0;
+	/** They come from (and go back to) just behind the dealer's shoulders. */
+	/** They fly in from off screen, either side, and leave the same way (never via the dealer). */
+	const perch = (_i: number): Pt => [
+		Math.random() < 0.5 ? -40 : STAGE_W + 40,
+		60 + Math.random() * 360
+	];
+	const topChip = (amount: number) => looksLike(amount).at(-1) ?? 5;
+	const flat = (u: number, v: number): Pt => project(u, v).slice(0, 2) as Pt;
+	// When a street ends every bet vanishes from the view at once: send a crow for each.
+	let lastBets = new Map<string, { amount: number; at: Pt }>();
+	let lastHand = -1;
+	$effect(() => {
+		const now = bets;
+		const hand = view.handNo;
+		const cleared = streetBets === 0;
+		untrack(() => {
+			const was = lastBets;
+			const same = hand === lastHand;
+			lastBets = new Map(now.map((b) => [b.userId, { amount: b.amount, at: b.at }]));
+			lastHand = hand;
+			if (!same || !cleared || quality.low || !stageEl) return;
+			let i = 0;
+			for (const [userId, b] of was) {
+				if (now.some((x) => x.userId === userId)) continue;
+				const key = nextId++;
+				held.push({ key, userId, amount: b.amount, at: b.at });
+				inbound += b.amount;
+				const delay = i * 150;
+				crowlets.push({
+					id: nextId++,
+					from: perch(i),
+					pick: flat(...b.at),
+					drop: flat(POT_PILE[0] + ((i % 3) - 1) * 14, POT_PILE[1] + 6),
+					exit: perch(i + 1),
+					chip: topChip(b.amount),
+					delay,
+					onpick: () => (held = held.filter((h) => h.key !== key)),
+					ondrop: () => {
+						inbound -= b.amount;
+						play('bet', { volume: 0.35 });
+					}
+				});
+				crowsBusyUntil = Date.now() + delay + 1400;
+				i++;
+			}
+		});
+	});
+	/** Winnings: a crow carries them from the pot to the winner (to your tray, for you). */
+	function deliver(to: string, chips: Chips) {
+		const amount = chips.reduce((s, n, i) => s + n * DENOMS[i]!, 0);
+		const dest: Pt | null =
+			to === me?.userId
+				? flat(...MY_BET)
+				: slotMap.has(to)
+					? flat(...slotOfPlayer(to).stack)
+					: null;
+		if (!dest || !amount) return false;
+		potHold = (potHold ?? 0) + amount;
+		const k = crowlets.length;
+		crowlets.push({
+			id: nextId++,
+			from: perch(k),
+			pick: flat(...POT_PILE),
+			drop: dest,
+			exit: perch(k + 1),
+			chip: topChip(amount),
+			delay: Math.max(200, crowsBusyUntil - Date.now()),
+			onpick: () => {
+				potHold = potHold !== null && potHold > amount ? potHold - amount : null;
+			},
+			ondrop: () => {
+				play('pot', { volume: 0.8 });
+				if (to === me?.userId) toTray(toScreen(dest), chips);
+			}
+		});
+		return true;
+	}
 	/** While a deal is animating: how many cards have reached each player. */
 	let dealing = $state<{ hand: number; landed: Record<string, number> } | null>(null);
 	const cardsShown = (userId: string) =>
@@ -287,6 +427,24 @@
 			flights = flights.filter((x) => x.id !== f.id);
 			f.done?.();
 		};
+	}
+	/** Chips flying into your tray from a point on screen. */
+	function toTray(src: Pt, chips: Chips) {
+		chipList(chips)
+			.slice(0, 5)
+			.forEach((d, i) => {
+				const r = trayChip(d);
+				if (r)
+					flights.push({
+						id: nextId++,
+						kind: 'chip',
+						d,
+						from: src,
+						to: r,
+						endScale: 1,
+						delay: i * 60
+					});
+			});
 	}
 	/** Stage-space flight helper for server events. */
 	function flyStage(kind: 'chip' | 'card', d: number, from: Pt, to: Pt, delay = 0, endScale = 0.7) {
@@ -363,16 +521,29 @@
 							}
 						});
 						play('deal', { volume: 0.7, delay });
+						setTimeout(() => {
+							crowFlicks++;
+							dealtTo = id;
+						}, delay);
 					}
 				setTimeout(
 					() => {
 						if (dealing?.hand === hand) dealing = null;
+						dealtTo = null;
 					},
 					SHUFFLE_MS + n * DEAL_GAP + FLY_MS + 150
 				);
 				break;
 			}
 			case 'chips': {
+				if (
+					e.reason === 'win' &&
+					e.from === 'pot' &&
+					!quality.low &&
+					stageEl &&
+					deliver(e.to, e.chips)
+				)
+					break;
 				// Chips sound when they land, at the end of their flight.
 				if (e.reason === 'win') play('pot', { volume: 0.8, delay: 60 });
 				else if (e.reason === 'change') play('throw', { volume: 0.55, delay: FLY_MS - 40 });
@@ -420,24 +591,12 @@
 					break;
 				}
 				if (me && e.to === me.userId && stageEl) {
-					const src = fromSpot
-						? toScreen(project(...fromSpot).slice(0, 2) as Pt)
-						: toScreen(avatarAt(e.from));
-					chipList(e.chips)
-						.slice(0, 5)
-						.forEach((d, i) => {
-							const r = trayChip(d);
-							if (r)
-								flights.push({
-									id: nextId++,
-									kind: 'chip',
-									d,
-									from: src,
-									to: r,
-									endScale: 1,
-									delay: i * 60
-								});
-						});
+					toTray(
+						fromSpot
+							? toScreen(project(...fromSpot).slice(0, 2) as Pt)
+							: toScreen(avatarAt(e.from)),
+						e.chips
+					);
 					break;
 				}
 				const d =
@@ -540,8 +699,10 @@
 		<div
 			class="stage"
 			bind:this={stageEl}
+			style:height="{stageH}px"
 			style:transform="translate({offX}px, {offY}px) scale({scale})"
 		>
+			<Crow part="body" x={CROW_RAIL[0]} y={CROW_RAIL[1] - 136} facing={crowFacing} />
 			<div class="scene" style={sceneStyle}>
 				<div class="table" style={tableStyle}>
 					<div class="rail"></div>
@@ -578,6 +739,7 @@
 								{@const c = view.board[i]!}
 								<PCard
 									card={c}
+									w={BOARD_W}
 									{u}
 									{v}
 									enter={i < 3 ? i * FLIP_GAP : 0}
@@ -589,7 +751,7 @@
 							{/if}
 						{/each}
 						<!-- pot -->
-						{#if middle > 0}
+						{#if middle > 0 && !lineup.length}
 							<div class="potnum" style:left="{POT_LABEL[0]}px" style:top="{POT_LABEL[1]}px">
 								{middle}
 							</div>
@@ -601,7 +763,7 @@
 								seed={i + 1}
 							/>{/each}
 						<!-- bets in front of each player -->
-						{#each bets as b (b.userId)}
+						{#each shownBets as b (b.userId)}
 							<ChipPile
 								u={b.at[0]}
 								v={b.at[1]}
@@ -628,7 +790,7 @@
 							{#if p.inHand && !p.folded}
 								{@const s = slotOfPlayer(p.userId)}
 								{#if p.shown}
-									{#each p.shown as c, i (c)}
+									{#each lineup.length ? [] : p.shown as c, i (c)}
 										<PCard
 											card={c}
 											w={40}
@@ -671,6 +833,7 @@
 								class="mine"
 								class:peek={peeking}
 								class:shown={!!myShown}
+								class:lined={lineup.some((h) => h.userId === me?.userId)}
 								style:left="{MY_CARDS[0]}px"
 								style:top="{MY_CARDS[1]}px"
 							>
@@ -697,6 +860,20 @@
 
 			<!-- flat overlay -->
 			<div class="overlay">
+				{#each crowlets as c (c.id)}
+					<Crowlet {...c} ondone={() => (crowlets = crowlets.filter((x) => x.id !== c.id))} />
+				{/each}
+				{#each ['left', 'right'] as const as side (side)}
+					{@const [wx, wy] = project(DECK[0] + (side === 'left' ? -40 : 40), 22)}
+					<Crow
+						part="wing"
+						{side}
+						x={wx}
+						y={wy}
+						flicks={side === 'right' ? crowFlicks : 0}
+						{shuffling}
+					/>
+				{/each}
 				{#each others as p (p.userId)}
 					{#if p.stackValue > 0}
 						{@const s = slotOfPlayer(p.userId)}
@@ -704,7 +881,7 @@
 						<div class="stk" style:left="{x}px" style:top="{y}px">{p.stackValue}</div>
 					{/if}
 				{/each}
-				{#each bets as b (b.userId)}
+				{#each shownBets as b (b.userId)}
 					{@const [x, y] = project(b.at[0], b.at[1] + 10)}
 					<div class="amt" style:left="{x}px" style:top="{y}px">{b.amount}</div>
 				{/each}
@@ -712,7 +889,7 @@
 					{@const [x, y] = project(
 						...(buttonHolder.userId === me?.userId
 							? ([34, 488] as Pt)
-							: dealerButtonSpot(slotIndex(buttonHolder.userId)))
+							: dealerButtonSpot(slotOfPlayer(buttonHolder.userId)))
 					)}
 					<div class="dealerbtn" style:left="{x}px" style:top="{y}px">D</div>
 				{/if}
@@ -746,12 +923,30 @@
 						{EMOJI[b.emote] ?? ''}
 					</div>
 				{/each}
-				{#if ribbon}
-					{@const [x, y] = project(...POT_LABEL)}
-					{@const who = view.players.find((p) => p.userId === ribbon.userId)}
-					<div class="ribbon" style:left="{x}px" style:top="{y}px">
-						<small>{ribbon.userId === me?.userId ? 'You win' : `${who?.name ?? ''} wins`}</small>
-						{ribbon.text}
+				{#if lineup.length}
+					{@const [lx, ly] = project(160, 274)}
+					<div class="lineup" style:left="{lx}px" style:top="{ly}px">
+						<div class="hands">
+							{#each lineup as h, i (h.userId)}
+								<div class="hand" class:won={h.won > 0} style:--i={i}>
+									<div class="pair">
+										{#each h.cards as c (c)}
+											<PCard card={c} w={32} win={best.has(c) && h.won > 0} />
+										{/each}
+									</div>
+									<b class="who">{h.name}</b>
+									<small class="what">{h.hand}</small>
+									{#if h.won > 0}<span class="takes">+{h.won}</span>{/if}
+								</div>
+							{/each}
+						</div>
+						{#key resultAt}
+							<div
+								class="next"
+								style:--ms="{nextHandDelay(result) - 400}ms"
+								aria-label="Next hand soon"
+							></div>
+						{/key}
 					</div>
 				{/if}
 				{#each labels as l (l.id)}
@@ -931,8 +1126,8 @@
 	}
 	.slot {
 		position: absolute;
-		width: 48px;
-		height: 67px;
+		width: 44px;
+		height: 62px;
 		border-radius: 7px;
 		transform: translate(-50%, -50%);
 		border: 2px dashed rgba(255, 230, 160, 0.28);
@@ -955,7 +1150,13 @@
 	.mine {
 		position: absolute;
 		transform-style: preserve-3d;
-		transition: transform 0.2s ease-out 0.22s;
+		transition:
+			transform 0.2s ease-out 0.22s,
+			opacity 0.3s;
+	}
+	/* your hand is in the showdown lineup; don't show it twice */
+	.mine.lined {
+		opacity: 0;
 	}
 	.mine .c {
 		position: absolute;
@@ -1083,29 +1284,103 @@
 		border-top-color: #fff;
 		border-bottom: 0;
 	}
-	.ribbon {
+	/* showdown: the shown hands laid out under the board */
+	.lineup {
 		position: absolute;
-		transform: translate(-50%, -50%) rotate(-2deg);
-		padding: 4px 16px 5px;
-		font: 20px/1 var(--font-chunky);
-		letter-spacing: 1px;
-		text-transform: uppercase;
-		color: #3a1d00;
-		background: linear-gradient(#ffe066, #ffb21e);
-		border-radius: 8px;
-		box-shadow:
-			0 4px 0 #a8650a,
-			0 0 24px 6px rgba(255, 200, 60, 0.45);
-		white-space: nowrap;
-		text-align: center;
-		animation: pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+		width: 246px;
+		transform: translate(-50%, 0);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 8px;
 		pointer-events: none !important;
 	}
-	.ribbon small {
-		display: block;
-		font: 800 11px/1.3 var(--font-body);
-		letter-spacing: 0.5px;
-		color: #7a4200;
+	.hands {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 6px;
+	}
+	.hand {
+		position: relative;
+		width: 78px;
+		padding: 7px 4px 6px;
+		border-radius: 14px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		background: rgba(8, 20, 12, 0.72);
+		box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+		animation: deal-in 0.4s cubic-bezier(0.2, 1.3, 0.4, 1) calc(var(--i) * 0.12s) backwards;
+	}
+	.hand.won {
+		background: linear-gradient(rgba(120, 80, 0, 0.92), rgba(70, 40, 0, 0.92));
+		box-shadow:
+			0 0 0 2px #ffcf4a,
+			0 0 22px 4px rgba(255, 200, 60, 0.45),
+			0 6px 14px rgba(0, 0, 0, 0.35);
+	}
+	.pair {
+		display: flex;
+		margin-bottom: 4px;
+	}
+	.pair :global(.card + .card) {
+		margin-left: -8px;
+		transform: rotate(6deg) translateY(1px);
+	}
+	.pair :global(.card:first-child) {
+		transform: rotate(-4deg);
+	}
+	.who {
+		max-width: 80px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font: 13px/1.1 var(--font-chunky);
+		letter-spacing: 0.3px;
+		color: #fff;
+	}
+	.what {
+		max-width: 82px;
+		text-align: center;
+		font: 800 10px/1.15 var(--font-body);
+		color: rgba(255, 255, 255, 0.7);
+	}
+	.won .what {
+		color: #ffe39a;
+	}
+	.takes {
+		position: absolute;
+		top: -9px;
+		right: -6px;
+		padding: 2px 7px;
+		border-radius: 999px;
+		font: 13px/1.1 var(--font-chunky);
+		color: #3a1d00;
+		background: linear-gradient(#ffe066, #ffb21e);
+		box-shadow: 0 2px 0 #a8650a;
+		transform: rotate(6deg);
+	}
+	/* time left until the next deal */
+	.next {
+		width: 120px;
+		height: 4px;
+		border-radius: 2px;
+		background: rgba(255, 255, 255, 0.5);
+		transform-origin: left;
+		animation: drain var(--ms) linear forwards;
+		opacity: 0.6;
+	}
+	@keyframes drain {
+		to {
+			transform: scaleX(0);
+		}
+	}
+	@keyframes deal-in {
+		from {
+			opacity: 0;
+			transform: translateY(-14px) scale(0.85);
+		}
 	}
 	.label {
 		position: absolute;
