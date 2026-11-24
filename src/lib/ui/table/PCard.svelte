@@ -57,11 +57,12 @@
 		const tl = gsap.timeline({ delay: enter / 1000 });
 		tl.set(el, { autoAlpha: 1 })
 			.to(el, { x: 0, y: 0, rotation: rot, duration: 0.26, ease: 'power3.out' })
-			// lift off the felt, turn over, drop back
-			.to(el, { z: 14, rotationY: 90, duration: 0.13, ease: 'power1.in' })
+			// turn over: squash to its edge, swap faces, spring open. (A real rotateY
+			// would dip half the card through the tilted felt, which slices it.)
+			.to(el, { scaleX: 0, scaleY: 1.08, z: 6, duration: 0.12, ease: 'power2.in' })
 			.call(() => void (down = false))
-			.fromTo(el, { rotationY: -90 }, { rotationY: 0, duration: 0.3, ease: 'back.out(1.7)' })
-			.to(el, { z: 0, duration: 0.22, ease: 'bounce.out' }, '<0.06');
+			.to(el, { scaleX: 1, scaleY: 1, duration: 0.3, ease: 'back.out(2)' })
+			.to(el, { z: 0, duration: 0.2, ease: 'power2.in' }, '<0.08');
 		return () => tl.kill();
 	});
 	const faceUp = $derived(card !== null && !down);

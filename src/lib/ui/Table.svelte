@@ -733,10 +733,11 @@
 				boardOut = n;
 				return;
 			}
-			const from = boardOut;
 			const wait = Math.max(0, carryBusyUntil - Date.now() - 500);
 			gsap.delayedCall(wait / 1000, () => {
-				if (view.handNo !== hand || boardOut >= n) return;
+				// cards may have come out meanwhile (the turn arriving while the flop waited)
+				const from = boardOut;
+				if (view.handNo !== hand || from >= n) return;
 				boardOut = n;
 				dealBoard(from, n);
 			});
