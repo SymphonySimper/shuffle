@@ -117,7 +117,7 @@
 				<div>
 					<h3>Votes</h3>
 					<ul>
-						<li>Kick, skip (after 60 s), end, lock</li>
+						<li>Kick, skip (60 s wait), end, lock</li>
 						<li>Passes at over half yes, or more yes than no at 60 s</li>
 						<li>Ends itself after {IDLE_END_MS / 3_600_000} h idle</li>
 					</ul>
@@ -274,10 +274,29 @@
 		gap: 12px;
 	}
 	ul {
+		list-style: none;
 		margin: 0;
-		padding-left: 16px;
-		font: 600 12px/1.4 var(--font-body);
-		color: rgba(255, 246, 230, 0.75);
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		font: 600 12px/1.3 var(--font-body);
+		color: rgba(255, 246, 230, 0.8);
+	}
+	/* a gold dot per point (the base styles remove list markers) */
+	li {
+		position: relative;
+		padding-left: 13px;
+	}
+	li::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 0.5em;
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: #ffcf4a;
 	}
 	.foot {
 		margin-top: 10px;
