@@ -8,7 +8,7 @@
 	import DevLogin from '#lib/ui/DevLogin.svelte';
 	import { call } from '#lib/client/call.svelte.ts';
 	import { normalizeCode, type PublicView, type SeatView, type Vote } from '#lib/rules/client.ts';
-	import Bouncers from '#lib/ui/Bouncers.svelte';
+	import LockMoment from '#lib/ui/LockMoment.svelte';
 	import Lobby from '#lib/ui/Lobby.svelte';
 	import Results from '#lib/ui/Results.svelte';
 	import Sheet from '#lib/ui/kit/Sheet.svelte';
@@ -78,14 +78,14 @@
 		showMenu = true;
 	};
 
-	// Bouncers play when the lock flips while we are watching.
+	// The lock moment plays when the lock flips while we are watching.
 	let lockSeen = $state<number | null>(null);
-	let bouncerKey = $state(0);
+	let lockKey = $state(0);
 	$effect(() => {
 		const t = r?.room.lockChangedAt;
 		if (t === undefined) return;
 		untrack(() => {
-			if (lockSeen !== null && t !== lockSeen) bouncerKey = t;
+			if (lockSeen !== null && t !== lockSeen) lockKey = t;
 			lockSeen = t;
 		});
 	});
@@ -241,7 +241,7 @@
 			tab={rulesTab}
 			onclose={() => (showRules = false)}
 		/>{/if}
-	{#if bouncerKey}<Bouncers locked={r.room.locked} key={bouncerKey} />{/if}
+	{#if lockKey}{#key lockKey}<LockMoment locked={r.room.locked} />{/key}{/if}
 {/if}
 
 <style>
