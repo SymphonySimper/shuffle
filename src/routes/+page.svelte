@@ -8,6 +8,7 @@
 	import { CODE_LENGTH, isValidCode, normalizeCode } from '#lib/rules/client.ts';
 	import DevLogin from '#lib/ui/DevLogin.svelte';
 	import CodeSign from '#lib/ui/kit/CodeSign.svelte';
+	import Loading from '#lib/ui/Loading.svelte';
 	import MenuSheet from '#lib/ui/kit/MenuSheet.svelte';
 	import TrayChip from '#lib/ui/kit/TrayChip.svelte';
 	import { ago } from '#lib/client/time.ts';
@@ -111,7 +112,7 @@
 		</header>
 
 		{#if auth.isLoading || (auth.isAuthenticated && !me.data)}
-			<div class="center"><p class="note">Shuffling…</p></div>
+			<Loading />
 		{:else if !auth.isAuthenticated}
 			<!-- sign in: the logo in the middle, the buttons at the bottom -->
 			<div class="center">

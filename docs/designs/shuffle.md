@@ -329,7 +329,12 @@ than 2 hours, in case a scheduled job was lost.
     hands: an amber beam does every dealer job (shuffle, deal, carry dealt
     cards to players, bets to the pot, change, burn and board, pay the winner,
     take folded hands and the old board back as pixels into its screen). It
-    leans towards whoever is acting. Animated with GSAP. With low effects there
+    leans towards whoever is acting. Whatever the beam holds glows amber,
+    with its grip. Each hand starts with the beam lifting the deck and
+    shuffling it in the air: one of five moves (riffle, overhand, cuts,
+    spring, a spinning ring), never the same twice running. The loading
+    screen is the dealer doing the same, round and round, while its screen
+    counts loading dots. Animated with GSAP. With low effects there
     are no beams or particles and the TV holds still. Rejected directions:
     hand-drawn characters (a crow dealer in several takes, an ember blob),
     gloves or hands, chip-carrying creatures, pixel art. A **padlock** snaps

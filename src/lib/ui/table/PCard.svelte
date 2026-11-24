@@ -18,7 +18,8 @@
 		win = false,
 		lose = false,
 		enter,
-		from
+		from,
+		tag
 	}: {
 		card: Card | null;
 		w?: number;
@@ -31,6 +32,8 @@
 		enter?: number;
 		/** Where it slides in from, relative to where it lies (table px). */
 		from?: [number, number];
+		/** A name to find it by (`data-tag`), e.g. for the beam to light it up. */
+		tag?: string;
 	} = $props();
 
 	/** Suits drawn as shapes (24 x 24), so every suit is the same size whatever fonts the phone has. */
@@ -76,6 +79,7 @@
 	class:back={!faceUp}
 	class:win
 	class:lose
+	data-tag={tag}
 	style:--w="{w}px"
 	style:left={placed ? `${u}px` : undefined}
 	style:top={placed ? `${v}px` : undefined}
