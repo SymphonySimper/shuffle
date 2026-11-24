@@ -122,6 +122,11 @@
 	);
 	const slotOfPlayer = (userId: string) => slotMap.get(userId) ?? ME_SLOT;
 	/**
+	 * The near end of the table is drawn bigger than the far end. Seats' cards and
+	 * chips are scaled by this so everyone's look the same size wherever they sit.
+	 */
+	const even = (p: Pt) => 1 / project(...p)[2];
+	/**
 	 * A player's chips as up to four short columns side by side (5s, 10s, 25s,
 	 * 50s), capped in height so a big stack stays tidy.
 	 */
@@ -505,7 +510,7 @@
 							const [x, y, k] = project(sl.cards[0] + (r ? 6 : -6), sl.cards[1] - (r ? 2 : 0));
 							target = [x, y];
 							rot = sl.rot + (r ? 6 : -6);
-							size = k;
+							size = k * even(sl.cards);
 						} else continue;
 						flights.push({
 							id: nextId++,
@@ -769,6 +774,7 @@
 								v={b.at[1]}
 								chips={looksLike(b.amount).slice(0, 6)}
 								seed={b.amount}
+								size={b.userId === me?.userId ? 1 : even(b.at)}
 							/>
 						{/each}
 						<!-- each opponent's own chips, one column per denomination -->
@@ -779,7 +785,7 @@
 									u={s.stack[0] + col.du}
 									v={s.stack[1] + col.dv}
 									chips={col.chips}
-									size={0.62}
+									size={0.62 * even(s.stack)}
 									seed={ci + 3}
 									label={false}
 								/>
@@ -803,12 +809,18 @@
 									{/each}
 								{:else if handLive || view.phase === 'between'}
 									{#if cardsShown(p.userId) > 0}
-										<PCard card={null} w={34} u={s.cards[0] - 6} v={s.cards[1]} rot={s.rot - 6} />
+										<PCard
+											card={null}
+											w={34 * even(s.cards)}
+											u={s.cards[0] - 6}
+											v={s.cards[1]}
+											rot={s.rot - 6}
+										/>
 									{/if}
 									{#if cardsShown(p.userId) > 1}
 										<PCard
 											card={null}
-											w={34}
+											w={34 * even(s.cards)}
 											u={s.cards[0] + 6}
 											v={s.cards[1] - 2}
 											rot={s.rot + 6}
