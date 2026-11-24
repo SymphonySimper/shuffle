@@ -51,12 +51,12 @@ export interface Slot {
 	avatar: Pt;
 	/** Where the avatar sits on screen: just outside the rail (stage px). */
 	seat: Pt;
-	/** Where the face-down cards lie, and their angle. */
+	/** Where the dealt cards land, face down, before the player picks them up; and their angle. */
 	cards: Pt;
 	rot: number;
 	/** Where this player's bet sits. */
 	bet: Pt;
-	/** Where this player's own chips sit (their stack), beside their cards. */
+	/** Where this player's own chips sit (their stack), straight in front of them. */
 	stack: Pt;
 }
 
@@ -83,8 +83,8 @@ const SIDE = TH - TW;
 /** Length of the felt's edge. */
 export const RIM = 4 * QUARTER + 2 * SIDE;
 /** Half the dealer's stretch at the top, and of yours at the bottom (edge length). */
-const DEALER_GAP = 124;
-const YOUR_GAP = 210;
+const DEALER_GAP = 160;
+const YOUR_GAP = 150;
 
 /**
  * Point on the felt's edge at distance s, measured clockwise from the top
@@ -133,10 +133,10 @@ export function seatAt(s: number): Slot {
 	return {
 		avatar: p(-RAIL),
 		seat: outside(p(-RAIL), out),
-		cards: p(24, -16),
+		cards: p(46, -24),
 		rot: Math.abs(rot) > 100 ? rot - Math.sign(rot) * 180 : rot,
-		bet: p(60, 12),
-		stack: p(20, 36)
+		bet: p(64, 0),
+		stack: p(22, 0)
 	};
 }
 
@@ -271,10 +271,39 @@ export const STAGE_AREA = { u0: 196, u1: 268, v0: 448, v1: 512 };
 /** Where your committed bet sits. */
 export const MY_BET: Pt = [212, 410];
 
-export function dealerButtonSpot(s: Slot): Pt {
-	const [u, v] = s.avatar;
-	return [u + (160 - u) * 0.42 + 18, v + (280 - v) * 0.42];
+// ---- cards held in hand ------------------------------------------------------------
+// Once dealt, everyone picks their two cards up off the felt. Opponents hold
+// theirs behind their tile, peeking over its outer top corner; yours are held
+// at the bottom right, above the dock. A card is placed by its bottom centre and
+// turns about that point, so the pair fans out at the top like a real hand.
+
+/** A held card: bottom centre (stage px, from the anchor) and turn (degrees). */
+export interface HeldCard {
+	x: number;
+	y: number;
+	rot: number;
 }
+/** Width of an opponent's held cards (stage px). */
+export const HELD_W = 26;
+/**
+ * An opponent's pair, from their avatar's centre. `side` is -1 for a seat on
+ * the left half of the screen, 1 on the right: the pair leans outwards.
+ */
+export function heldFan(side: -1 | 1): [HeldCard, HeldCard] {
+	const x = side * 13;
+	const lean = side * 9;
+	return [
+		{ x: x - 4, y: -20, rot: lean - 11 },
+		{ x: x + 4, y: -19, rot: lean + 11 }
+	];
+}
+/** Your hand: anchor (stage px), card width, and the pair from the anchor. */
+export const HAND: Pt = [300, 640];
+export const HAND_W = 64;
+export const HAND_FAN: [HeldCard, HeldCard] = [
+	{ x: -26, y: 32, rot: -9 },
+	{ x: 22, y: 28, rot: 7 }
+];
 
 /** Keep overlay x inside the stage so edge seats are not cut off. */
 export const clampX = (x: number, half = 62) => Math.min(STAGE_W - half, Math.max(half, x));

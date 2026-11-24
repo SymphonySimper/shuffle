@@ -35,7 +35,11 @@
 		BOARD_W,
 		clampX,
 		DECK,
-		dealerButtonSpot,
+		HAND,
+		HAND_FAN,
+		HAND_W,
+		HELD_W,
+		heldFan,
 		MY_BET,
 		MY_CARDS,
 		ORIGIN_X,
@@ -55,10 +59,12 @@
 		TH,
 		TILT_DEG,
 		TW,
+		type HeldCard,
 		type Pt
 	} from './table/geometry';
 	import PCard from './table/PCard.svelte';
 	import Fire from './table/Fire.svelte';
+	import Pickup, { type Lying } from './table/Pickup.svelte';
 	import SeatTile from './table/SeatTile.svelte';
 
 	let {
@@ -216,7 +222,7 @@
 	let peeking = $state(false);
 	/** Screen position of your cards, for the dim's clear pool. */
 	let peekAt = $state<Pt>([0, 0]);
-	const [myX, myY] = project(...MY_CARDS);
+	const [myX, myY] = HAND;
 
 	// ---- chips you throw onto the felt ------------------------------------------------
 	interface Tossed {
@@ -403,10 +409,127 @@
 		});
 		return true;
 	}
-	/** While a deal is animating: how many cards have reached each player. */
-	let dealing = $state<{ hand: number; landed: Record<string, number> } | null>(null);
-	const cardsShown = (userId: string) =>
-		dealing && dealing.hand === view.handNo ? (dealing.landed[userId] ?? 0) : 2;
+	/**
+	 * While a deal is animating: how many cards have landed in front of each
+	 * player, whose pair is being picked up, and who holds theirs already.
+	 */
+	let dealing = $state<{
+		hand: number;
+		landed: Record<string, number>;
+		picked: Record<string, boolean>;
+		held: Record<string, boolean>;
+	} | null>(null);
+	const dealingNow = $derived(dealing !== null && dealing.hand === view.handNo);
+	const cardsShown = (userId: string) => (dealingNow ? (dealing!.landed[userId] ?? 0) : 2);
+	/** Dealt cards still lying on the felt in front of this player. */
+	const onFelt = (userId: string) => dealingNow && !dealing!.picked[userId];
+	/** This player has their cards in hand. */
+	const holding = (userId: string) => !dealingNow || !!dealing!.held[userId];
+
+	// ---- picking cards up (and throwing them away) --------------------------------------
+	interface PickJob {
+		id: number;
+		userId: string;
+		anchor: Pt;
+		from: [Lying, Lying];
+		to: [HeldCard, HeldCard];
+		w: number;
+		glove: number;
+		delay: number;
+		duration: number;
+		toss: boolean;
+	}
+	let pickups = $state<PickJob[]>([]);
+	const PICK_MS = quality.low ? 420 : 950;
+	const PICK_GAP = quality.low ? 40 : 110;
+	/** Which way an opponent's pair leans: outwards, towards the nearer screen edge. */
+	const sideOf = (userId: string): -1 | 1 => (avatarAt(userId)[0] < STAGE_W / 2 ? -1 : 1);
+	/** Where a player's dealt pair lies on the felt: centre, turn and width (table plane). */
+	function feltPair(userId: string): { u: number; v: number; rot: number; w: number }[] {
+		if (userId === me?.userId)
+			return [
+				{ u: MY_CARDS[0] - 35, v: MY_CARDS[1], rot: -7, w: 62 },
+				{ u: MY_CARDS[0] + 35, v: MY_CARDS[1] + 2, rot: 6, w: 62 }
+			];
+		const s = slotOfPlayer(userId);
+		const w = 34 * even(s.cards);
+		return [
+			{ u: s.cards[0] - 6, v: s.cards[1], rot: s.rot - 6, w },
+			{ u: s.cards[0] + 6, v: s.cards[1] - 2, rot: s.rot + 6, w }
+		];
+	}
+	/** A player's pair in hand: where it is held (stage px) and how. */
+	function handOf(userId: string) {
+		return userId === me?.userId
+			? { anchor: HAND, to: HAND_FAN, w: HAND_W, glove: 78 }
+			: { anchor: avatarAt(userId), to: heldFan(sideOf(userId)), w: HELD_W, glove: 46 };
+	}
+	/** The felt pair as seen on screen, from `anchor`, for cards `w` wide in hand. */
+	function lying(userId: string, anchor: Pt, w: number): [Lying, Lying] {
+		const [a, b] = feltPair(userId).map((c) => {
+			const [x, y, k] = project(c.u, c.v);
+			const sx = (c.w * k) / w;
+			// the tilt squashes cards on the felt to about this much of their height
+			const sy = sx * 0.7;
+			const t = (c.rot * Math.PI) / 180;
+			const half = 0.7 * w * sy;
+			return {
+				x: x - Math.sin(t) * half - anchor[0],
+				y: y + Math.cos(t) * half - anchor[1],
+				rot: c.rot,
+				sx,
+				sy
+			};
+		});
+		return [a!, b!];
+	}
+	function pickUp(hand: number, userIds: string[]) {
+		if (!dealing || dealing.hand !== hand) return;
+		if (!userIds.length) {
+			dealing = null;
+			return;
+		}
+		const glove = !quality.low;
+		userIds.forEach((userId, i) => {
+			const h = handOf(userId);
+			dealing!.picked[userId] = true;
+			pickups.push({
+				id: nextId++,
+				userId,
+				anchor: h.anchor,
+				from: lying(userId, h.anchor, h.w),
+				to: h.to,
+				w: h.w,
+				glove: glove ? h.glove : 0,
+				delay: i * PICK_GAP,
+				duration: PICK_MS,
+				toss: false
+			});
+		});
+	}
+	function pickedUp(job: PickJob) {
+		pickups = pickups.filter((j) => j.id !== job.id);
+		if (job.toss || !dealing) return;
+		dealing.held[job.userId] = true;
+		if (Object.keys(dealing.picked).every((id) => dealing!.held[id])) dealing = null;
+	}
+	/** A folded hand is thrown back onto the felt. */
+	function toss(userId: string) {
+		if (!holding(userId) || (userId !== me?.userId && !slotMap.has(userId))) return;
+		const h = handOf(userId);
+		pickups.push({
+			id: nextId++,
+			userId,
+			anchor: h.anchor,
+			from: lying(userId, h.anchor, h.w),
+			to: h.to,
+			w: h.w,
+			glove: 0,
+			delay: 0,
+			duration: 450,
+			toss: true
+		});
+	}
 	function flyFlat(d: number, from: Pt, to: Pt, endScale: number, done?: () => void, delay = 0) {
 		flights.push({ id: nextId++, kind: 'chip', d, from, to, endScale, delay, done });
 	}
@@ -492,11 +615,14 @@
 			case 'hand': {
 				// Riffle the deck, then deal one card at a time, twice round, in order.
 				const hand = e.handNo;
-				dealing = { hand, landed: {} };
+				dealing = { hand, landed: {}, picked: {}, held: {} };
 				shuffling = true;
 				play('shuffle', { volume: 0.8 });
 				setTimeout(() => (shuffling = false), SHUFFLE_MS);
-				if (!stageEl) break;
+				if (!stageEl) {
+					dealing = null;
+					break;
+				}
 				const from = toScreen(deckPt());
 				let n = 0;
 				for (let r = 0; r < 2; r++)
@@ -504,7 +630,7 @@
 						const delay = SHUFFLE_MS + n++ * DEAL_GAP;
 						let target: Pt, rot: number, size: number;
 						if (id === me?.userId) {
-							// the centres of your two cards (see .c1 / .c2)
+							// the centres of your two cards (see feltPair)
 							const [x, y, k] = project(MY_CARDS[0] + (r ? 35 : -35), MY_CARDS[1]);
 							target = [x, y];
 							rot = r ? 6 : -7;
@@ -535,12 +661,14 @@
 							dealtTo = id;
 						}, delay);
 					}
+				// Once everyone has both cards, they pick them up, in the order they were dealt.
+				const pickers = e.dealt.filter((id) => id === me?.userId || slotMap.has(id));
 				setTimeout(
 					() => {
-						if (dealing?.hand === hand) dealing = null;
+						pickUp(hand, pickers);
 						dealtTo = null;
 					},
-					SHUFFLE_MS + n * DEAL_GAP + FLY_MS + 150
+					SHUFFLE_MS + n * DEAL_GAP + FLY_MS + 250
 				);
 				break;
 			}
@@ -634,8 +762,10 @@
 					confetti(30);
 					play('allIn', { volume: 0.8 });
 					play('pot', { volume: 0.7, delay: 120 });
-				} else if (e.kind === 'fold') play('fold', { volume: 0.75 });
-				else if (e.kind === 'check') play('check', { volume: 0.8 });
+				} else if (e.kind === 'fold') {
+					play('fold', { volume: 0.75 });
+					toss(e.userId);
+				} else if (e.kind === 'check') play('check', { volume: 0.8 });
 				break;
 			case 'board':
 				e.cards.forEach((_, i) => play('flip', { volume: 0.75, delay: i * FLIP_GAP }));
@@ -811,25 +941,11 @@
 											lose={cardState(c) === 'lose'}
 										/>
 									{/each}
-								{:else if handLive || view.phase === 'between'}
-									{#if cardsShown(p.userId) > 0}
-										<PCard
-											card={null}
-											w={34 * even(s.cards)}
-											u={s.cards[0] - 6}
-											v={s.cards[1]}
-											rot={s.rot - 6}
-										/>
-									{/if}
-									{#if cardsShown(p.userId) > 1}
-										<PCard
-											card={null}
-											w={34 * even(s.cards)}
-											u={s.cards[0] + 6}
-											v={s.cards[1] - 2}
-											rot={s.rot + 6}
-										/>
-									{/if}
+								{:else if onFelt(p.userId)}
+									<!-- just dealt: lying in front of them until they pick them up -->
+									{#each feltPair(p.userId).slice(0, cardsShown(p.userId)) as c, i (i)}
+										<PCard card={null} w={c.w} u={c.u} v={c.v} rot={c.rot} />
+									{/each}
 								{/if}
 							{/if}
 						{/each}
@@ -843,32 +959,11 @@
 								seed={7}
 							/>
 						{/if}
-						<!-- your cards -->
-						{#if me && seat && seat.hole.length === 2 && me.inHand && !me.folded}
-							<div
-								class="mine"
-								class:peek={peeking}
-								class:shown={!!myShown}
-								class:lined={lineup.some((h) => h.userId === me?.userId)}
-								style:left="{MY_CARDS[0]}px"
-								style:top="{MY_CARDS[1]}px"
-							>
-								{#each seat.hole as c, i (c)}
-									{#if cardsShown(me.userId) > i}
-										<div class="c c{i + 1}">
-											<div class="side back"><PCard card={null} w={62} /></div>
-											<div class="side front">
-												<PCard
-													card={c}
-													w={62}
-													win={cardState(c) === 'win'}
-													lose={cardState(c) === 'lose'}
-												/>
-											</div>
-										</div>
-									{/if}
-								{/each}
-							</div>
+						<!-- your cards, just dealt (once picked up they're in your hand, below) -->
+						{#if me && me.inHand && !me.folded && onFelt(me.userId)}
+							{#each feltPair(me.userId).slice(0, cardsShown(me.userId)) as c, i (i)}
+								<PCard card={null} w={c.w} u={c.u} v={c.v} rot={c.rot} />
+							{/each}
 						{/if}
 					</div>
 				</div>
@@ -904,18 +999,37 @@
 						<div class="amt" style:left="{x}px" style:top="{y}px">{b.amount}</div>
 					{/if}
 				{/each}
-				{#if buttonHolder}
-					{@const [x, y] = project(
-						...(buttonHolder.userId === me?.userId
-							? ([34, 488] as Pt)
-							: dealerButtonSpot(slotOfPlayer(buttonHolder.userId)))
-					)}
-					<div class="dealerbtn" style:left="{x}px" style:top="{y}px">D</div>
-				{/if}
 				<!-- fire sits on its own layer: it blends with the table behind it -->
 				{#each others.filter((p) => p.allIn && handLive) as p (p.userId)}
 					{@const [ax, ay] = avatarAt(p.userId)}
 					<div class="firepos" style:left="{ax}px" style:top="{ay - 15}px"><Fire /></div>
+				{/each}
+				<!-- everyone else's cards, held behind their tile -->
+				{#each others as p (p.userId)}
+					{#if p.inHand && !p.folded && !p.shown && (handLive || view.phase === 'between') && holding(p.userId)}
+						{@const [ax, ay] = avatarAt(p.userId)}
+						<div
+							class="held"
+							class:act={view.toAct === p.userId}
+							style:left="{ax}px"
+							style:top="{ay}px"
+						>
+							{#each heldFan(sideOf(p.userId)) as c, i (i)}
+								<div
+									class="hc"
+									style:width="{HELD_W}px"
+									style:height="{HELD_W * 1.4}px"
+									style:margin="{-HELD_W * 1.4}px 0 0 {-HELD_W / 2}px"
+									style:transform="translate({c.x}px, {c.y}px) rotate({c.rot}deg)"
+								>
+									<PCard card={null} w={HELD_W} />
+								</div>
+							{/each}
+						</div>
+					{/if}
+				{/each}
+				{#each pickups as j (j.id)}
+					<Pickup layer="cards" {...j} ondone={() => pickedUp(j)} />
 				{/each}
 				{#each others as p (p.userId)}
 					{@const [ax, ay] = avatarAt(p.userId)}
@@ -935,6 +1049,55 @@
 						onclick={() => onseat?.(p.userId)}
 					/>
 				{/each}
+				{#each pickups as j (j.id)}
+					<Pickup layer="glove" {...j} />
+				{/each}
+				<!-- your cards, in your hand: hold to peek -->
+				{#if me && seat && seat.hole.length === 2 && me.inHand && !me.folded && holding(me.userId)}
+					<div
+						class="mine"
+						class:peek={peeking}
+						class:shown={!!myShown}
+						class:lined={lineup.some((h) => h.userId === me?.userId)}
+						style:left="{HAND[0]}px"
+						style:top="{HAND[1]}px"
+					>
+						{#each seat.hole as c, i (c)}
+							{@const f = HAND_FAN[i]!}
+							<div
+								class="hold"
+								style:width="{HAND_W}px"
+								style:height="{HAND_W * 1.4}px"
+								style:margin="{-HAND_W * 1.4}px 0 0 {-HAND_W / 2}px"
+								style:transform="translate({f.x}px, {f.y}px) rotate({f.rot}deg)"
+							>
+								<div class="c">
+									<div class="side back"><PCard card={null} w={HAND_W} /></div>
+									<div class="side front">
+										<PCard
+											card={c}
+											w={HAND_W}
+											win={cardState(c) === 'win'}
+											lose={cardState(c) === 'lose'}
+										/>
+									</div>
+								</div>
+							</div>
+						{/each}
+					</div>
+				{/if}
+				{#if buttonHolder}
+					{@const mine = buttonHolder.userId === me?.userId}
+					{@const [bx, by] = mine ? HAND : avatarAt(buttonHolder.userId)}
+					<!-- on the button holder's tile, on the side towards the table (left of your hand) -->
+					<div
+						class="dealerbtn"
+						style:left="{mine ? bx - 94 : bx - sideOf(buttonHolder.userId) * 30}px"
+						style:top="{mine ? by - 26 : by - 36}px"
+					>
+						D
+					</div>
+				{/if}
 				{#each bubbles as b (b.id)}
 					{@const [x, y] =
 						b.userId === me?.userId ? ([60, STAGE_H - 10] as Pt) : avatarAt(b.userId)}
@@ -999,10 +1162,10 @@
 						tabindex="-1"
 						aria-label="Hold to see your cards"
 						style:left="{myX - 72}px"
-						style:top="{myY - 60}px"
+						style:top="{myY - 86}px"
 						onpointerdown={(e) => {
 							(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-							peekAt = toScreen([myX - 20, myY - 40]);
+							peekAt = toScreen([myX, myY - 40]);
 							peeking = true;
 							play('peek', { volume: 0.5 });
 						}}
@@ -1174,11 +1337,15 @@
 			0 0 26px rgba(255, 170, 40, 0.45),
 			0 3px 0 rgba(90, 50, 0, 0.5);
 	}
-	/* Peeking lifts the cards, then flips them; letting go flips them back while
-	   still lifted, then lowers them, so they never swing through the felt. */
+	/* Your hand. Peeking lifts the cards, then flips them; letting go flips
+	   them back, then lowers them. */
 	.mine {
 		position: absolute;
-		transform-style: preserve-3d;
+		width: 0;
+		height: 0;
+		z-index: 3;
+		/* the peek zone below takes the touches */
+		pointer-events: none !important;
 		transition:
 			transform 0.2s ease-out 0.22s,
 			opacity 0.3s;
@@ -1187,15 +1354,23 @@
 	.mine.lined {
 		opacity: 0;
 	}
+	.mine.peek {
+		transform: translateY(-30px);
+		transition: transform 0.18s ease-out;
+	}
+	.hold {
+		position: absolute;
+		left: 0;
+		top: 0;
+		transform-origin: 50% 100%;
+		perspective: 500px;
+		filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5));
+	}
 	.mine .c {
 		position: absolute;
-		width: 62px;
-		height: 87px;
+		inset: 0;
 		transform-style: preserve-3d;
 		transition: transform 0.24s ease-in-out;
-	}
-	.mine.peek {
-		transition: transform 0.18s ease-out;
 	}
 	.peek .c {
 		transition-delay: 0.1s;
@@ -1208,29 +1383,31 @@
 	.mine .front {
 		transform: rotateY(180deg);
 	}
-	.c1 {
-		transform: translate(-66px, -44px) rotateZ(-7deg);
-	}
-	.c2 {
-		transform: translate(4px, -42px) rotateZ(6deg);
-	}
-	.mine.peek {
-		transform: translateZ(48px) rotateX(-30deg);
-	}
-	.peek .c1 {
-		transform: translate(-62px, -50px) rotateZ(-5deg) rotateY(180deg);
-	}
-	.peek .c2 {
-		transform: translate(2px, -48px) rotateZ(5deg) rotateY(180deg);
+	.peek .c,
+	.shown .c {
+		transform: rotateY(180deg);
 	}
 	.peek .front {
 		filter: brightness(0.9) sepia(0.12);
 	}
-	.shown .c1 {
-		transform: translate(-66px, -44px) rotateZ(-7deg) rotateY(180deg);
+	/* an opponent's pair, peeking over the top of their tile */
+	.held {
+		position: absolute;
+		width: 0;
+		height: 0;
+		pointer-events: none !important;
+		transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
 	}
-	.shown .c2 {
-		transform: translate(4px, -42px) rotateZ(6deg) rotateY(180deg);
+	/* the acting player's tile grows upwards; their cards rise with it */
+	.held.act {
+		transform: translateY(-12px);
+	}
+	.hc {
+		position: absolute;
+		left: 0;
+		top: 0;
+		transform-origin: 50% 100%;
+		filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45));
 	}
 	/* covers the whole screen, with a clear pool around your cards */
 	.privacy {

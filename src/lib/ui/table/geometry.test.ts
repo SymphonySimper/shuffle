@@ -34,8 +34,8 @@ describe('slotsFor', () => {
 			it(`${playing ? 'player' : 'spectator'}, ${n} seated: the dealer's spot${playing ? ' and yours stay' : ' stays'} clear`, () => {
 				for (const s of list) {
 					const r = rimPos(s);
-					expect(Math.min(r, RIM - r)).toBeGreaterThan(100);
-					if (playing) expect(Math.abs(r - RIM / 2)).toBeGreaterThan(180);
+					expect(Math.min(r, RIM - r)).toBeGreaterThan(140);
+					if (playing) expect(Math.abs(r - RIM / 2)).toBeGreaterThan(140);
 				}
 			});
 		}

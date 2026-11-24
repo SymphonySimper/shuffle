@@ -2,14 +2,17 @@
 	Dev only: the real table, fed by the real rules engine, so layouts can be
 	checked at any player count, as a player or a spectator, at any street.
 	/dev/table?n=6&at=flop&bets&spec   (at: preflop | flop | turn | river | show)
+	/dev/table?n=6&live                 plays hands by itself, with every animation
+	  (&pace=1400 ms between actions, &folds=0.2 chance a player folds)
 -->
 <script lang="ts">
 	import { page } from '$app/state';
 	import type { Id } from '#convex/_generated/dataModel.js';
+	import type { Commit } from '#lib/client/feed.svelte.ts';
 	import { deriveDeck } from '#lib/rules/deck.ts';
 	import { act, createGame, legalActions, startHand } from '#lib/rules/holdem/engine.ts';
 	import { DEFAULT_SETTINGS } from '#lib/rules/holdem/settings.ts';
-	import type { HoldemState, Intent } from '#lib/rules/holdem/types.ts';
+	import type { GameEvent, HoldemState, Intent } from '#lib/rules/holdem/types.ts';
 	import { publicView, seatView } from '#lib/rules/holdem/views.ts';
 	import Table from '#lib/ui/Table.svelte';
 
@@ -19,15 +22,23 @@
 	const spectator = q.has('spec');
 	const at = q.get('at') ?? 'flop';
 	const withBets = q.has('bets');
+	const live = q.has('live');
+	const pace = Number(q.get('pace') ?? 1400);
+	const folds = Number(q.get('folds') ?? 0.2);
 	const ids = NAMES.slice(0, n).map((_, i) => `p${i}`);
+	const seed = (q.get('seed') ?? 'c0ffee').padEnd(64, '7');
+	const meId = spectator ? 'watcher' : 'p0';
 
-	function play(): HoldemState {
-		let s = createGame(
+	function fresh(): HoldemState {
+		return createGame(
 			DEFAULT_SETTINGS,
 			1,
 			ids.map((userId, i) => ({ userId, name: NAMES[i]!, seat: i }))
 		);
-		const seed = (q.get('seed') ?? 'c0ffee').padEnd(64, '7');
+	}
+
+	function staged(): HoldemState {
+		let s = fresh();
 		const r = startHand(s, deriveDeck(seed, 1, 1), 1000);
 		if (!r.ok) throw new Error(r.code);
 		s = r.value;
@@ -43,7 +54,6 @@
 		}
 		// leave some bets lying on the felt
 		if (withBets && s.toAct && s.phase === target) {
-			const order: string[] = [];
 			for (let guard = 0; guard < n - 1 && s.toAct; guard++) {
 				const who = s.toAct;
 				const l = legalActions(s, who)!;
@@ -57,22 +67,66 @@
 				if (!r2.ok) break;
 				s = r2.value;
 				betsPlaced++;
-				order.push(who);
 			}
 		}
 		return s;
 	}
-	const state = play();
-	const view = publicView(state);
-	const meId = spectator ? 'watcher' : 'p0';
-	const seat = spectator ? null : seatView(state, meId);
+
+	let game = $state.raw<HoldemState>(live ? fresh() : staged());
+	let commits = $state.raw<Commit[]>([]);
+	let commitNo = 0;
+	const view = $derived(publicView(game));
+	const seat = $derived(spectator ? null : seatView(game, meId));
 	const avatars = new Map(ids.map((id) => [id, null]));
+
+	/** Apply a step of the engine the way the server does: new state plus a commit. */
+	function commit(next: HoldemState, events: GameEvent[]) {
+		const mine = events.filter((e) => !e.only || e.only === meId);
+		commits = [...commits, { no: ++commitNo, at: Date.now(), events: mine }].slice(-20);
+		game = next;
+	}
+
+	$effect(() => {
+		if (!live) return;
+		let handNo = 0;
+		let t: ReturnType<typeof setTimeout>;
+		let rnd = 7;
+		const random = () => ((rnd = (rnd * 16807) % 2147483647) - 1) / 2147483646;
+		const step = () => {
+			const s = game;
+			if (s.phase === 'between') {
+				const r = startHand(s, deriveDeck(seed, 1, ++handNo), Date.now());
+				if (!r.ok) return;
+				commit(r.value, r.events);
+				t = setTimeout(step, 6000);
+				return;
+			}
+			const who = s.toAct;
+			if (!who) return;
+			const l = legalActions(s, who)!;
+			const roll = random();
+			const intent: Intent =
+				!l.canCheck && roll < folds
+					? { kind: 'fold' }
+					: l.canCheck && roll > 0.85 && l.canBet
+						? { kind: 'bet', amount: 10 }
+						: l.canCheck
+							? { kind: 'check' }
+							: { kind: 'call' };
+			const r = act(s, who, intent, Date.now());
+			if (!r.ok) return;
+			commit(r.value, r.events);
+			t = setTimeout(step, r.value.phase === 'between' ? 6000 : pace);
+		};
+		t = setTimeout(step, 600);
+		return () => clearTimeout(t);
+	});
 </script>
 
 {#if import.meta.env.DEV}
 	<div class="lounge shell">
 		<div class="bar"></div>
-		<Table roomId={'dev' as Id<'rooms'>} gameId="dev" {view} commits={[]} {seat} {meId} {avatars} />
+		<Table roomId={'dev' as Id<'rooms'>} gameId="dev" {view} {commits} {seat} {meId} {avatars} />
 	</div>
 {/if}
 

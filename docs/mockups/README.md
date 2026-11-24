@@ -12,6 +12,11 @@ Decisions this mockup settles:
   background with floating shards.
 - Avatar tiles (Google photos) with one nameplate style; no action tags.
 - Your cards lie face down; hold to peek, hand name shows small in the dock.
+  Since 2026-11-24 the app goes further than this mockup: dealt cards don't
+  stay on the felt. A floating white glove picks each pair up; opponents hold
+  theirs behind their tile (fanned at the top, leaning outwards) and yours sit
+  at the bottom right above the dock. Only chips stay on the felt; the dealer
+  button sits on its holder's tile.
 - Pot is a glowing number on the felt; chips on the table match the tray chips,
   stacked messily with real thickness and shadows. Bets stay in front of each
   player with a small amount label.
