@@ -61,9 +61,8 @@ const act_ = userMutation(
 		if (BETTING.has(intent.kind) && turnNo !== state.turnNo) fail('STALE_STATE');
 		const now = Date.now();
 		const { value, events } = must(applyIntent(state, userId, intent as Intent, now));
-		if (value === state) return null; // a repeated seat-only intent: nothing changed
+		if (value === state) return null;
 		await writeGame(ctx, room, game, value, events, now);
-		// A skip vote is about one turn; once the turn moves on it no longer applies.
 		const vote = room.vote;
 		if (vote?.status === 'open' && vote.type === 'skip' && vote.turnNo !== value.turnNo)
 			await ctx.db.patch(roomId, {
@@ -73,7 +72,6 @@ const act_ = userMutation(
 					{ ...vote, status: 'cancelled' as const, closedAt: now }
 				].slice(-10)
 			});
-		// everyone has skipped the wait after a hand: deal now (a beat later, so the last tick shows)
 		if (intent.kind === 'skip' && everyoneSkipped(value))
 			await ctx.scheduler.runAfter(700, internal.games.nextHand, {
 				gameId: game._id,
@@ -90,7 +88,6 @@ const act_ = userMutation(
 export const act = act_.pub;
 export const actAsUser = act_.asUser;
 
-/** Scheduled after a hand ends (and after seat changes): deal if possible. */
 export const nextHand = internalMutation({
 	args: { gameId: v.id('games'), handNo: v.number() },
 	handler: async (ctx, { gameId, handNo }) => {
@@ -100,7 +97,6 @@ export const nextHand = internalMutation({
 	}
 });
 
-/** One self-rescheduling check per game: end it after two hours without a game action. */
 export const idleCheck = internalMutation({
 	args: { gameId: v.id('games') },
 	handler: async (ctx, { gameId }) => {
@@ -118,7 +114,6 @@ export const idleCheck = internalMutation({
 	}
 });
 
-/** Daily safety net: end playing games idle for over two hours (a lost job). */
 export const endIdleGames = internalMutation({
 	args: {},
 	handler: async (ctx) => {

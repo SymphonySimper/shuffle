@@ -84,7 +84,6 @@
 		position: relative;
 		padding-left: 18px;
 	}
-	/* a little brass chip for a bullet */
 	li::before {
 		content: '';
 		position: absolute;
@@ -101,7 +100,6 @@
 		text-decoration: underline;
 		text-underline-offset: 3px;
 	}
-	/* selectable, so the address can be copied */
 	p,
 	li,
 	a {

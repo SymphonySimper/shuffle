@@ -1,4 +1,3 @@
-<!-- The ☰ sheet: votes, loan, sit out, rules, invite, leave. -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { api } from '#convex/_generated/api.js';
@@ -28,9 +27,7 @@
 		meId: string;
 		avatars: Map<string, string | null>;
 		canBorrow: boolean;
-		/** Opened from a seat: preselect that player for kick/skip. */
 		target?: string | null;
-		/** Before the game: only the creator's lock, invite-free (the code is on the felt), leave. */
 		inLobby?: boolean;
 		isCreator?: boolean;
 		onclose: () => void;
@@ -74,14 +71,11 @@
 			if (navigator.share)
 				await navigator.share({ title: 'Pull up a chair', text: `Table ${code}`, url });
 			else await navigator.clipboard.writeText(url);
-		} catch {
-			/* dismissed */
-		}
+		} catch {}
 		onclose();
 	}
 	async function leave() {
 		onclose();
-		// Leaving gives up your place at the table; the last one out closes it.
 		await call(api.rooms.leaveRoom, { roomId });
 		goto('/');
 	}

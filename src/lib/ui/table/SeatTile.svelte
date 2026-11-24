@@ -1,9 +1,6 @@
-<!-- An opponent around the rail: avatar, nameplate, and state shown as visual cues only. -->
 <script module lang="ts">
-	/** A player's last move this street, shown as a badge on their tile's top corner. */
 	export interface Move {
 		kind: 'check' | 'call' | 'bet' | 'raise' | 'allIn' | 'fold';
-		/** Their bet this street after the move. */
 		amount: number;
 	}
 </script>
@@ -44,7 +41,6 @@
 		allIn?: boolean;
 		winner?: boolean;
 		move?: Move | null;
-		/** Which side of the table they sit on (-1 left, 1 right): the badge goes on the inner corner. */
 		side?: -1 | 1;
 		onclick?: () => void;
 	} = $props();
@@ -139,7 +135,6 @@
 		z-index: 1;
 		border-radius: 26%;
 	}
-	/* last move: on the tile's top corner, the side facing the table */
 	.move {
 		position: absolute;
 		z-index: 2;
@@ -215,12 +210,10 @@
 	.away .frame {
 		filter: grayscale(1);
 	}
-	/* whoever is playing grows, so the table always shows whose turn it is */
 	.seat.acting {
 		z-index: 2;
 	}
 	.acting .tile {
-		/* grows upwards, so the name below stays put */
 		transform-origin: 50% 100%;
 		transform: scale(1.3);
 	}

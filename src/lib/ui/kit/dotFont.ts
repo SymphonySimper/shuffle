@@ -1,7 +1,3 @@
-/**
- * A 5 x 7 dot-matrix font, the kind the dealer TV's screen would have, for
- * table codes. Each glyph is seven rows of five bits, top to bottom.
- */
 const GLYPHS: Record<string, string> = {
 	'0': '01110 10001 10011 10101 11001 10001 01110',
 	'1': '00100 01100 00100 00100 00100 00100 01110',
@@ -45,7 +41,6 @@ const GLYPHS: Record<string, string> = {
 export const GLYPH_W = 5;
 export const GLYPH_H = 7;
 
-/** Every dot of a line of text (one blank column between characters), lit or not. */
 export function dots(text: string): { x: number; y: number; on: boolean }[] {
 	const out = [];
 	for (const [i, ch] of [...text].entries()) {

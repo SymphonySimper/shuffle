@@ -1,23 +1,12 @@
-<!-- The top of a page you came to from home: a back button and the page's title in capitals. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
 
-	let {
-		title,
-		href = '/',
-		children
-	}: {
-		title: string;
-		/** Where back goes. */
-		href?: string;
-		/** Anything for the right-hand end. */
-		children?: Snippet;
-	} = $props();
+	let { title, children }: { title: string; children?: Snippet } = $props();
 </script>
 
 <header>
-	<a {href} class="back" aria-label="Back"><Icon name="back" stroke={2.6} /></a>
+	<a href="/" class="back" aria-label="Back"><Icon name="back" stroke={2.6} /></a>
 	<h1>{title}</h1>
 	{@render children?.()}
 </header>

@@ -1,4 +1,3 @@
-<!-- A vote in progress: who it's about, the question, the ballots so far, the clock, and your yes/no. -->
 <script lang="ts">
 	import Icon from '../kit/Icon.svelte';
 	import { api } from '#convex/_generated/api.js';

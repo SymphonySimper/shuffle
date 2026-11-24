@@ -35,7 +35,6 @@ export function userMutation<A extends PropertyValidators, R>(
 	};
 }
 
-/** Queries return null for signed-out callers instead of throwing, so pages can render. */
 export function userQuery<A extends PropertyValidators, R>(
 	args: A,
 	handler: (ctx: QueryCtx, userId: Id<'users'>, a: ObjectType<A>) => Promise<R>

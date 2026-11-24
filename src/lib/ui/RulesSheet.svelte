@@ -1,4 +1,3 @@
-<!-- Rules in two tabs: the hand rankings, and a glanceable how-to-play. The tabs stay pinned. -->
 <script lang="ts">
 	import {
 		IDLE_END_MS,
@@ -39,7 +38,6 @@
 		</div>
 	{/snippet}
 
-	<!-- both tabs share one grid cell: the sheet is as tall as the taller one, so switching never resizes it -->
 	<div class="panes">
 		<div
 			class="pane"
@@ -283,7 +281,6 @@
 		font: 600 12px/1.3 var(--font-body);
 		color: rgba(255, 246, 230, 0.8);
 	}
-	/* a gold dot per point (the base styles remove list markers) */
 	li {
 		position: relative;
 		padding-left: 13px;

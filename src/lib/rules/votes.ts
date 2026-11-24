@@ -1,4 +1,3 @@
-/** Table votes, modelled on CS2's vote kick. Pure: the caller supplies time. */
 export type VoteType = 'kick' | 'skip' | 'end' | 'lock' | 'unlock';
 export type VoteStatus = 'open' | 'passed' | 'failed' | 'cancelled';
 
@@ -11,13 +10,11 @@ export interface Vote {
 	type: VoteType;
 	target: string | null;
 	caller: string;
-	/** Every seated player except the target, fixed when the vote opens. */
 	voters: string[];
 	yes: string[];
 	no: string[];
 	createdAt: number;
 	expiresAt: number;
-	/** For skip votes: the turn being skipped. */
 	turnNo: number | null;
 	status: VoteStatus;
 	closedAt: number | null;
@@ -104,14 +101,12 @@ export function castVote(vote: Vote, voter: string, yes: boolean): Vote | string
 	};
 }
 
-/** Decide a vote. Early pass: yes is more than half the voters. At expiry: yes beats no with at least two yes votes (one when the caller is the only voter). */
 export function outcome(vote: Vote, now: number): 'open' | 'passed' | 'failed' {
 	if (vote.status !== 'open') return vote.status === 'passed' ? 'passed' : 'failed';
 	const n = vote.voters.length;
 	const yes = vote.yes.length;
 	const no = vote.no.length;
 	if (yes * 2 > n) return 'passed';
-	// Fail early once even every undecided voter saying yes could not pass it at expiry.
 	const maxYes = n - no;
 	if (maxYes <= no || maxYes < Math.min(2, n)) return 'failed';
 	if (now >= vote.expiresAt) return yes > no && yes >= Math.min(2, n) ? 'passed' : 'failed';

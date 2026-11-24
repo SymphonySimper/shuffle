@@ -1,9 +1,3 @@
-<!--
-	The dealer's beam carrying chips across the felt: it grips the pile at
-	`pick`, the chip lifts, arcs over (with its shadow on the felt and a trail
-	of motes) and lands at `drop` with a little squash, then the beam lets go.
-	Stage coordinates; positioned on the flat overlay.
--->
 <script lang="ts">
 	import { gsap } from 'gsap';
 	import { onMount } from 'svelte';
@@ -22,12 +16,9 @@
 		ondone
 	}: {
 		dealer: Dealer;
-		/** Where the chips are, and where they go. */
 		pick: Pt;
 		drop: Pt;
-		/** Denomination shown (sets the chip colour). */
 		chip: number;
-		/** Milliseconds before the beam reaches for it. */
 		delay?: number;
 		onpick?: () => void;
 		ondrop?: () => void;
@@ -39,7 +30,6 @@
 	let shown = $state(false);
 
 	onMount(() => {
-		// x, y on the felt; h above it; squash
 		const p = { x: pick[0], y: pick[1], h: 0, sx: 1, sy: 1 };
 		const render = () => {
 			if (chipEl)

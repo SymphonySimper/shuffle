@@ -1,8 +1,3 @@
-/**
- * Effects quality: reduced motion or the manual toggle lowers it; a frame-time
- * sampler during effects steps it down (never up) when the 95th percentile
- * goes over 16.7 ms.
- */
 const KEY = 'shuffle:lowEffects';
 const read = () => {
 	try {
@@ -11,6 +6,8 @@ const read = () => {
 		return false;
 	}
 };
+
+const SLOW_FRAME_MS = 16.7 * 1.25;
 
 export const quality = $state({
 	low: read() || matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -21,14 +18,11 @@ export function setLowEffects(on: boolean) {
 	quality.low = on;
 	try {
 		localStorage.setItem(KEY, on ? '1' : '0');
-	} catch {
-		/* private mode */
-	}
+	} catch {}
 }
 
 let samples: number[] = [];
 let sampling = false;
-/** Sample frame times for `ms` while an effect plays. */
 export function sampleFrames(ms = 1_500) {
 	if (sampling || quality.low) return;
 	sampling = true;
@@ -43,7 +37,7 @@ export function sampleFrames(ms = 1_500) {
 			if (samples.length >= 60) {
 				const sorted = [...samples].sort((a, b) => a - b);
 				const p95 = sorted[Math.floor(sorted.length * 0.95)]!;
-				if (p95 > 16.7 * 1.25) {
+				if (p95 > SLOW_FRAME_MS) {
 					quality.low = true;
 					quality.auto = true;
 				}

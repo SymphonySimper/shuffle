@@ -1,8 +1,3 @@
-/**
- * The only place hidden information is filtered. The public view never holds
- * the deck or hole cards, except cards revealed at showdown. A seat view holds
- * only that player's own hole cards.
- */
 import type { Card } from '../cards';
 import { valueOf, type Chips } from '../chips';
 import { describeHolding } from '../evaluator';
@@ -22,11 +17,8 @@ export interface PublicPlayer {
 	inHand: boolean;
 	folded: boolean;
 	allIn: boolean;
-	/** Cards shown at showdown, else null. */
 	shown: Card[] | null;
-	/** Name of the shown hand, such as "Kings and nines". */
 	shownName: string | null;
-	/** The five cards that made the shown hand. */
 	shownBest: Card[] | null;
 }
 
@@ -53,7 +45,6 @@ export interface PublicView {
 export interface SeatView {
 	userId: string;
 	hole: Card[];
-	/** What the player holds right now, for the peek hint. Computed here, never in the browser. */
 	holding: string | null;
 	legal: LegalActions | null;
 	loan: { canBorrow: boolean; cap: number; debt: number; available: number };

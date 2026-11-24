@@ -1,45 +1,23 @@
-/**
- * The dealer: a floating walnut TV with a dot-matrix face, and the amber beam
- * it does all its work with. This object owns the TV's pose (written by GSAP
- * tweens, read every frame by Tv.svelte), the beams, the pixels of anything
- * it is taking back, and the sparks; BeamLayer.svelte draws those on one
- * canvas. Everything is in stage pixels (see geometry.ts).
- *
- * The table calls: show() for a face, look() to turn towards someone, grab()
- * / release() for a beam, dissolve() to crumble something into the screen,
- * puff() for a landing. Whatever a beam holds (its `hold` elements) is
- * engulfed in its light: an amber glow that grows and fades with the grip.
- * With low effects on there are no beams or particles; the TV still turns and
- * changes face.
- */
 import { gsap } from 'gsap';
 import { beam } from '#lib/client/sound.svelte.ts';
 import type { Face } from './faces';
 import type { Pt } from './geometry';
 
-/** The TV is drawn round this point; it leans about it. */
 export const TV_PIVOT: Pt = [206, 102];
-/** How far below the pivot the beam leaves the TV. */
 const EXIT = 32;
 
 export interface Beam {
 	target: Pt | (() => Pt);
-	/** 0..1: how far it has reached out. */
 	grow: number;
-	/** 0..1: how firmly it holds (the glow and ring round its end). */
 	grip: number;
 	power: number;
-	/** 1: motes flow out along it; -1: they flow back into the TV. */
 	flow: number;
 	halo: number;
 	seed: number;
-	/** The elements it is holding, which glow while it does. */
 	hold?: () => Iterable<Element | null | undefined>;
 }
-/** Things a beam can hold: elements, or a function giving them (asked every frame). */
 export type Held = Element | Element[] | (() => Iterable<Element | null | undefined>);
 
-/** The amber glow of something in the beam's grip, `e` 0..1. */
 function engulfed(e: number) {
 	const f = (n: number) => n.toFixed(2);
 	return (
@@ -86,7 +64,6 @@ const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
 
 export class Dealer {
 	face = $state<Face>('idle');
-	/** The TV's pose. */
 	readonly pose = {
 		bob: 0,
 		tilt: 0,
@@ -97,7 +74,6 @@ export class Dealer {
 		antR: 0,
 		flash: 0,
 		tip: 0,
-		/** Extra lift and turn for reactions (a hop when poked, a stretch when yawning). */
 		hop: 0,
 		spin: 0
 	};
@@ -108,14 +84,11 @@ export class Dealer {
 	private rings: Ring[] = [];
 	private frames = new Set<(dt: number) => void>();
 	private revert: gsap.core.Tween | null = null;
-	/** When each beam sound last played, so a burst of beams is one sound, not six. */
 	private heard = { reach: 0, absorb: 0 };
-	/** Elements glowing right now (their inline filter is ours). */
 	private lit = new Set<HTMLElement>();
 
 	constructor(private low: () => boolean) {}
 
-	/** Start the clock, the idle bob and the blinking. Returns a stop function. */
 	start() {
 		const tick = (_time: number, deltaMs: number) => {
 			const dt = Math.min(deltaMs, 50) / 1000;
@@ -153,33 +126,26 @@ export class Dealer {
 		};
 	}
 
-	/** Run `f` every frame (with the frame's seconds); returns an unsubscribe. */
 	onFrame(f: (dt: number) => void) {
 		this.frames.add(f);
 		return () => void this.frames.delete(f);
 	}
 
-	/** Low effects (or reduced motion): the TV holds still apart from turning. */
 	get calm() {
 		return this.low();
 	}
-	/** Anything for the canvas to draw? */
 	get busy() {
 		return (
 			this.beams.size > 0 || this.bits.length > 0 || this.sparks.length > 0 || this.rings.length > 0
 		);
 	}
 
-	// ---- face and pose ----------------------------------------------------------------
-
-	/** Show a face; with `seconds`, go back to idle after that long. */
 	show(face: Face, seconds = 0) {
 		this.revert?.kill();
 		this.revert = null;
 		this.face = face;
 		if (seconds) this.revert = gsap.delayedCall(seconds, () => (this.face = 'idle'));
 	}
-	/** Lean towards stage x, and look that way if the face is a plain one. */
 	look(x: number) {
 		gsap.to(this.pose, {
 			tilt: clamp((x - TV_PIVOT[0]) / 11, -10, 10),
@@ -191,13 +157,8 @@ export class Dealer {
 		if (['idle', 'left', 'right', 'down', 'blink'].includes(this.face) && !this.revert)
 			this.face = x < TV_PIVOT[0] - 50 ? 'left' : x > TV_PIVOT[0] + 50 ? 'right' : 'down';
 	}
-	// ---- waiting and being poked -----------------------------------------------------------
 
 	private dozing: gsap.core.Timeline | null = null;
-	/**
-	 * Someone is taking their time: the screen becomes a clock whose hand ticks
-	 * round, and every so often the TV stretches and yawns. Off goes back to idle.
-	 */
 	doze(on: boolean) {
 		this.wantDoze = on;
 		this.dozeNow(on);
@@ -213,8 +174,6 @@ export class Dealer {
 			return;
 		}
 		const calm = this.low();
-		// Now and then, not all the time: the clock's hand goes round once, then it
-		// rests for a good while, yawns once, rests again, and starts over.
 		const tl = gsap.timeline({ repeat: -1 });
 		for (let i = 0; i < 4; i++) tl.call(() => void (this.face = `clock${i}` as Face), [], '+=0.8');
 		tl.call(() => void (this.face = 'idle'), [], '+=0.8');
@@ -229,7 +188,6 @@ export class Dealer {
 		tl.to({}, { duration: 14 });
 		this.dozing = tl;
 	}
-	/** Tapped: it jumps, and pulls a face (unimpressed, a grin or heart eyes; woken up, just unimpressed). */
 	poke() {
 		const wasDozing = !!this.dozing;
 		this.dozeNow(false);
@@ -253,12 +211,10 @@ export class Dealer {
 		for (let i = 0; i < 6; i++) this.spark([x + rnd(-30, 30), y - rnd(10, 60)]);
 	}
 
-	/** Back to the middle, idle face. */
 	rest() {
 		this.look(TV_PIVOT[0]);
 		if (!this.revert) this.face = 'idle';
 	}
-	/** A little recoil: the TV squashes and its antennas twang. */
 	kick(power = 1) {
 		if (this.low()) return;
 		gsap.fromTo(
@@ -277,7 +233,6 @@ export class Dealer {
 			{ antR: 0, duration: 1.1, ease: 'elastic.out(1.4,.2)' }
 		);
 	}
-	/** Where the beam leaves the TV, following its lean and bob. */
 	source(): Pt {
 		const a = (this.pose.tilt * Math.PI) / 180;
 		return [
@@ -286,9 +241,6 @@ export class Dealer {
 		];
 	}
 
-	// ---- the beam ------------------------------------------------------------------------
-
-	/** Reach out and hold `target` (a point, or a function for a moving one). */
 	grab(
 		target: Pt | (() => Pt),
 		opts: { halo?: number; flow?: number; power?: number; quiet?: boolean; hold?: Held } = {}
@@ -312,7 +264,6 @@ export class Dealer {
 		this.kick(0.6 * b.power);
 		return b;
 	}
-	/** Let go: the beam pulls back into the TV. */
 	release(b: Beam | null) {
 		if (!b || !this.beams.has(b)) return;
 		gsap.killTweensOf(b);
@@ -335,9 +286,6 @@ export class Dealer {
 		beam(kind, { volume });
 	}
 
-	// ---- particles -------------------------------------------------------------------------
-
-	/** Crumble a w x h thing at `at` into pixels that swirl up into the screen. */
 	dissolve(at: Pt, w: number, h: number, colors: string[], n = 20): Promise<void> {
 		if (this.low()) return Promise.resolve();
 		return new Promise((done) => {
@@ -366,7 +314,6 @@ export class Dealer {
 				});
 		});
 	}
-	/** A soft ring and a few motes where something lands. */
 	puff(at: Pt, w: number) {
 		if (this.low()) return;
 		this.rings.push({ x: at[0], y: at[1], w, t: 0 });
@@ -383,7 +330,6 @@ export class Dealer {
 			});
 		}
 	}
-	/** One glowing mote at a point (trails behind things in flight). */
 	spark(at: Pt) {
 		if (this.low()) return;
 		this.sparks.push({
@@ -397,7 +343,6 @@ export class Dealer {
 		});
 	}
 
-	/** Light up whatever the beams hold, as firmly as they hold it; put out the rest. */
 	private engulf() {
 		if (!this.lit.size && ![...this.beams].some((b) => b.hold)) return;
 		const now = new Map<HTMLElement, number>();
@@ -431,8 +376,6 @@ export class Dealer {
 		}
 		this.bits = this.bits.filter((b) => b.t < b.wait + 0.2 + b.dur);
 	}
-
-	// ---- drawing (called by BeamLayer) --------------------------------------------------------
 
 	private mote: HTMLCanvasElement | null = null;
 	private moteSprite() {
@@ -484,7 +427,6 @@ export class Dealer {
 				x = b.x + b.jx * k;
 				y = b.y + b.jy * k;
 			} else {
-				// swirl along a curve that bows out to one side, into the screen
 				const k = ease2in(Math.min(1, (b.t - b.wait - 0.2) / b.dur));
 				const p0: Pt = [b.x + b.jx, b.y + b.jy];
 				const p2: Pt = [S0[0], S0[1] - 10];
@@ -534,7 +476,6 @@ export class Dealer {
 		ribbon(ctx, pts, ws, 1.6, 1, 'rgba(255,182,50,0.22)');
 		ribbon(ctx, pts, ws, 1, 0, 'rgba(255,196,77,0.7)');
 		ribbon(ctx, pts, ws, 0.32, 0, 'rgba(255,246,216,0.9)');
-		// the grip: a soft pool and a turning ring round whatever it holds
 		const g = b.grip;
 		if (g > 0.02) {
 			ctx.save();
@@ -558,7 +499,6 @@ export class Dealer {
 			ctx.stroke();
 			ctx.setLineDash([]);
 		}
-		// motes riding the stream
 		for (let i = 0; i < 9; i++) {
 			const u = (((t * 0.9 * b.flow + i / 9) % 1) + 1) % 1;
 			if (u > b.grow) continue;
@@ -573,7 +513,6 @@ export class Dealer {
 	}
 }
 
-/** Fill a ribbon along `pts` with half-widths `ws * scale + add`, rounded at its tip. */
 function ribbon(
 	ctx: CanvasRenderingContext2D,
 	pts: Pt[],

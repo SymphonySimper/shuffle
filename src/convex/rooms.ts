@@ -27,7 +27,6 @@ const create_ = userMutation(
 	{
 		settings: vSettings,
 		locked: v.boolean(),
-		/** The player said yes to leaving the table they are at. */
 		leaveOthers: v.optional(v.boolean()),
 		clientBuild: v.number()
 	},
@@ -86,7 +85,6 @@ export const storeSeed = internalMutation({
 			.query('roomSecrets')
 			.withIndex('by_room', (q) => q.eq('roomId', roomId))
 			.unique();
-		// The room may have closed while the seed was being drawn.
 		if (existing || !(await ctx.db.get(roomId))) return;
 		await ctx.db.insert('roomSecrets', { roomId, seed });
 		await ctx.db.patch(roomId, { seedReady: true });
@@ -114,7 +112,6 @@ const join_ = userMutation(
 				.query('rooms')
 				.withIndex('by_code', (q) => q.eq('code', code))
 				.first()) ?? fail('ROOM_NOT_FOUND');
-		// Existing members always get back in, even when the room is locked.
 		await ensureSeed(ctx, room);
 		const existing = await getMember(ctx, room._id, userId);
 		if (existing) return { roomId: room._id, code };
@@ -254,10 +251,6 @@ const leaveSeat_ = userMutation(
 export const standUp = leaveSeat_.pub;
 export const standUpAsUser = leaveSeat_.asUser;
 
-/**
- * Take a member out of a room. The last one out closes it: a running game
- * ends first, so its results are kept.
- */
 async function removeMember(
 	ctx: MutationCtx,
 	room: Doc<'rooms'>,
@@ -276,11 +269,6 @@ async function removeMember(
 	await deleteRoom(ctx, room._id);
 }
 
-/**
- * One table at a time: leave every room but `keep`. Nobody is moved without
- * saying so: unless `confirmed`, being at another table fails with
- * IN_ANOTHER_TABLE and that table's code, so the client can ask first.
- */
 async function leaveOtherRooms(
 	ctx: MutationCtx,
 	userId: Id<'users'>,
@@ -307,7 +295,6 @@ async function leaveOtherRooms(
 		throw new ConvexError({
 			code: 'IN_ANOTHER_TABLE',
 			table: current.room.code,
-			/** Seated in a game still running there: leaving folds and stands them up. */
 			playing: current.room.status === 'playing' && current.member.seat !== null
 		});
 	for (const { room, member } of leaving) await removeMember(ctx, room, member, now);

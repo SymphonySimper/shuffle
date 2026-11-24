@@ -1,4 +1,3 @@
-<!-- A bottom sheet over a dimmed screen. Tap outside or the close button to dismiss. -->
 <script lang="ts">
 	import { fadeIn, fadeOut, slideDown, slideUp } from '../motion';
 	import type { Snippet } from 'svelte';
@@ -10,7 +9,6 @@
 	}: {
 		title?: string;
 		onclose: () => void;
-		/** Stays pinned under the title while the body scrolls (tabs, filters). */
 		toolbar?: Snippet;
 		children: Snippet;
 	} = $props();

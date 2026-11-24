@@ -23,7 +23,6 @@ describe('deriveDeck', () => {
 	it('spreads the top card roughly evenly', () => {
 		const counts = new Array(52).fill(0);
 		for (let h = 0; h < 5200; h++) counts[deriveDeck(SEED, 1, h)[0]!]++;
-		// Expect 100 per card; allow wide bounds.
 		expect(Math.min(...counts)).toBeGreaterThan(55);
 		expect(Math.max(...counts)).toBeLessThan(150);
 	});

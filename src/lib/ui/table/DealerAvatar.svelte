@@ -1,14 +1,8 @@
-<!--
-	The dealer's avatar: a close-up of the TV's screen (walnut rim, brass bezel,
-	glass) showing one of its dot-matrix faces. No white outline, unlike the
-	players' tiles: he is not a player.
--->
 <script lang="ts">
 	import { FACE_H, FACE_W, litDots, type Face } from './faces';
 
 	let { face = 'idle', size = 34 }: { face?: Face; size?: number } = $props();
 
-	// Unique gradient ids, so several avatars on one page never share them.
 	const id = $props.id();
 	const P = 3.4;
 	const at = (x: number, y: number) => [32 - 7 * P + x * P, 33 - 4 * P + y * P] as const;

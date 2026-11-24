@@ -1,8 +1,3 @@
-/**
- * Convex Auth 2.x in a static Svelte app: an AuthClient in SPA mode holds the
- * tokens in localStorage and hands Convex an access token. Google sign-in goes
- * to Google and comes back to the page it started on with a one-time code.
- */
 import { AuthClient, defaultStorage } from '@convex-dev/auth/browser';
 import { ConvexHttpClient, type ConvexClient } from 'convex/browser';
 import { api } from '#convex/_generated/api.js';
@@ -40,7 +35,6 @@ export function createAuth(convex: ConvexClient, url: string) {
 		state.isAuthenticated = snap.isAuthenticated;
 	};
 	client.subscribe(sync);
-	// Going back from Google restores this page from the back-forward cache.
 	addEventListener('pageshow', (e) => {
 		if (e.persisted) state.starting = false;
 	});
@@ -91,13 +85,11 @@ export function createAuth(convex: ConvexClient, url: string) {
 		get error() {
 			return state.error;
 		},
-		/** True from the click until the browser leaves for Google. */
 		get starting() {
 			return state.starting;
 		},
 		ready,
 		fetchAccessToken: client.fetchAccessToken,
-		/** A second flow would overwrite the first one's state, so only one may start. */
 		async signInWithGoogle() {
 			if (state.starting) return;
 			state.starting = true;
@@ -115,7 +107,6 @@ export function createAuth(convex: ConvexClient, url: string) {
 			}
 		},
 		signOut: () => client.signOut(),
-		/** Dev builds against a local backend only (the server refuses otherwise). */
 		devLoginEnabled: import.meta.env.DEV && /^https?:\/\/(127\.0\.0\.1|localhost)/.test(url),
 		async devSignIn(name: string) {
 			state.error = null;

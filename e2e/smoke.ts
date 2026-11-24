@@ -1,10 +1,3 @@
-/**
- * Headless smoke test against a local dev stack (`just dev-local`).
- * Three phone-sized players sign in with the dev login, open a table,
- * get ready and play until a hand finishes. Fails on any page error.
- *
- *   BASE_URL=http://localhost:5173 CHROMIUM=$(which chromium) node e2e/smoke.ts
- */
 import { mkdirSync } from 'node:fs';
 import { chromium, type Page } from 'playwright-core';
 
@@ -15,7 +8,6 @@ mkdirSync(SHOTS, { recursive: true });
 
 const errors: string[] = [];
 const browser = await chromium.launch({ executablePath, headless: true });
-// Roughly a Moto G52 in CSS pixels.
 const phone = {
 	viewport: { width: 412, height: 915 },
 	deviceScaleFactor: 2.6,
@@ -28,7 +20,6 @@ async function player(name: string): Promise<Page> {
 	const page = await ctx.newPage();
 	page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
 	page.on('console', (m) => {
-		// Failed requests are reported with their URL below instead.
 		if (m.type() === 'error' && !m.text().startsWith('Failed to load resource'))
 			errors.push(`${name}: ${m.text()}`);
 	});
@@ -79,7 +70,6 @@ try {
 	await alice.waitForTimeout(2_500);
 	await alice.screenshot({ path: `${SHOTS}/2-table.png` });
 
-	// Hold to peek: the hand name shows in the dock while held.
 	const zone = alice.getByRole('button', { name: 'Hold to see your cards' });
 	const box = (await zone.boundingBox())!;
 	await alice.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -88,7 +78,6 @@ try {
 	await alice.screenshot({ path: `${SHOTS}/3-peek.png` });
 	await alice.mouse.up();
 
-	// Play: whoever's turn it is checks or calls; the first mover throws a chip to try the tray.
 	let usedTray = false;
 	const deadline = Date.now() + 60_000;
 	while (Date.now() < deadline) {
@@ -130,7 +119,6 @@ try {
 	await alice.getByRole('button', { name: 'How to play' }).click();
 	await alice.screenshot({ path: `${SHOTS}/7-rules.png` });
 
-	// Regression: an expired access token on reload must refresh, not hang on "Shuffling…".
 	await alice.evaluate(() => {
 		const k = Object.keys(localStorage).find((x) => x.startsWith('__convexAuthJWT'))!;
 		const [h, body, sig] = localStorage.getItem(k)!.split('.');

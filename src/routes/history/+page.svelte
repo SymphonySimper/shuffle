@@ -1,4 +1,3 @@
-<!-- Every game you have finished, newest first, grouped by day. -->
 <script lang="ts">
 	import TopBar from '#lib/ui/kit/TopBar.svelte';
 	import { useAuth, useQuery } from 'convex-svelte';

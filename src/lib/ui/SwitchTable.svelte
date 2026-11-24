@@ -1,4 +1,3 @@
-<!-- Asks before moving you: one table at a time, so starting or joining another leaves this one. -->
 <script lang="ts">
 	import CodeSign from './kit/CodeSign.svelte';
 	import Sheet from './kit/Sheet.svelte';
@@ -11,11 +10,8 @@
 		onconfirm,
 		onclose
 	}: {
-		/** The code of the table you are at now. */
 		from: string;
-		/** Seated in a game still running there. */
 		playing: boolean;
-		/** What the yes button does: "OPEN THIS ONE", "JOIN THIS ONE". */
 		action: string;
 		busy?: boolean;
 		onconfirm: () => void;
@@ -34,7 +30,11 @@
 		{/if}
 	</p>
 	<div class="buttons">
-		<button class={[playing ? 'btn-red' : 'btn-brass', 'yes']} disabled={busy} onclick={onconfirm}>
+		<button
+			class={[playing ? 'btn-red' : 'btn-brass', 'btn-long']}
+			disabled={busy}
+			onclick={onconfirm}
+		>
 			{busy ? 'MOVING…' : `LEAVE ${from} & ${action}`}
 		</button>
 		<a class="btn-ghost" href={`/t/${from}`}>BACK TO {from}</a>
@@ -61,10 +61,5 @@
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
-	}
-	/* the label names both tables, so it runs a size smaller than other big buttons */
-	.yes {
-		font-size: 20px;
-		letter-spacing: 0.8px;
 	}
 </style>

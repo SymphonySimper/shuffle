@@ -1,4 +1,3 @@
-<!-- A player's square tile: their Google photo, or their initial on a colour picked from their id. -->
 <script lang="ts">
 	let {
 		name,

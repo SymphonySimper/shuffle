@@ -1,23 +1,10 @@
-<!--
-	A player's two dealt cards going from the felt into their hand: they sit a
-	moment, lift, swing over to the player in an arc and fan out. The dealer's
-	beam holds them on the way, reading where they are every frame so it never
-	lags. With `toss`, the reverse: a folded hand is thrown back onto the felt
-	and fades (the beam takes it from there, see Table's muck()).
-
-	Draw it under the seat tiles so the cards slip behind the player's tile.
-	Positions are stage px from `anchor`; each card is placed by its bottom
-	centre (see HeldCard in geometry.ts).
--->
 <script module lang="ts">
 	import type { HeldCard } from './geometry';
 
-	/** A card lying on the felt, as seen on screen: squashed by the tilt (sy < sx). */
 	export interface Lying extends HeldCard {
 		sx: number;
 		sy: number;
 	}
-	/** When, as a fraction of the pickup, the pair has landed, been lifted, carried and fanned. */
 	export const PICK_PATH = { landed: 0.24, gripped: 0.32, arrived: 0.78, fanned: 0.9 };
 </script>
 
@@ -40,16 +27,12 @@
 		ondone
 	}: {
 		anchor: Pt;
-		/** The pair on the felt. */
 		from: [Lying, Lying];
-		/** The pair in hand. */
 		to: [HeldCard, HeldCard];
-		/** Width of a held card. */
 		w: number;
 		delay?: number;
 		duration?: number;
 		toss?: boolean;
-		/** Holds the pair with its beam on the way (not for a toss). */
 		dealer?: Dealer;
 		ondone?: () => void;
 	} = $props();
@@ -71,12 +54,10 @@
 	const settle = gsap.parseEase('back.out(2.2)');
 	const fall = gsap.parseEase('power2.in');
 
-	/** Where card i is at time t (0..1 of the whole pickup). */
 	function poseAt(i: 0 | 1, t: number): Pose {
 		const start: Pose = { ...from[i], o: 1 };
 		const end: Pose = { ...to[i], sx: 1, sy: 1, o: 1 };
 		if (toss) {
-			// up out of the hand, then down onto the felt, fading
 			const up: Pose = { ...end, y: end.y - 10, rot: end.rot + (i ? 8 : -8) };
 			if (t < 0.3) return mix(end, up, lift(t / 0.3));
 			const k = fall(seg(t, 0.3, 1));
@@ -97,7 +78,6 @@
 		if (t < T.landed) return start;
 		if (t < T.gripped) return mix(start, lifted, lift(seg(t, T.landed, T.gripped)));
 		if (t < T.arrived) {
-			// an arc: up and over, bowing away from the table's middle
 			const k = swing(seg(t, T.gripped, T.arrived));
 			const p = mix(lifted, carried, k);
 			const d = Math.hypot(carried.x - lifted.x, carried.y - lifted.y);
@@ -117,7 +97,6 @@
 		el.style.transform = `translate(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px) rotate(${p.rot.toFixed(2)}deg) scale(${p.sx.toFixed(4)}, ${p.sy.toFixed(4)})`;
 		el.style.opacity = p.o.toFixed(3);
 	};
-	/** The middle of the pair right now, in stage px (where the beam holds it). */
 	function middle(): Pt {
 		const c = ([0, 1] as const).map((i) => {
 			const p = poseAt(i, st.t);

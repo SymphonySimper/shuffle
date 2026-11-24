@@ -35,8 +35,6 @@ input {
 	touch-action: manipulation;
 }
 
-/* it's a game, not a page: nothing gets selected or pops a callout, however it's
-   pressed (typing in a box still works) */
 * {
 	-webkit-user-select: none;
 	user-select: none;
@@ -48,7 +46,6 @@ textarea {
 	user-select: text;
 }
 
-/* thin, themed scrollbars everywhere (sheets, lobby, long pages) */
 html {
 	color-scheme: dark;
 }
@@ -68,11 +65,6 @@ html {
 	border-radius: 3px;
 }
 
-/* The app's big buttons, one definition for every screen (see "The look" in
-   AGENTS.md): chunky type, a solid lip under them, and they press
-   down. brass = the main action, ghost = the way out, white = Google, red = leave,
-   green = done (you're ready).
-   Action labels are in capitals. */
 @utility btn-brass {
 	display: flex;
 	align-items: center;
@@ -105,7 +97,6 @@ html {
 @utility btn-ghost {
 	@apply btn-brass;
 	color: #fff;
-	/* see-through, so it sits as well on a sheet as on the lounge */
 	background: rgba(255, 255, 255, 0.1);
 	--lip: rgba(0, 0, 0, 0.35);
 	box-shadow: 0 6px 0 var(--lip);
@@ -124,12 +115,15 @@ html {
 	background: linear-gradient(#ff5a6a, #d0213a);
 	--lip: #7d1020;
 }
-/* done: you're ready */
 @utility btn-green {
 	@apply btn-brass;
 	color: #fff;
 	background: linear-gradient(#3fd68a, #159a5a);
 	--lip: #0c5a33;
+}
+@utility btn-long {
+	font-size: 20px;
+	letter-spacing: 0.8px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -146,7 +140,6 @@ html {
 	display: none;
 }
 
-/* the lounge behind the table: plum with soft rays */
 .lounge {
 	background: radial-gradient(
 		ellipse 80% 55% at 50% 42%,
@@ -172,8 +165,6 @@ html {
 	mask: radial-gradient(circle at 50% 42%, transparent 18%, #000 40%, transparent 85%);
 }
 
-/* Page changes (see lib/client/transition.svelte.ts): the old screen fades
-   back, the new one settles in, and the table felt glides between them. */
 ::view-transition-old(root) {
 	animation: 160ms ease-in both vt-out;
 }

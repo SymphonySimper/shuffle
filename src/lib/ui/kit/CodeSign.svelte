@@ -1,8 +1,3 @@
-<!--
-	A table code on a little walnut-framed LED sign: the same amber dot matrix as
-	the dealer TV's face. Sized by `size` (its font size; the sign is about 9.4
-	by 4.6 of those), so one design serves the game rows, home and the lobby.
--->
 <script lang="ts">
 	import { dots, GLYPH_H } from './dotFont';
 
@@ -12,12 +7,9 @@
 		vt = null,
 		dim = false
 	}: {
-		/** Null shows a dark screen (a table whose code we no longer know). */
 		code: string | null;
 		size?: number;
-		/** View-transition name, so the sign can glide between screens. */
 		vt?: string | null;
-		/** Lit dots at half strength, for placeholders. */
 		dim?: boolean;
 	} = $props();
 

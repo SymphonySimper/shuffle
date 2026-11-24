@@ -7,12 +7,10 @@ import { toast } from './toast.svelte';
 
 export const outdated = $state({ value: false });
 
-/** Run a mutation with the client build number; show friendly errors. Returns null on failure. */
 export async function call<M extends FunctionReference<'mutation'>>(
 	fn: M,
 	args: Omit<FunctionArgs<M>, 'clientBuild'>,
 	opts: {
-		/** Take over a failure instead of the usual toast; return true when handled. */
 		onError?: (code: string | null, data: Record<string, unknown>) => boolean;
 	} = {}
 ): Promise<FunctionReturnType<M> | null> {

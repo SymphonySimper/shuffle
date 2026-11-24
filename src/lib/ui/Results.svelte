@@ -1,10 +1,8 @@
-<!-- End of a game: everyone ranked by net, the dealer among them, with a podium for the top three. -->
 <script lang="ts" module>
 	export type ResultRow = {
 		userId: string;
 		name: string;
 		avatar: string | null;
-		/** Chips in front of them at the end. */
 		stack: number;
 		debt: number;
 		net: number;
@@ -20,9 +18,7 @@
 
 	let { players }: { players: ResultRow[] } = $props();
 
-	// Every chip a player is up came from someone: whatever is left over went to the dealer.
 	const dealerNet = $derived(-players.reduce((a, r) => a + r.net, 0));
-	// The dealer is ranked with everyone else (behind players he ties with).
 	type Entry = ResultRow & { dealer: boolean };
 	const rows: Entry[] = $derived(
 		[
@@ -38,13 +34,11 @@
 			}
 		].sort((a, b) => b.net - a.net || Number(a.dealer) - Number(b.dealer))
 	);
-	// His face says how the house did.
 	const dealerFace = $derived(dealerNet > 0 ? 'cash' : dealerNet < 0 ? 'cry' : 'idle');
 	const dealerNote = $derived(
 		dealerNet > 0 ? 'interest and odd chips' : dealerNet < 0 ? 'got stiffed on loans' : 'broke even'
 	);
 	const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
-	// Podium order on screen: 2nd, 1st, 3rd.
 	const podium = $derived(
 		[rows[1], rows[0], rows[2]]
 			.map((r, i) => (r ? { ...r, place: [2, 1, 3][i]! } : null))
@@ -57,7 +51,6 @@
 		<div class="step p{r.place}">
 			<div class="face">
 				{#if r.place === 1}
-					<!-- the winner: a slow sunburst behind, a crown floating just over their head -->
 					<span class="halo" aria-hidden="true"></span>
 					<span class="crown"><Crown size={50} /></span>
 					{#if !quality.low}
@@ -107,7 +100,6 @@
 		justify-content: center;
 		align-items: flex-end;
 		gap: 10px;
-		/* headroom for the winner's floating crown */
 		padding: 50px 0 0;
 	}
 	.step {
@@ -127,7 +119,6 @@
 		position: relative;
 		z-index: 2;
 	}
-	/* amber rays turning slowly behind the winner, fading out at the edges */
 	.halo {
 		position: absolute;
 		z-index: 0;
@@ -144,7 +135,6 @@
 		animation: spin 18s linear infinite;
 		pointer-events: none;
 	}
-	/* the crown floats over their head, its band just tucked behind the tile */
 	.crown {
 		position: absolute;
 		z-index: 1;

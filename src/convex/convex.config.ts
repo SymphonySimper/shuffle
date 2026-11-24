@@ -22,8 +22,6 @@ app.use(authGoogle, {
 	}
 });
 
-// Dev-only sign-in (username + password). Its user callbacks refuse to run
-// unless DEV_LOGIN=1 is set and the deployment is a local backend.
 app.use(authPassword);
 app.use(authUsername);
 

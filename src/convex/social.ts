@@ -30,7 +30,6 @@ const emote_ = userMutation(
 );
 export const emote = emote_.pub;
 
-/** The last few emotes; the client shows only ones from the last few seconds. */
 const recent_ = userQuery({ roomId: v.id('rooms') }, async (ctx, userId, { roomId }) => {
 	if (!(await getMember(ctx, roomId, userId))) return [];
 	const rows = await ctx.db

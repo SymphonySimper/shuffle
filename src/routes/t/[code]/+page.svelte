@@ -24,18 +24,14 @@
 	import VoteBar from '#lib/ui/table/VoteBar.svelte';
 
 	const auth = getContext<Auth>('auth');
-	// Convex's view of auth: true only once the backend has accepted the token.
 	const convexAuth = useAuth();
 	const code = $derived(normalizeCode(page.params.code ?? ''));
-	// Coming from the home screen we already know the room, so its data starts
-	// loading at once; the join still runs (it is how a code gets you in).
 	let roomId = $state<Id<'rooms'> | null>(
 		(untrack(() => knownRooms.get(code)) as Id<'rooms'> | undefined) ?? null
 	);
 	let joinError = $state<string | null>(null);
 	let joined = false;
 
-	/** Set when you are at another table: we ask before leaving it. */
 	let switching = $state<{ from: string; playing: boolean } | null>(null);
 	let moving = $state(false);
 	async function join(leaveOthers = false) {
@@ -68,7 +64,6 @@
 	const mine = useQuery(api.games.mySeat, () => (roomId ? { roomId } : 'skip'));
 
 	const r = $derived(room.data && !room.data.error ? room.data : null);
-	// Let the page transition show us once there is a real screen to show.
 	$effect(() => {
 		if (
 			switching ||
@@ -85,7 +80,6 @@
 	const avatars = $derived(new Map((r?.members ?? []).map((m) => [m.userId as string, m.avatar])));
 	const names = $derived(new Map((r?.members ?? []).map((m) => [m.userId as string, m.name])));
 	let showRules = $state(false);
-	// Results pop up once when a game ends (remembered per game on this device).
 	const endedGame = $derived(view?.phase === 'ended' ? (table.data?.gameId ?? null) : null);
 	let resultsSeen = $state<string | null>(null);
 	const seenKey = (id: string) => `shuffle:results:${id}`;
@@ -102,9 +96,7 @@
 		resultsSeen = endedGame;
 		try {
 			localStorage.setItem(seenKey(endedGame), '1');
-		} catch {
-			/* private mode */
-		}
+		} catch {}
 	}
 	let rulesTab = $state<'hands' | 'rules'>('hands');
 	const openRules = (tab: 'hands' | 'rules' = 'rules') => {
@@ -118,7 +110,6 @@
 		showMenu = true;
 	};
 
-	// The lock moment plays when the lock flips while we are watching.
 	let lockSeen = $state<number | null>(null);
 	let lockKey = $state(0);
 	$effect(() => {
@@ -134,7 +125,6 @@
 {#if auth.isLoading || (auth.isAuthenticated && convexAuth.isLoading)}
 	<main class="lounge flex min-h-dvh"><Loading /></main>
 {:else if !auth.isAuthenticated}
-	<!-- an invite: the table's sign in the middle, signing in at the bottom (like home) -->
 	<main class="lounge min-h-dvh">
 		<div class="invite">
 			<div class="center">
@@ -267,8 +257,7 @@
 					onseat={(id) => openMenu(id)}
 				/>
 			{:else}
-				<!-- full screen width so the bottom bar's fade has no edges; content stays centred -->
-				<main class="bleed flex flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-4">
+				<main class="in-lounge flex flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-4">
 					<div class="mx-auto flex w-full max-w-md flex-1 flex-col gap-4">
 						<Lobby
 							roomId={r.room._id}
@@ -362,7 +351,7 @@
 		display: flex;
 		flex-direction: column;
 	}
-	.bleed {
+	.in-lounge {
 		width: 100vw;
 		margin-left: calc(50% - 50vw);
 	}

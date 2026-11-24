@@ -1,8 +1,3 @@
-<!--
-	A playing card. Face up when `card` is a number, face down when null.
-	With `u`/`v` it is placed on the felt (inside the tilted plane); without,
-	it fills its parent (used for your own two cards).
--->
 <script lang="ts">
 	import { gsap } from 'gsap';
 	import { onMount } from 'svelte';
@@ -28,11 +23,8 @@
 		rot?: number;
 		win?: boolean;
 		lose?: boolean;
-		/** Come in when it appears, after this many ms (board cards): slide out face down, flip over. */
 		enter?: number;
-		/** Where it slides in from, relative to where it lies (table px). */
 		from?: [number, number];
-		/** A name to find it by (`data-tag`), e.g. for the beam to light it up. */
 		tag?: string;
 	} = $props();
 
@@ -50,7 +42,6 @@
 	const placed = $derived(u !== undefined && v !== undefined);
 
 	let el = $state<HTMLElement>();
-	/** Still face down on its way in. */
 	let down = $state(false);
 	onMount(() => {
 		if (enter === undefined || !placed || !el || quality.low) return;
@@ -60,8 +51,6 @@
 		const tl = gsap.timeline({ delay: enter / 1000 });
 		tl.set(el, { autoAlpha: 1 })
 			.to(el, { x: 0, y: 0, rotation: rot, duration: 0.26, ease: 'power3.out' })
-			// turn over: squash to its edge, swap faces, spring open. (A real rotateY
-			// would dip half the card through the tilted felt, which slices it.)
 			.to(el, { scaleX: 0, scaleY: 1.08, z: 6, duration: 0.12, ease: 'power2.in' })
 			.call(() => void (down = false))
 			.to(el, { scaleX: 1, scaleY: 1, duration: 0.3, ease: 'back.out(2)' })

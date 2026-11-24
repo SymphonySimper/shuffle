@@ -1,8 +1,3 @@
-<!--
-	Flames licking up around a 54 px avatar (the all-in player). Blobs rise and
-	shrink; blur merges them and contrast sharpens the edges into tongues.
-	Golden-ratio sequences keep the loop from visibly repeating.
--->
 <script lang="ts">
 	const fr = (x: number) => x - Math.floor(x);
 	interface Blob {

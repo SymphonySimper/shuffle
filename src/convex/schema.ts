@@ -31,7 +31,6 @@ export const vVote = v.object({
 	),
 	closedAt: v.union(v.number(), v.null())
 });
-/** Events of one commit, numbered so clients can replay what they missed. */
 export const vCommit = v.object({ no: v.number(), at: v.number(), events: v.array(v.any()) });
 
 export default defineSchema({
@@ -39,7 +38,6 @@ export default defineSchema({
 		name: v.string(),
 		avatar: v.optional(v.string()),
 		email: v.optional(v.string()),
-		/** Sum of game nets, in starting stacks, for the future leaderboard. */
 		lifetimeNet: v.number(),
 		joinAttempts: v.array(v.number())
 	}),
@@ -55,7 +53,6 @@ export default defineSchema({
 		seedReady: v.boolean(),
 		vote: v.union(vVote, v.null()),
 		recentVotes: v.array(vVote),
-		/** Bumped on lock changes so clients can play the bouncers. */
 		lockChangedAt: v.number(),
 		lastActivityAt: v.number()
 	})
@@ -63,7 +60,6 @@ export default defineSchema({
 		.index('by_activity', ['lastActivityAt'])
 		.index('by_status_activity', ['status', 'lastActivityAt']),
 
-	/** Server-only: the room's shuffle seed. Never returned by a public function. */
 	roomSecrets: defineTable({ roomId: v.id('rooms'), seed: v.string() }).index('by_room', [
 		'roomId'
 	]),
@@ -75,7 +71,6 @@ export default defineSchema({
 		avatar: v.optional(v.string()),
 		seat: v.union(v.number(), v.null()),
 		ready: v.boolean(),
-		/** Game number this member was kicked from; they cannot sit until it ends. */
 		kickedFromGame: v.union(v.number(), v.null()),
 		lastEmoteAt: v.number()
 	})
@@ -83,7 +78,6 @@ export default defineSchema({
 		.index('by_room_user', ['roomId', 'userId'])
 		.index('by_user', ['userId']),
 
-	/** Server-only: the full engine state, including the deck and every hand. */
 	games: defineTable({
 		roomId: v.id('rooms'),
 		gameNo: v.number(),
@@ -117,7 +111,6 @@ export default defineSchema({
 	results: defineTable({
 		roomId: v.id('rooms'),
 		gameId: v.id('games'),
-		/** Null for the dealer's row. */
 		userId: v.union(v.id('users'), v.null()),
 		name: v.string(),
 		finalStack: v.number(),
@@ -126,7 +119,6 @@ export default defineSchema({
 		net: v.number(),
 		netStacks: v.number(),
 		endedAt: v.number(),
-		/** The table's code, kept for history after the room is deleted. */
 		code: v.optional(v.string())
 	})
 		.index('by_user', ['userId'])

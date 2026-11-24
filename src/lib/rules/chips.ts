@@ -1,7 +1,3 @@
-/**
- * The chip bank. The poker rules work in amounts; this module decides which
- * physical chips move. Chip counts are a tuple indexed like DENOMS.
- */
 export const DENOMS = [5, 10, 25, 50] as const;
 export const SMALLEST = 5;
 export type Chips = [number, number, number, number];
@@ -22,7 +18,6 @@ export const isSubset = (part: Chips, of: Chips): boolean =>
 export const isValidAmount = (amount: number): boolean =>
 	Number.isInteger(amount) && amount >= 0 && amount % SMALLEST === 0;
 
-/** Fewest chips worth exactly `amount`, from the dealer's unlimited tray. */
 export function fromAmount(amount: number): Chips {
 	if (!isValidAmount(amount)) throw new Error(`amount ${amount} is not a multiple of ${SMALLEST}`);
 	const out = noChips();
@@ -34,17 +29,11 @@ export function fromAmount(amount: number): Chips {
 	return out;
 }
 
-/**
- * Chips to pay `amount` from a limited stack: an exact combination with the
- * fewest chips if one exists, otherwise the smallest overpay (fewest chips on
- * ties). Returns null if the stack is worth less than `amount`.
- */
 export function choosePayment(stack: Chips, amount: number): Chips | null {
 	const total = valueOf(stack);
 	if (amount > total) return null;
 	if (amount === 0) return noChips();
 	const units = total / SMALLEST;
-	// best[s] = fewest chips reaching value s*5; pick[s] = the chips used.
 	const best = new Array<number>(units + 1).fill(Infinity);
 	const pick: (Chips | null)[] = new Array(units + 1).fill(null);
 	best[0] = 0;
@@ -55,7 +44,6 @@ export function choosePayment(stack: Chips, amount: number): Chips | null {
 			for (let s = units; s >= step; s--) {
 				const prev = s - step;
 				if (best[prev]! + 1 < best[s]! && pick[prev] && pick[prev]![d]! < stack[d]!) {
-					// Ensure we never use more chips of this denomination than the stack has.
 					best[s] = best[prev]! + 1;
 					const next = [...pick[prev]!] as Chips;
 					next[d]!++;
@@ -69,21 +57,12 @@ export function choosePayment(stack: Chips, amount: number): Chips | null {
 }
 
 export interface Payment {
-	/** Chips the payer hands over. */
 	tossed: Chips;
-	/** Change the dealer returns to the payer. */
 	change: Chips;
-	/** The payer's stack afterwards. */
 	stackAfter: Chips;
-	/** Chips that land in the destination, worth exactly the amount. */
 	received: Chips;
 }
 
-/**
- * Pay `amount` from `stack`. With `tossed` given (from the staging tray) those
- * exact chips are used; otherwise the chips are chosen. Returns null if the
- * payment is impossible (not enough chips, or tossed chips not in the stack).
- */
 export function pay(stack: Chips, amount: number, tossed?: Chips): Payment | null {
 	if (!isValidAmount(amount)) return null;
 	const chosen = tossed ?? choosePayment(stack, amount);
@@ -95,7 +74,6 @@ export function pay(stack: Chips, amount: number, tossed?: Chips): Payment | nul
 	return { tossed: chosen, change, stackAfter, received };
 }
 
-/** Take `amount` out of an inventory (a pot), breaking chips through the tray if needed. */
 export function takeFrom(inventory: Chips, amount: number): { given: Chips; remaining: Chips } {
 	if (amount > valueOf(inventory)) throw new Error('inventory too small');
 	const exact = choosePayment(inventory, amount);

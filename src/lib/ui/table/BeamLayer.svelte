@@ -1,9 +1,3 @@
-<!--
-	One canvas over the stage where the dealer's beams, the pixels of whatever
-	it takes back, and its sparks are drawn (see dealer.svelte.ts). It only
-	draws while there is something to draw, and is sized to the screen's real
-	pixels so it stays sharp however the stage is scaled.
--->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { Dealer } from './dealer.svelte';

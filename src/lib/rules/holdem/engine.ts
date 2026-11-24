@@ -1,7 +1,3 @@
-/**
- * The Hold'em rules as pure functions: state + input -> new state + events.
- * No randomness (the deck is an input), no clock (now is an input), no I/O.
- */
 import type { Card } from '../cards';
 import {
 	add,
@@ -41,9 +37,6 @@ import { BETTING_PHASES } from './types';
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const fail = <T>(code: string): Result<T> => ({ ok: false, code });
 const floorChip = (n: number): number => Math.floor(n / SMALLEST) * SMALLEST;
-
-// ---------------------------------------------------------------------------
-// Setup and seats
 
 export function createGame(
 	settings: Settings,
@@ -100,10 +93,6 @@ const findPlayer = (s: HoldemState, userId: string) => s.players.find((p) => p.u
 const seated = (s: HoldemState) =>
 	s.players.filter((p) => p.seat !== null).sort((a, b) => a.seat! - b.seat!);
 
-/**
- * Seat a user. A new user gets the starting stack; a user who left earlier in
- * this game gets their own stack and debt back. Kicked users cannot return.
- */
 export function sitDown(
 	state: HoldemState,
 	userId: string,
@@ -130,7 +119,6 @@ export function sitDown(
 	return { ok: true, value: s, events };
 }
 
-/** Leave (or be kicked): fold if in a hand, free the seat, keep the record. */
 export function leaveSeat(
 	state: HoldemState,
 	userId: string,
@@ -158,7 +146,6 @@ export function leaveSeat(
 	return { ok: true, value: s, events };
 }
 
-/** A passed skip vote: the target folds and sits out. Only valid for that exact turn. */
 export function forcedSkip(
 	state: HoldemState,
 	userId: string,
@@ -179,14 +166,10 @@ export function forcedSkip(
 	return { ok: true, value: s, events };
 }
 
-// ---------------------------------------------------------------------------
-// Starting a hand
-
 const canBeDealt = (p: Player) => p.seat !== null && p.status === 'active' && valueOf(p.stack) > 0;
 export const canStartHand = (s: HoldemState): boolean =>
 	s.phase === 'between' && s.players.filter(canBeDealt).length >= MIN_PLAYERS;
 
-/** Next seated player clockwise from `fromSeat` (exclusive) matching `pred`. */
 function nextFrom(s: HoldemState, fromSeat: number, pred: (p: Player) => boolean): Player | null {
 	const order = seated(s);
 	for (let i = 1; i <= MAX_SEATS; i++) {
@@ -209,9 +192,6 @@ function commit(
 	const payment = pay(p.stack, amount, tossed);
 	if (!payment) return false;
 	const over = valueOf(payment.change);
-	// Change comes out of the pot when it holds the right chips, like a real
-	// dealer's would, so the chips thrown in stay as thrown; otherwise the
-	// dealer swaps them from the tray.
 	const inPot = over > 0 ? choosePayment(s.pot, over) : null;
 	const fromPot = inPot !== null && valueOf(inPot) === over;
 	if (fromPot) {
@@ -260,7 +240,6 @@ export function startHand(state: HoldemState, deck: Card[], now: number): Result
 	const dealt = s.players.filter(canBeDealt).sort((a, b) => a.seat! - b.seat!);
 	for (const p of dealt) p.inHand = true;
 
-	// Interest on outstanding debt, accrued exactly and charged in 5-chip steps.
 	for (const p of dealt) {
 		if (p.debt <= 0) continue;
 		const room = p.borrowed - p.interestCharged;
@@ -281,13 +260,11 @@ export function startHand(state: HoldemState, deck: Card[], now: number): Result
 		}
 	}
 
-	// Button moves to the next dealt player.
 	const buttonP =
 		s.button === null ? dealt[0]! : (nextFrom(s, s.button, (p) => p.inHand) ?? dealt[0]!);
 	s.button = buttonP.seat!;
 	events.push({ t: 'hand', handNo: s.handNo, button: s.button, dealt: dealt.map((p) => p.userId) });
 
-	// Deal two cards each, starting left of the button.
 	const remaining = [...deck];
 	const order: Player[] = [];
 	let cur: Player | null = buttonP;
@@ -299,7 +276,6 @@ export function startHand(state: HoldemState, deck: Card[], now: number): Result
 	for (const p of order) events.push({ t: 'hole', cards: [...p.hole], only: p.userId });
 	s.deck = remaining;
 
-	// Antes: dead money, not part of the street bet.
 	const ante = s.settings.ante;
 	if (ante > 0)
 		for (const p of order) {
@@ -342,9 +318,6 @@ export function startHand(state: HoldemState, deck: Card[], now: number): Result
 	return { ok: true, value: s, events };
 }
 
-// ---------------------------------------------------------------------------
-// Betting
-
 const live = (s: HoldemState) => s.players.filter((p) => p.inHand && !p.folded);
 const canAct = (p: Player) => p.inHand && !p.folded && !p.allIn;
 const needsToAct = (s: HoldemState, p: Player) =>
@@ -362,9 +335,7 @@ export interface LegalActions {
 	toCall: number;
 	canBet: boolean;
 	canRaise: boolean;
-	/** Smallest legal bet or raise-to (capped at all-in). */
 	minTo: number;
-	/** Largest raise-to (all-in). */
 	maxTo: number;
 	stack: number;
 }
@@ -391,7 +362,6 @@ export function legalActions(s: HoldemState, userId: string): LegalActions | nul
 	};
 }
 
-/** Apply a player's intent. */
 export function act(
 	state: HoldemState,
 	userId: string,
@@ -432,7 +402,6 @@ export function act(
 					q.needsAction = true;
 					q.canRaise = true;
 				} else {
-					// A short all-in: players who already acted may only call or fold.
 					if (prevBet > 0 && !q.needsAction && q.streetBet === prevBet) q.canRaise = false;
 					q.needsAction = true;
 				}
@@ -471,7 +440,6 @@ export function act(
 		case 'allIn': {
 			const to = legal.maxTo;
 			if (to > s.currentBet && s.currentBet > 0 && !p.canRaise) {
-				// Cannot raise: all-in is only a call for the full stack if it does not exceed the bet.
 				return fail('ILLEGAL_ACTION');
 			}
 			err = putIn(to, 'allIn', clone(p.stack));
@@ -484,11 +452,6 @@ export function act(
 	return { ok: true, value: s, events };
 }
 
-/**
- * Move the game forward after something changed: next player, next street or
- * showdown. `fromSeat` is the seat that just acted, or null when the change did
- * not come from the player to act (then the current turn stays if still valid).
- */
 function advance(s: HoldemState, now: number, events: GameEvent[], fromSeat: number | null) {
 	if (!BETTING_PHASES.includes(s.phase)) return;
 	const stillIn = live(s);
@@ -506,10 +469,8 @@ function advance(s: HoldemState, now: number, events: GameEvent[], fromSeat: num
 			return;
 		}
 	}
-	// Street complete.
 	const actors = stillIn.filter((p) => !p.allIn);
 	if (s.phase === 'river' || actors.length <= 1) {
-		// Run out the board if players are all-in, then show down.
 		while (s.phase !== 'river') dealStreet(s, events);
 		finishHand(s, now, events);
 		return;
@@ -522,7 +483,7 @@ function advance(s: HoldemState, now: number, events: GameEvent[], fromSeat: num
 function dealStreet(s: HoldemState, events: GameEvent[]) {
 	const nextPhase: Record<string, Phase> = { preflop: 'flop', flop: 'turn', turn: 'river' };
 	const phase = nextPhase[s.phase]!;
-	s.deck.shift(); // burn
+	s.deck.shift();
 	const count = phase === 'flop' ? 3 : 1;
 	const cards = s.deck.splice(0, count);
 	s.board.push(...cards);
@@ -539,15 +500,11 @@ function dealStreet(s: HoldemState, events: GameEvent[]) {
 	events.push({ t: 'board', street: phase, cards });
 }
 
-// ---------------------------------------------------------------------------
-// Showdown and payout
-
 export interface SidePot {
 	amount: number;
 	eligible: string[];
 }
 
-/** Split contributions into a main pot and side pots. */
 export function buildPots(
 	contribs: { userId: string; amount: number; folded: boolean }[]
 ): SidePot[] {
@@ -638,7 +595,6 @@ function finishHand(s: HoldemState, now: number, events: GameEvent[]) {
 			category: v?.category ?? null,
 			uncontested: !contested
 		});
-		// Loan repayment: half the profit from this hand, rounded down to the chip.
 		const profit = amount - p.contributed;
 		if (p.debt > 0 && profit > 0) {
 			const repay = Math.min(p.debt, floorChip(profit / 2));
@@ -682,7 +638,6 @@ function finishHand(s: HoldemState, now: number, events: GameEvent[]) {
 		p.streetBet = 0;
 		p.needsAction = false;
 		p.canRaise = false;
-		// Folded and mucked hands are hidden from now on; revealed ones live in lastHand.
 		if (p.folded) p.hole = [];
 	}
 	s.lastHand = result;
@@ -691,9 +646,6 @@ function finishHand(s: HoldemState, now: number, events: GameEvent[]) {
 	setTurn(s, null, now);
 	events.push({ t: 'handEnd', handNo: s.handNo });
 }
-
-// ---------------------------------------------------------------------------
-// Between-hand intents
 
 function borrow(state: HoldemState, userId: string, amount: number): Result<HoldemState> {
 	if (state.phase !== 'between') return fail('LOAN_NOT_ALLOWED');
@@ -751,7 +703,6 @@ function show(state: HoldemState, userId: string): Result<HoldemState> {
 	};
 }
 
-/** Between hands: this player is done looking and would like the next hand now. */
 function skip(state: HoldemState, userId: string): Result<HoldemState> {
 	const p = findPlayer(state, userId);
 	if (state.phase !== 'between' || !state.lastHand || !p || p.status !== 'active')
@@ -762,7 +713,6 @@ function skip(state: HoldemState, userId: string): Result<HoldemState> {
 	return { ok: true, value: s, events: [] };
 }
 
-/** Everyone still playing has skipped the wait, so the next hand can be dealt now. */
 export function everyoneSkipped(s: HoldemState): boolean {
 	const skipped = s.lastHand?.skipped ?? [];
 	const active = s.players.filter((p) => p.status === 'active');
@@ -771,10 +721,6 @@ export function everyoneSkipped(s: HoldemState): boolean {
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Ending a game
-
-/** End the game. A hand in progress is cancelled and everyone gets back what they put in. */
 export function endGame(state: HoldemState, now: number): Result<HoldemState> {
 	if (state.phase === 'ended') return fail('GAME_NOT_RUNNING');
 	const s = clone(state);
@@ -835,7 +781,6 @@ export function results(s: HoldemState): GameResults {
 	};
 }
 
-/** Value conservation check used by tests: stacks + pot = issued + lent - repaid - pocketed. */
 export function conservationGap(s: HoldemState): number {
 	const onTable = s.players.reduce((a, p) => a + valueOf(p.stack), 0) + valueOf(s.pot);
 	return onTable - (s.dealer.issued + s.dealer.lent - s.dealer.repaid - s.dealer.pocketed);

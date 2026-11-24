@@ -1,7 +1,3 @@
-/**
- * Guards the look (see "The look" in AGENTS.md), so a screen can't be
- * left behind in an older style. Each rule names the shared piece to use instead.
- */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -14,7 +10,9 @@ const svelte = (dir: string): string[] =>
 		return statSync(p).isDirectory() ? svelte(p) : f.endsWith('.svelte') ? [p] : [];
 	});
 const all = [...svelte('src/routes'), ...svelte('src/lib/ui')];
-/** What a file draws: no script, style or comments. */
+const isBigBrassButton = (css: string) =>
+	css.includes('linear-gradient(#ffe066, #ffb21e)') &&
+	/(?:^|\s)height:\s*(?:[5-9]\d|\d{3,})px/.test(css);
 const markup = (f: string) =>
 	readFileSync(f, 'utf8')
 		.replace(/<script[\s\S]*?<\/script>/g, '')
@@ -28,8 +26,7 @@ describe('the look', () => {
 		const bad = offenders((_, m) =>
 			[...m.matchAll(/<main\b[^>]*>/g)]
 				.map((t) => t[0])
-				// .bleed is the room's lobby, which sits inside the room's own lounge
-				.filter((t) => !/class=["{][^>]*\b(lounge|bleed)\b/.test(t))
+				.filter((t) => !/class=["{][^>]*\blounge\b/.test(t))
 		);
 		expect(bad).toEqual([]);
 	});
@@ -53,23 +50,17 @@ describe('the look', () => {
 	});
 
 	it('big buttons come from the shared btn-* styles in layout.css, not page-made copies', () => {
-		// a page-made big button: one CSS rule with the brass gradient and a height of 50px or more
 		const bad = all
-			.filter((f) => !f.endsWith('Dock.svelte')) // the action bar's call/raise: two-line, sized by the bar
+			.filter((f) => !f.endsWith('Dock.svelte'))
 			.flatMap((f) =>
 				[...readFileSync(f, 'utf8').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-					.filter(
-						([, , body]) =>
-							body!.includes('linear-gradient(#ffe066, #ffb21e)') &&
-							/(?:^|\s)height:\s*(?:[5-9]\d|\d{3,})px/.test(body!)
-					)
+					.filter(([, , body]) => isBigBrassButton(body!))
 					.map(([, sel]) => `${f}: ${sel!.trim()}`)
 			);
 		expect(bad).toEqual([]);
 	});
 
 	it("a component's own class names are not Tailwind utilities (they would mix in its styles)", async () => {
-		// e.g. a timer called .ring picked up Tailwind's ring and grew a white square
 		const own = new Map<string, string[]>();
 		for (const f of all) {
 			const style = readFileSync(f, 'utf8').match(/<style[\s\S]*?<\/style>/)?.[0] ?? '';

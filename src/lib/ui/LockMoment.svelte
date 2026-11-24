@@ -1,8 +1,3 @@
-<!--
-	A short moment when the table is locked or unlocked: a chunky padlock pops
-	in, its shackle snaps shut (or springs open), and a ribbon says what
-	happened. About two seconds; tap to dismiss.
--->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { play } from '#lib/client/sound.svelte.ts';
@@ -10,7 +5,7 @@
 	let { locked }: { locked: boolean } = $props();
 	let gone = $state(false);
 	onMount(() => {
-		play(locked ? 'check' : 'tap', { volume: 0.8, delay: 380 });
+		play(locked ? 'check' : 'tap', { volume: 0.8, delayMs: 380 });
 		const t = setTimeout(() => (gone = true), 2100);
 		return () => clearTimeout(t);
 	});
@@ -26,7 +21,6 @@
 	>
 		<div class="badge">
 			<svg viewBox="0 0 120 140" aria-hidden="true">
-				<!-- shackle (animated) -->
 				<path
 					class="shackle"
 					d="M34 66 V44 a26 26 0 0 1 52 0 V66"
@@ -44,11 +38,9 @@
 					stroke-width="4"
 					stroke-linecap="round"
 				/>
-				<!-- body -->
 				<rect x="14" y="62" width="92" height="70" rx="18" class="lip" />
 				<rect x="14" y="58" width="92" height="68" rx="18" class="body" />
 				<rect x="22" y="64" width="76" height="14" rx="7" fill="#fff" opacity=".28" />
-				<!-- keyhole -->
 				<circle cx="60" cy="94" r="9" fill="#3a1d00" />
 				<path d="M55 96 h10 l-2 16 h-6 z" fill="#3a1d00" />
 			</svg>
@@ -104,7 +96,6 @@
 	.open .body {
 		fill: #3fd68a;
 	}
-	/* locking: the shackle starts raised and snaps down, then the lock jolts */
 	.locked .shackle {
 		animation: snap 0.22s cubic-bezier(0.6, 0, 0.9, 0.4) 0.36s backwards;
 	}
@@ -113,7 +104,6 @@
 			pop 0.38s cubic-bezier(0.2, 1.5, 0.4, 1),
 			jolt 0.3s ease-out 0.58s;
 	}
-	/* unlocking: the shackle springs up and stays up */
 	.open .shackle {
 		animation: spring 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) 0.36s forwards;
 	}

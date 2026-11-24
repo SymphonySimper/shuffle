@@ -1,7 +1,3 @@
-/**
- * The dealer's faces: 15 x 9 dot-matrix pictures shown on the TV's screen.
- * '#' is a lit dot.
- */
 export const FACE_W = 15;
 export const FACE_H = 9;
 
@@ -86,7 +82,6 @@ export const FACES = {
 		'.....#####.....',
 		''
 	),
-	// crying, T_T: two Ts whose stems run down as tears, and a wobbly mouth
 	cry: F(
 		'',
 		'.#####...#####.',
@@ -98,7 +93,6 @@ export const FACES = {
 		'...#.#...#.#...',
 		'...#.......#...'
 	),
-	// unimpressed, -_-: flat eyes, flat mouth and a bead of sweat
 	meh: F(
 		'.............#.',
 		'............###',
@@ -110,7 +104,6 @@ export const FACES = {
 		'.....#####.....',
 		''
 	),
-	// a long wait: a dot-matrix clock whose hand goes round, and a yawn
 	clock0: F(
 		'.....#####.....',
 		'....#.....#....',
@@ -184,7 +177,6 @@ export const FACES = {
 
 export type Face = keyof typeof FACES;
 
-/** Lit dots of a face as [column, row] pairs. */
 export function litDots(face: Face): [number, number][] {
 	const out: [number, number][] = [];
 	FACES[face].forEach((row, y) => [...row].forEach((c, x) => c === '#' && out.push([x, y])));

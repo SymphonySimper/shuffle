@@ -3,7 +3,6 @@ import { RIM, ME_SLOT, project, rimAt, slotsFor, type Slot } from './geometry';
 
 const seats = (...n: number[]) => n.map((seat) => ({ userId: `p${seat}`, seat }));
 const onScreen = (s: Slot) => project(...s.avatar);
-/** Where along the rim a seat sits, clockwise from the top centre (0 .. RIM). */
 function rimPos(s: Slot): number {
 	let best = 0;
 	let d = Infinity;
@@ -42,7 +41,6 @@ describe('slotsFor', () => {
 
 	it('keeps the real clockwise order, starting from your left', () => {
 		const m = slotsFor(seats(5, 1, 2, 7), 5);
-		// from your left (bottom left, going up), so rim position runs from the bottom
 		const fromBottom = (r: number) => (r - RIM / 2 + RIM) % RIM;
 		const byRim = [...m.entries()]
 			.sort((a, b) => fromBottom(rimPos(a[1])) - fromBottom(rimPos(b[1])))

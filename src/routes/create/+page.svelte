@@ -31,7 +31,6 @@
 	const problem = $derived(validateSettings(settings));
 	const summary = $derived(rulesSummary(settings).find((s) => s.title === 'This table'));
 
-	/** Set when you are at another table: we ask before leaving it. */
 	let switching = $state<{ from: string; playing: boolean } | null>(null);
 
 	async function create(leaveOthers = false) {
@@ -282,7 +281,6 @@
 		padding: 14px 0 calc(12px + env(safe-area-inset-bottom));
 		isolation: isolate;
 	}
-	/* the fade spans the whole screen width, not just the centred column */
 	.bottom::before {
 		content: '';
 		position: absolute;

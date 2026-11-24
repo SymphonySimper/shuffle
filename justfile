@@ -1,5 +1,3 @@
-# shuffle tasks. Run `just` to list them.
-
 set dotenv-load := false
 
 default:

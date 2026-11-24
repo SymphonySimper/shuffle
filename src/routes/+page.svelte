@@ -21,7 +21,6 @@
 	const auth = getContext<Auth>('auth');
 	const convexAuth = useAuth();
 	const me = useQuery(api.users.me, () => (convexAuth.isAuthenticated ? {} : 'skip'));
-	// Let the page transition show us once the stats and tables are in.
 	$effect(() => {
 		if (me.data || me.error || !convexAuth.isAuthenticated) ready();
 	});
@@ -35,12 +34,10 @@
 		e.preventDefault();
 		if (isValidCode(clean)) goto(`/t/${clean}`);
 	}
-	// A♠ and K♥ (suit * 13 + rank - 2)
 	const ACE_SPADES = 3 * 13 + 12;
 	const KING_HEARTS = 2 * 13 + 11;
 	const hour = new Date().getHours();
 	const greeting = hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening';
-	// The chip pile on the stat tile grows with how far up you are.
 	const pile = $derived.by(() => {
 		const n = me.data?.chipsNet ?? 0;
 		if (n >= 1000) return [5, 10, 25, 50];
@@ -48,7 +45,6 @@
 		if (n > 0) return [25, 50];
 		return [n < 0 ? 5 : 50];
 	});
-	// Ticks once a minute so "12m ago" stays true while the page sits open.
 	let now = $state(Date.now());
 	$effect(() => {
 		const id = setInterval(() => (now = Date.now()), 60_000);
@@ -114,7 +110,6 @@
 		{#if auth.isLoading || (auth.isAuthenticated && !me.data)}
 			<Loading />
 		{:else if !auth.isAuthenticated}
-			<!-- sign in: the logo in the middle, the buttons at the bottom -->
 			<div class="center">
 				<div class="hero" aria-hidden="true">
 					<div class="fan">
@@ -136,7 +131,6 @@
 			</div>
 			<SignInBar {auth} />
 		{:else if me.data}
-			<!-- home: your numbers and your tables; join and new table at the bottom -->
 			<div class="content">
 				<div class="stats">
 					<div class="stat">
@@ -215,7 +209,6 @@
 							</svg>
 						</a>
 					</div>
-					<!-- as many rows as fit (up to three): the rest wrap into a hidden column -->
 					<div class="games">
 						{#each me.data.recent as g (g.gameId)}
 							<GameRow game={g} when={ago(g.endedAt, now)} onclick={() => (openGame = g.gameId)} />
@@ -420,7 +413,6 @@
 		font-size: 12px;
 		max-width: 280px;
 	}
-	/* the home screen never scrolls: this takes what is left and clips */
 	.content {
 		flex: 1;
 		min-height: 0;
@@ -433,7 +425,6 @@
 		grid-template-columns: 1fr 1fr;
 		gap: 10px;
 	}
-	/* a stack slid across the felt: it arrives as one pile and fans out */
 	.slide {
 		position: relative;
 		flex: none;
@@ -463,7 +454,6 @@
 		clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
 		animation: twinkle 2.4s ease-in-out 0.8s infinite;
 	}
-	/* the stack arrives as one pile, then fans out sideways into place */
 	@keyframes fan-out {
 		from {
 			transform: translate(calc(var(--i) * -7px), calc(var(--i) * 3px)) rotate(-20deg);
@@ -632,7 +622,6 @@
 		padding: 14px 0 calc(16px + env(safe-area-inset-bottom));
 		isolation: isolate;
 	}
-	/* the fade spans the whole screen width, not just the centred column */
 	.bottom::before {
 		content: '';
 		position: absolute;

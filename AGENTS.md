@@ -35,7 +35,8 @@ style. The test fails when one does.
   something broke, `meh` when it isn't there), a heading, a line, the buttons.
 - **Buttons**: big buttons are the `btn-*` styles in `src/routes/layout.css`:
   `btn-brass` the main action, `btn-ghost` the way out, `btn-white` Google,
-  `btn-red` leave, `btn-green` done. Labels in capitals. Don't restyle a
+  `btn-red` leave, `btn-green` done; add `btn-long` when the label is too
+  long for the button. Labels in capitals. Don't restyle a
   button in a page; the poker action bar (`Dock`) is the one exception.
 - **Codes**: a table code is always on `kit/CodeSign` (the LED sign), never
   plain text.

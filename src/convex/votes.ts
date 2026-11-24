@@ -128,7 +128,6 @@ const cast_ = userMutation(
 export const cast = cast_.pub;
 export const castAsUser = cast_.asUser;
 
-/** Runs at the 60-second mark; does nothing if the vote already closed. */
 export const expire = internalMutation({
 	args: { roomId: v.id('rooms'), createdAt: v.number() },
 	handler: async (ctx, { roomId, createdAt }) => {

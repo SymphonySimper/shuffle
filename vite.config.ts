@@ -12,8 +12,6 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			// Vercel: prerendered pages are static; room pages get a tiny function that
-			// returns the app shell (all rendering still happens in the browser).
 			adapter: adapter()
 		})
 	],

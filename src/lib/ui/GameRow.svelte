@@ -1,4 +1,3 @@
-<!-- One finished game: the table's code, how you did, when, and who was there. -->
 <script lang="ts">
 	import type { FunctionReturnType } from 'convex/server';
 	import type { api } from '#convex/_generated/api.js';

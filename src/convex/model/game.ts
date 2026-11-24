@@ -1,7 +1,3 @@
-/**
- * Server-side game orchestration: loads the secret state, runs the pure rules,
- * writes the per-viewer views and schedules follow-up work.
- */
 import type { Doc, Id } from '../_generated/dataModel';
 import { internal } from '../_generated/api';
 import type { MutationCtx } from '../_generated/server';
@@ -34,16 +30,11 @@ async function seedOf(ctx: MutationCtx, roomId: Id<'rooms'>): Promise<string> {
 	return secret?.seed ?? fail('SEED_NOT_READY');
 }
 
-/** Unwrap a rules result or throw its error code. */
 export function must<T>(r: Result<T>): { value: T; events: GameEvent[] } {
 	if (!r.ok) return fail(r.code);
 	return r;
 }
 
-/**
- * Persist a new state: secret state, public table view, changed seat views.
- * `gameAction` resets the idle timer.
- */
 export async function writeGame(
 	ctx: MutationCtx,
 	room: Doc<'rooms'>,
@@ -112,7 +103,6 @@ export async function writeGame(
 	await ctx.db.patch(room._id, { lastActivityAt: now });
 }
 
-/** Start a new game from the seated members of a lobby. */
 export async function startGame(ctx: MutationCtx, room: Doc<'rooms'>, now: number) {
 	const members = (await membersOf(ctx, room._id)).filter((m) => m.seat !== null);
 	const gameNo = room.gameCount + 1;
@@ -147,7 +137,6 @@ export async function startGame(ctx: MutationCtx, room: Doc<'rooms'>, now: numbe
 	return gameId;
 }
 
-/** Deal the next hand if the game is between hands and has enough players. */
 export async function tryNextHand(ctx: MutationCtx, gameId: Id<'games'>, now: number) {
 	const game = await ctx.db.get(gameId);
 	if (!game || game.status !== 'playing') return;
@@ -160,7 +149,6 @@ export async function tryNextHand(ctx: MutationCtx, gameId: Id<'games'>, now: nu
 	await writeGame(ctx, room, game, r.value, r.events, now);
 }
 
-/** End the current game, store results and return the room to the lobby. */
 export async function finishGame(ctx: MutationCtx, room: Doc<'rooms'>, now: number) {
 	const { game, state } = await loadGame(ctx, room);
 	if (game.status !== 'playing') return;

@@ -69,7 +69,6 @@ describe('rooms', () => {
 			locked: false,
 			...build
 		});
-		// The first request is lost (as if the action failed); opening the room asks again.
 		await t.run(async (ctx) => {
 			for (const j of await ctx.db.system.query('_scheduled_functions').collect())
 				await ctx.scheduler.cancel(j._id);
@@ -137,7 +136,6 @@ describe('hidden information', () => {
 
 	it('chip movements reach everyone; hole cards reach only their owner', async () => {
 		const { t, users, roomId } = await startGame(3);
-		// The antes of hand 1 are chip events: from each player to the pot.
 		const tv = await t.query(internal.games.tableViewAsUser, { asUser: users[1]!, roomId });
 		const events = tv!.commits.flatMap((c: { events: { t: string; to?: string }[] }) => c.events);
 		const chips = events.filter((e) => e.t === 'chips' && e.to === 'pot');
@@ -273,13 +271,11 @@ describe('one table at a time', () => {
 			leaveOthers: true,
 			...build
 		});
-		// a left the first table; b is still there, so it stays open
 		expect(await t.query(internal.rooms.getAsUser, { asUser: a, roomId })).toMatchObject({
 			error: 'NOT_A_MEMBER'
 		});
 		const me = await t.query(internal.users.meAsUser, { asUser: a });
 		expect(me?.table?.code).toBe(other.code);
-		// b follows a; the first table is now empty and gone
 		await t.mutation(internal.rooms.joinAsUser, {
 			asUser: b,
 			code: other.code,
@@ -328,7 +324,6 @@ describe('one table at a time', () => {
 			gameId: me!.recent[0]!.gameId
 		});
 		expect(game?.players).toHaveLength(2);
-		// only the people who played can open it
 		const stranger = await t.mutation(internal.users.createForTest, { name: 'X' });
 		expect(
 			await t.query(internal.users.gameAsUser, { asUser: stranger, gameId: rows[0]!.gameId })

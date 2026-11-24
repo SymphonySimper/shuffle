@@ -1,33 +1,20 @@
-/**
- * The wait screen's shuffles (see Loading.svelte). Each one builds a GSAP
- * timeline that moves the deck's card elements and really reorders them:
- * `deck.order` is updated, and every shuffle ends with the deck squared up
- * in its new order. Positions are relative to the deck's spot, in stage px.
- */
 import { gsap } from 'gsap';
 
 export interface Deck {
 	els: HTMLElement[];
-	/** Element indices from the bottom card to the top one. */
 	order: number[];
-	/** Where the dealer's beam holds on, relative to the deck. */
 	focus: { x: number; y: number };
-	/** A card the beam follows instead of `focus` (by its top edge), while set. */
 	track: HTMLElement | null;
-	/** Lean the TV towards x (relative to the deck). */
 	look: (x: number) => void;
 }
 
-/** How high the k-th card from the bottom sits. */
 export const rest = (k: number) => -k * 2.2;
-/** The beam's usual hold: the top edge of the deck. */
 export const HOLD = { x: 0, y: -50 };
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const int = (a: number, b: number) => Math.floor(rnd(a, b + 1));
 const el = (d: Deck, e: number) => d.els[e]!;
 
-/** Square the deck up in its current order, starting at `at`. */
 function square(tl: gsap.core.Timeline, d: Deck, at: number | string = '>') {
 	tl.addLabel('square', at);
 	d.order.forEach((e, k) => {
@@ -40,7 +27,6 @@ function square(tl: gsap.core.Timeline, d: Deck, at: number | string = '>') {
 	});
 	tl.to(d.focus, { ...HOLD, duration: 0.3, ease: 'power2.out' }, 'square');
 	tl.call(() => d.look(0), [], 'square');
-	// a little tap to settle it
 	tl.to(
 		d.order.map((e) => el(d, e)),
 		{ y: '-=3', duration: 0.07, yoyo: true, repeat: 1, ease: 'power1.out' },
@@ -48,7 +34,6 @@ function square(tl: gsap.core.Timeline, d: Deck, at: number | string = '>') {
 	);
 }
 
-/** Split in two, lift the halves apart, let them fall back in together a card or two at a time. */
 function riffle(d: Deck) {
 	const tl = gsap.timeline();
 	const half = d.order.length / 2;
@@ -87,7 +72,6 @@ function riffle(d: Deck) {
 	return tl;
 }
 
-/** Lift the whole deck and drop small packets off its top onto a new pile. */
 function overhand(d: Deck) {
 	const tl = gsap.timeline();
 	const held = [...d.order];
@@ -112,7 +96,6 @@ function overhand(d: Deck) {
 			);
 		});
 		pile.push(...packet);
-		// the held part bobs as it lets go
 		if (held.length)
 			tl.to(
 				held.map((e) => el(d, e)),
@@ -126,7 +109,6 @@ function overhand(d: Deck) {
 	return tl;
 }
 
-/** Cut the deck: the top part goes aside, the bottom part lands on it. */
 function cutOnce(tl: gsap.core.Timeline, d: Deck, at: number, side: number) {
 	const n = d.order.length;
 	const split = int(3, n - 3);
@@ -182,7 +164,6 @@ function cuts(d: Deck) {
 	return tl;
 }
 
-/** Spring the cards one by one through the beam, in an arc, onto a pile on the other side. */
 function spring(d: Deck) {
 	const tl = gsap.timeline();
 	const side = Math.random() < 0.5 ? 1 : -1;
@@ -214,7 +195,6 @@ function spring(d: Deck) {
 			},
 			t
 		);
-		// the beam flicks each card over
 		tl.call(() => void (d.track = el(d, e)), [], t);
 		if (m === src.length - 1) tl.call(() => d.look(-A), [], t);
 		pile.push(e);
@@ -226,7 +206,6 @@ function spring(d: Deck) {
 	return tl;
 }
 
-/** The beam lifts the deck into a spinning ring, then lets the cards fall back in any order. */
 function orbit(d: Deck) {
 	const tl = gsap.timeline();
 	const ring = [...d.order];
@@ -239,7 +218,6 @@ function orbit(d: Deck) {
 			gsap.set(el(d, e), {
 				x: Math.cos(ang) * o.r,
 				y: rest(j) * (1 - o.lift) - 30 * o.lift + s * o.r * 0.22,
-				// side-on cards look thin, as if the ring were round
 				scaleX: 1 - 0.6 * o.lift * Math.abs(Math.cos(ang)),
 				rotation: Math.cos(ang) * -8 * o.lift,
 				zIndex: Math.round(50 + s * 20)

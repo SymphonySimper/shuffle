@@ -1,18 +1,8 @@
-<!--
-	A deck the dealer's beam shuffles in the air (the moves are in ../shuffles.ts).
-	On the table it plays one shuffle: the deck rises off the felt (lying flat,
-	squashed, to standing), shuffles, and settles back down. On the wait screen
-	it loops, a different shuffle each time. Stage coordinates; it reports
-	where the beam should hold it, and its cards (which glow in the beam), via
-	`onready`.
--->
 <script lang="ts" module>
-	/** Seconds a one-off shuffle adds round its moves: rising, and settling back. */
 	export const RISE_S = 0.28;
 	export const SETTLE_S = 0.24;
 
 	import type { ShuffleName as Name } from '../shuffles';
-	/** The last shuffle played, so the next one (even on the next deck) is a different one. */
 	let last: Name | null = null;
 </script>
 
@@ -38,27 +28,17 @@
 		onlook,
 		ondone
 	}: {
-		/** Where the deck sits (stage px). */
 		at: Pt;
-		/** Card width (stage px). */
 		size?: number;
-		/** How squashed it looks lying on the felt (1: not at all). */
 		lie?: number;
-		/** Where it is shuffled, up in the air (stage px; default: where it sits). */
 		hover?: Pt;
-		/** How much bigger it looks up there (brought closer). */
 		zoom?: number;
-		/** Keep shuffling (the wait screen) instead of shuffling once. */
 		loop?: boolean;
-		/** Don't shuffle at all (low effects). */
 		still?: boolean;
-		/** How long one shuffle's moves take, when shuffling once. */
 		seconds?: number;
 		count?: number;
-		/** Play just this shuffle. */
 		only?: ShuffleName;
 		onready?: (deck: { aim: () => Pt; cards: () => Element[] }) => void;
-		/** The shuffle is happening over towards this stage x (for the TV to lean). */
 		onlook?: (x: number) => void;
 		ondone?: () => void;
 	} = $props();
@@ -93,8 +73,6 @@
 					: [deck.focus.x, deck.focus.y];
 				return [num('x') + x * num('scaleX'), num('y') + y * num('scaleY')];
 			},
-			// one glow round the whole deck (eight glowing cards would pile up into a blob),
-			// or round the one card the beam is flicking over
 			cards: () => (deck.track ? [deck.track] : [box!])
 		});
 

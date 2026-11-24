@@ -1,4 +1,3 @@
-<!-- A finished game's standings, opened from a row in Recent games or Past games. -->
 <script lang="ts">
 	import { useQuery } from 'convex-svelte';
 	import { api } from '#convex/_generated/api.js';

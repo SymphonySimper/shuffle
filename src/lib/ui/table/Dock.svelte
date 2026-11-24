@@ -1,8 +1,3 @@
-<!--
-	Your side of the table: fold icon, the main action, raise; then your
-	avatar and stack, the chip tray and emotes. Chips you tap or flick are
-	thrown onto the felt (the table draws them); the buttons commit them.
--->
 <script lang="ts">
 	import {
 		DENOMS,
@@ -38,16 +33,13 @@
 		seat: SeatView | null;
 		me: PublicPlayer;
 		photo: string | null;
-		/** Chips you have thrown onto the felt, as counts per denomination. */
 		staged: Chips;
 		peeking: boolean;
 		onthrow: (denom: number, from: DOMRect) => void;
 		onclear: () => void;
-		/** Raise strip preview: the amount to draw on the felt, or null. */
 		onpreview: (amount: number | null) => void;
 		send: (intent: Intent) => Promise<void>;
 		onemote: (emote: string) => void;
-		/** The emote you just sent, shown over your own avatar. */
 		emote?: { id: string; char: string } | null;
 	} = $props();
 
@@ -58,7 +50,6 @@
 	const chipsIf = () => (tossed > 0 ? ([...staged] as Chips) : undefined);
 	let busy = $state(false);
 
-	// ---- raise strip ---------------------------------------------------------
 	let raising = $state(false);
 	let amount = $state(0);
 	$effect(() => {
@@ -87,7 +78,6 @@
 		raising = true;
 	}
 
-	// ---- loan strip ------------------------------------------------------------
 	let borrow = $state(100);
 	const loanMax = $derived(seat?.loan.available ?? 0);
 
@@ -98,7 +88,6 @@
 		busy = false;
 	}
 
-	// ---- tray: tap or flick a chip to throw it -------------------------------
 	let drag: { d: number; x0: number; y0: number; t0: number; el: HTMLElement } | null = null;
 	function down(e: PointerEvent, d: number) {
 		if (!legal || remaining[DENOMS.indexOf(d as never)]! <= 0) return;
@@ -125,7 +114,6 @@
 		}
 	}
 
-	// ---- emotes ---------------------------------------------------------------
 	const EMOJI: Record<string, string> = {
 		laugh: '😂',
 		cry: '😭',
@@ -207,7 +195,6 @@
 					/>
 				</svg>
 			</button>
-			<!-- main action: check, call, or call with the chips you threw -->
 			{#if tray?.kind === 'needMore'}
 				<button class="btn call" disabled>+{tray.amount}</button>
 			{:else if tossed > 0 && (tray?.kind === 'call' || tray?.kind === 'callOrRaise')}
@@ -234,7 +221,6 @@
 					CALL {legal.toCall}
 				</button>
 			{/if}
-			<!-- raise: from the strip, or with the chips you threw -->
 			{#if raising}
 				<button
 					class="btn raise"
@@ -361,7 +347,6 @@
 		isolation: isolate;
 		padding: 18px 10px calc(22px + env(safe-area-inset-bottom));
 	}
-	/* the fade spans the whole screen width, not just the centred column */
 	.dock::before {
 		content: '';
 		position: absolute;
@@ -464,7 +449,6 @@
 	.me :global(.avatar) {
 		margin-bottom: 4px;
 	}
-	/* your emote, popping out of the top of your avatar */
 	.bubble {
 		position: absolute;
 		left: 6px;
@@ -502,8 +486,6 @@
 	.waiting .tray {
 		opacity: 0.4;
 	}
-	/* Out of the flow, in space the dock always keeps, so showing the hand name
-	   (while peeking) or a debt never changes the dock's height or moves the table. */
 	.me em {
 		position: absolute;
 		top: calc(100% + 3px);

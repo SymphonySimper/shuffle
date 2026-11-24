@@ -1,30 +1,22 @@
-<!--
-	A full screen that tells you something instead of showing a page: an error,
-	a table you can't get into, a new version, a browser that can't sign in.
-	Telly floats in the lounge with a face that fits, over a heading, a line of
-	text and the way(s) on. Every such screen uses this, so they all look alike.
--->
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
 	import { quality } from '#lib/client/quality.svelte.ts';
 	import { Dealer } from '../table/dealer.svelte';
 	import type { Face } from '../table/faces';
+	import { STAGE_W } from '../table/geometry';
 	import Tv from '../table/Tv.svelte';
 
 	let {
 		face = 'idle',
 		title,
 		text,
-		foot,
+		status,
 		children
 	}: {
-		/** Telly's face: cry when something broke, meh when it simply isn't there. */
 		face?: Face;
 		title: string;
 		text?: string;
-		/** Small print under the buttons (an error code). */
-		foot?: string;
-		/** The buttons, biggest first: btn-brass for the way on, btn-ghost for the way out. */
+		status?: number;
 		children?: Snippet;
 	} = $props();
 
@@ -36,12 +28,12 @@
 <main class="lounge min-h-dvh">
 	<div class="col">
 		<div class="box">
-			<div class="stage"><Tv {dealer} /></div>
+			<div class="stage" style:--stage-w="{STAGE_W}px"><Tv {dealer} /></div>
 		</div>
 		<h1>{title}</h1>
 		{#if text}<p>{text}</p>{/if}
 		{#if children}<div class="actions">{@render children()}</div>{/if}
-		{#if foot}<small>{foot}</small>{/if}
+		{#if status}<small>Error {status}</small>{/if}
 	</div>
 </main>
 
@@ -59,8 +51,6 @@
 		justify-content: center;
 		text-align: center;
 	}
-	/* the TV's stage is 412 wide; only its middle has the TV. Tall enough that the
-	   TV's floor shadow lands in the gap under it, not on the heading. */
 	.box {
 		position: relative;
 		width: 220px;
@@ -70,9 +60,9 @@
 		position: absolute;
 		top: -30px;
 		left: 50%;
-		width: 412px;
+		width: var(--stage-w);
 		height: 200px;
-		margin-left: -206px;
+		margin-left: calc(var(--stage-w) / -2);
 		transform: scale(1.45);
 		transform-origin: 50% 0;
 	}

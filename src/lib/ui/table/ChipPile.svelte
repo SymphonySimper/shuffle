@@ -1,8 +1,3 @@
-<!--
-	A messy stack of chips lying on the felt. Must sit inside the tilted
-	table plane (preserve-3d): each chip is a few stacked discs lifted in Z,
-	every chip a little off-centre and turned, with a shadow on the felt.
--->
 <script lang="ts">
 	import { CHIP_COLOR, seeded } from './chips';
 
@@ -19,7 +14,6 @@
 		chips: number[];
 		seed?: number;
 		label?: boolean;
-		/** 1 = full-size chips; smaller for players' stacks around the rail. */
 		size?: number;
 	} = $props();
 
@@ -45,7 +39,6 @@
 		style:transform={size === 1 ? undefined : `scale3d(${size}, ${size}, ${size})`}
 		style:--fs={size < 1 ? `${(11 / size ** 0.6).toFixed(1)}px` : undefined}
 	>
-		<!-- the lamp is high above: a taller pile's shadow reaches a little further, never far -->
 		<div
 			class="shade cast"
 			style:width="{32 + n * 1.4}px"
@@ -102,7 +95,6 @@
 		background: rgba(10, 4, 6, 0.32);
 	}
 	.top {
-		/* a small pile's number is drawn bigger, so it stays readable once shrunk */
 		font-size: var(--fs, 11px);
 		background: var(--c);
 		box-shadow: 0 0 0 0.5px rgba(10, 4, 6, 0.28);

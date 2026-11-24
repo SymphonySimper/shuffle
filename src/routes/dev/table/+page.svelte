@@ -52,7 +52,6 @@
 			if (!r2.ok) throw new Error(r2.code);
 			s = r2.value;
 		}
-		// leave some bets lying on the felt
 		if (withBets && s.toAct && s.phase === target) {
 			for (let guard = 0; guard < n - 1 && s.toAct; guard++) {
 				const who = s.toAct;
@@ -79,7 +78,6 @@
 	const seat = $derived(spectator ? null : seatView(game, meId));
 	const avatars = new Map(ids.map((id) => [id, null]));
 
-	/** Apply a step of the engine the way the server does: new state plus a commit. */
 	function commit(next: HoldemState, events: GameEvent[]) {
 		const mine = events.filter((e) => !e.only || e.only === meId);
 		commits = [...commits, { no: ++commitNo, at: Date.now(), events: mine }].slice(-20);

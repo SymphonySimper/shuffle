@@ -11,12 +11,6 @@ function hexToBytes(hex: string): Uint8Array {
 	return out;
 }
 
-/**
- * The deck for one hand, derived from the room's secret seed. HMAC-SHA-256
- * keyed by the seed produces a stream of 32-bit numbers; Fisher-Yates uses them
- * with rejection sampling so every order is equally likely. The same inputs
- * always give the same deck, which keeps Convex's retry-by-replay safe.
- */
 export function deriveDeck(seedHex: string, gameNo: number, handNo: number): Card[] {
 	const key = hexToBytes(seedHex);
 	let block = 0;

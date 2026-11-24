@@ -1,4 +1,3 @@
-<!-- A whole number that rolls to its new value instead of jumping (at once with low effects). -->
 <script lang="ts">
 	import { cubicOut } from 'svelte/easing';
 	import { Tween } from 'svelte/motion';

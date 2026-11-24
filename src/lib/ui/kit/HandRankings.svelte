@@ -1,14 +1,6 @@
-<!--
-	Poker hands, best first: one compact line each (name, five example cards,
-	cards that don't count dimmed), so all ten fit on a phone screen at once.
--->
 <script lang="ts">
+	import { parseCard } from '#lib/rules/client.ts';
 	import PCard from '../table/PCard.svelte';
-
-	const SUITS = 'cdhs';
-	const RANKS: Record<string, number> = { T: 10, J: 11, Q: 12, K: 13, A: 14 };
-	/** "Ah" -> card number (suit * 13 + rank - 2). Display only. */
-	const card = (s: string) => SUITS.indexOf(s[1]!) * 13 + ((RANKS[s[0]!] ?? Number(s[0])) - 2);
 
 	const HANDS: { name: string; tip: string; cards: string[]; counts: number }[] = [
 		{
@@ -56,7 +48,7 @@
 			<span class="title"><span>{h.name}</span><small>{h.tip}</small></span>
 			<span class="cards">
 				{#each h.cards as c, j (c)}
-					<span class:off={j >= h.counts}><PCard card={card(c)} w={27} /></span>
+					<span class:off={j >= h.counts}><PCard card={parseCard(c)} w={27} /></span>
 				{/each}
 			</span>
 		</li>

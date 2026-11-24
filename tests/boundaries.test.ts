@@ -12,7 +12,6 @@ const imports = (file: string) =>
 		...readFileSync(file, 'utf8').matchAll(/from\s+['"]([^'"]+)['"]|import\(['"]([^'"]+)['"]\)/g)
 	].map((m) => m[1] ?? m[2]!);
 
-/** The dev pages (src/routes/dev) run the engine locally to fake a table; they render nothing in a build. */
 const isShipped = (f: string) => !f.startsWith(join('src', 'routes', 'dev'));
 
 describe('import boundaries', () => {

@@ -1,19 +1,10 @@
-<!--
-	The dealer: a walnut-and-brass TV with rabbit-ear antennas and a bow tie,
-	floating over the far end of the table. Its screen is a 15 x 9 dot matrix
-	showing the dealer's face. It bobs, leans towards whatever it is doing,
-	recoils when it fires its beam and flashes when it takes something in;
-	all of that comes from `dealer.pose`, written here every frame.
-	Drawn in stage pixels (the TV is centred on TV_PIVOT).
--->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import type { Dealer } from './dealer.svelte';
+	import { TV_PIVOT, type Dealer } from './dealer.svelte';
 	import { FACE_H, FACE_W, litDots } from './faces';
 
 	let { dealer }: { dealer: Dealer } = $props();
 
-	// The art is drawn round (200, 162); it is moved onto TV_PIVOT (206, 102).
 	const PX = 200;
 	const PY = 162;
 	const SCR: [number, number] = [200, 160];
@@ -85,8 +76,7 @@
 			<stop offset="1" stop-color="#05010a" stop-opacity="0" />
 		</radialGradient>
 	</defs>
-	<g transform="translate(6 -60)">
-		<!-- its shadow on the felt, under the rail -->
+	<g transform="translate({TV_PIVOT[0] - PX} {TV_PIVOT[1] - PY})">
 		<ellipse
 			bind:this={shadow}
 			cx="200"

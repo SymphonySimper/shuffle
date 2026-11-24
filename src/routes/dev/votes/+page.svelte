@@ -1,4 +1,3 @@
-<!-- Dev only: the vote bar for every kind of vote, as it sits in a room's top bar. -->
 <script lang="ts">
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import type { Vote } from '#lib/rules/client.ts';

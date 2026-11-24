@@ -32,9 +32,7 @@ describe('chip bank', () => {
 	});
 
 	it('overpays by the smallest amount when no exact payment exists', () => {
-		// Only 50s: paying 15 overpays to 50.
 		expect(choosePayment([0, 0, 0, 2], 15)).toEqual([0, 0, 0, 1]);
-		// 25 + 10 + 10: paying 40 -> exact impossible (35 or 45), pick 45.
 		expect(valueOf(choosePayment([0, 2, 1, 0], 40)!)).toBe(45);
 	});
 

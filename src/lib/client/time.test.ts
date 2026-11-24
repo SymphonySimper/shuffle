@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ago, clock, dayHeading } from './time';
 
-const now = new Date(2026, 10, 24, 21, 0).getTime(); // Tue 24 Nov 2026, 9 pm local
+const now = new Date(2026, 10, 24, 21, 0).getTime();
 const at = (d: number, h: number, m = 0, y = 2026, mo = 10) => new Date(y, mo, d, h, m).getTime();
 
 describe('time labels', () => {

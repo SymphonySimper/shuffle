@@ -1,6 +1,5 @@
 import { rankOf, suitOf, type Card } from './cards';
 
-/** Hand categories, weakest first. Royal flush is a straight flush to the ace. */
 export const CATEGORIES = [
 	'highCard',
 	'pair',
@@ -30,9 +29,7 @@ export const CATEGORY_NAMES: Record<Category, string> = {
 
 export interface HandValue {
 	category: Category;
-	/** Category index then tie-break ranks; compare lexicographically. */
 	score: number[];
-	/** The five cards that make the hand. */
 	cards: Card[];
 }
 
@@ -43,11 +40,10 @@ function evaluate5(cards: Card[]): HandValue {
 	let straightHigh = 0;
 	if (unique.length === 5) {
 		if (ranks[0]! - ranks[4]! === 4) straightHigh = ranks[0]!;
-		else if (ranks.join() === '14,5,4,3,2') straightHigh = 5; // the wheel
+		else if (ranks.join() === '14,5,4,3,2') straightHigh = 5;
 	}
 	const counts = new Map<number, number>();
 	for (const r of ranks) counts.set(r, (counts.get(r) ?? 0) + 1);
-	// Ranks grouped by count desc, then rank desc.
 	const groups = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
 	const byGroup = groups.map(([r]) => r);
 	const shape = groups.map(([, n]) => n).join('');
@@ -82,10 +78,7 @@ function evaluate5(cards: Card[]): HandValue {
 		category = 'highCard';
 		tiebreak = ranks;
 	}
-	// Royal and straight flush share a scale so a royal simply scores highest.
-	const catIndex =
-		category === 'royalFlush' ? CATEGORIES.indexOf('straightFlush') : CATEGORIES.indexOf(category);
-	return { category, score: [catIndex, ...tiebreak], cards: [...cards] };
+	return { category, score: [CATEGORIES.indexOf(category), ...tiebreak], cards: [...cards] };
 }
 
 export function compareScores(a: number[], b: number[]): number {
@@ -96,7 +89,6 @@ export function compareScores(a: number[], b: number[]): number {
 	return 0;
 }
 
-/** Best five-card hand from 5 to 7 cards, checking every combination. */
 export function bestHand(cards: Card[]): HandValue {
 	if (cards.length < 5 || cards.length > 7) throw new Error('bestHand needs 5 to 7 cards');
 	let best: HandValue | null = null;
@@ -131,7 +123,6 @@ const one = (r: number) => RANK_WORD[r]![0];
 const many = (r: number) => RANK_WORD[r]![1];
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
-/** Plain-English name of a made hand, such as "Kings and nines" or "Queens full of twos". */
 export function describeHand(v: HandValue): string {
 	const [, a = 0, b = 0] = v.score;
 	switch (v.category) {
@@ -158,7 +149,6 @@ export function describeHand(v: HandValue): string {
 	}
 }
 
-/** What a player holds right now: the best hand once the flop is out, else the hole cards. */
 export function describeHolding(hole: Card[], board: Card[]): string | null {
 	if (hole.length !== 2) return null;
 	if (board.length >= 3) return describeHand(bestHand([...hole, ...board]));

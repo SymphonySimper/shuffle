@@ -3,11 +3,8 @@ import type { Chips } from '../chips';
 import type { Category } from '../evaluator';
 
 export interface Settings {
-	/** Starting chips per player, as counts of 5, 10, 25, 50. */
 	startingChips: Chips;
-	/** Ante every dealt player posts each hand (0 for none). */
 	ante: number;
-	/** Blinds, or null for ante-only play. */
 	blinds: { small: number; big: number } | null;
 }
 
@@ -19,21 +16,16 @@ export interface Player {
 	seat: number | null;
 	status: SeatStatus;
 	stack: Chips;
-	/** Outstanding debt to the dealer, including interest already charged. */
 	debt: number;
-	/** Principal borrowed this game. */
 	borrowed: number;
 	interestCharged: number;
-	/** Interest accrued but not yet charged, in hundredths of a chip. */
 	interestAccrual: number;
 	repaid: number;
 	hole: Card[];
 	inHand: boolean;
 	folded: boolean;
 	allIn: boolean;
-	/** Chips committed on the current street. */
 	streetBet: number;
-	/** Chips committed this hand, antes included. */
 	contributed: number;
 	needsAction: boolean;
 	canRaise: boolean;
@@ -48,7 +40,6 @@ export interface HandResult {
 	winners: { userId: string; amount: number; category: Category | null; cards: Card[] }[];
 	revealed: { userId: string; cards: Card[]; category: Category; best: Card[] }[];
 	pocketed: number;
-	/** Who has tapped to skip the wait before the next hand (once everyone has, it deals). */
 	skipped?: string[];
 }
 
@@ -58,14 +49,11 @@ export interface HoldemState {
 	handNo: number;
 	phase: Phase;
 	players: Player[];
-	/** Seat number holding the dealer button, or null before the first hand. */
 	button: number | null;
 	board: Card[];
 	deck: Card[];
-	/** Physical chips in the middle this hand. */
 	pot: Chips;
 	currentBet: number;
-	/** Size of the last full bet or raise on this street. */
 	minRaise: number;
 	toAct: string | null;
 	turnNo: number;
@@ -87,10 +75,6 @@ export type Intent =
 	| { kind: 'show' }
 	| { kind: 'skip' };
 
-/**
- * Who sees an event: everyone, or `only` one user (hole cards). Not `to`: chip
- * events use `to` for where the chips go.
- */
 export type GameEvent = { only?: string } & (
 	| { t: 'hand'; handNo: number; button: number; dealt: string[] }
 	| { t: 'hole'; cards: Card[] }
@@ -122,7 +106,6 @@ export interface PlayerResult {
 	borrowed: number;
 	interestCharged: number;
 	net: number;
-	/** Net divided by the starting stack. */
 	netStacks: number;
 }
 

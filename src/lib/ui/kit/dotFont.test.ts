@@ -11,7 +11,6 @@ describe('dot font', () => {
 		const d = dots('P2');
 		expect(d).toHaveLength(70);
 		expect(Math.max(...d.map((p) => p.x))).toBe(10);
-		// P's top row is 11110; the next character starts at column 6
 		expect(d.filter((p) => p.y === 0 && p.x < 5).map((p) => p.on)).toEqual([
 			true,
 			true,

@@ -38,14 +38,12 @@ export function errorCode(e: unknown): string | null {
 	return null;
 }
 
-/** The extra fields a failure carries beside its code (for example IN_ANOTHER_TABLE's table). */
 export function errorData(e: unknown): Record<string, unknown> {
 	return e instanceof ConvexError && typeof e.data === 'object' && e.data
 		? (e.data as Record<string, unknown>)
 		: {};
 }
 
-/** Any unknown failure is shown as the dealer being on break (it covers the free-plan cap too). */
 export function errorMessage(e: unknown): string {
 	const code = errorCode(e);
 	return (code && MESSAGES[code]) ?? `${DEALER_NAME} is on break. Try again in a bit.`;

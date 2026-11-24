@@ -1,7 +1,3 @@
-<!--
-	Before the game: the code to share, who's ready, the players in seating
-	order, who's watching, and sit / stand / ready at the bottom.
--->
 <script lang="ts">
 	import CodeSign from './kit/CodeSign.svelte';
 	import Icon from './kit/Icon.svelte';
@@ -46,7 +42,6 @@
 	);
 	const sit = () => freeSeats.length && call(api.rooms.takeSeat, { roomId, seat: freeSeats[0]! });
 
-	// The share button itself confirms: "COPIED" in green for a moment.
 	let copied = $state(false);
 	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 	async function share() {
@@ -296,7 +291,6 @@
 			transform: scale(0.8);
 		}
 	}
-	/* a green flash around the sign when the link is copied */
 	@keyframes glow {
 		30% {
 			box-shadow:
@@ -409,7 +403,6 @@
 		width: 13px;
 		height: 13px;
 	}
-	/* six or more: two compact columns so a full table fits without scrolling */
 	.players.two {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
@@ -500,7 +493,6 @@
 		padding: 14px 0 calc(12px + env(safe-area-inset-bottom));
 		isolation: isolate;
 	}
-	/* the fade spans the whole screen width, not just the centred column */
 	.bottom::before {
 		content: '';
 		position: absolute;

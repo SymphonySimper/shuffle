@@ -1,4 +1,3 @@
-/** Display helpers that are safe for the browser: rules text, effect tiers, tray labels. */
 import { CATEGORY_NAMES, type Category } from '../evaluator';
 import {
 	DEALER_NAME,
@@ -23,7 +22,6 @@ const MOMENT_CATEGORIES: Category[] = [
 ];
 const TAKEOVER_CATEGORIES: Category[] = ['straightFlush', 'royalFlush'];
 
-/** How big a moment an event is. The effects layer maps tiers to animations. */
 export function effectTier(e: GameEvent): EffectTier {
 	switch (e.t) {
 		case 'act':
@@ -127,7 +125,6 @@ export type TrayLabel =
 	  }
 	| { kind: 'allIn'; amount: number };
 
-/** Label the staging tray. Display only: the server re-checks every move. */
 export function describeTray(tossed: number, legal: LegalActions, streetBet: number): TrayLabel {
 	if (tossed === 0) return legal.canCheck ? { kind: 'check' } : { kind: 'empty' };
 	if (tossed === legal.stack) return { kind: 'allIn', amount: tossed };

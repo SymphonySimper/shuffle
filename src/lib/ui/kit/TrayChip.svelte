@@ -1,4 +1,3 @@
-<!-- A flat chip seen from above, the same look as your tray. -->
 <script lang="ts">
 	import { CHIP_COLOR } from '../table/chips';
 	let {

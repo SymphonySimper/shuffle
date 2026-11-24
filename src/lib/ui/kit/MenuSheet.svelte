@@ -1,9 +1,3 @@
-<!--
-	The ☰ drawer, shared by home and the table: a sheet that slides up over a
-	dimmed screen, a grid of tiles (passed in), then the device settings.
-	Tiles are plain <button class="tile"> / <a class="tile"> inside a
-	<div class="tiles">; add class "red" for a leave-style action.
--->
 <script lang="ts">
 	import { fadeIn, fadeOut, slideDown, slideUp } from '../motion';
 	import type { Snippet } from 'svelte';
@@ -105,7 +99,6 @@
 	.menu :global(.tile:disabled) {
 		opacity: 0.35;
 	}
-	/* each setting is its own rounded row, separated by a gap rather than a line */
 	.prefs {
 		margin-top: 14px;
 		display: flex;

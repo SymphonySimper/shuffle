@@ -1,4 +1,3 @@
-<!-- Local dev only: sign in with just a name, no Google. Styled like home's join row. -->
 <script lang="ts">
 	import type { Auth } from '#lib/client/auth.svelte.ts';
 	let { auth }: { auth: Auth } = $props();

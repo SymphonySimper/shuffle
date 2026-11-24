@@ -1,7 +1,3 @@
-<!--
-	Signing in, pinned to the bottom of a signed-out screen (home, an invite):
-	the dev sign-in when it is on, any error, and the white Google button.
--->
 <script lang="ts">
 	import type { Auth } from '#lib/client/auth.svelte.ts';
 	import DevLogin from './DevLogin.svelte';
@@ -43,7 +39,6 @@
 		padding: 14px 0 calc(16px + env(safe-area-inset-bottom));
 		isolation: isolate;
 	}
-	/* the fade spans the whole screen width, not just the centred column */
 	.bottom::before {
 		content: '';
 		position: absolute;

@@ -1,7 +1,6 @@
 import type { Id } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
 
-/** Delete a room with its members, views, games and secret. Results stay. */
 export async function deleteRoom(ctx: MutationCtx, roomId: Id<'rooms'>) {
 	for (const table of ['members', 'tableViews', 'roomSecrets'] as const)
 		for (const row of await ctx.db

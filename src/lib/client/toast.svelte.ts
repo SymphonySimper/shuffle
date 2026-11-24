@@ -1,7 +1,3 @@
-/**
- * One notice at a time. Showing the same text again restarts its timer
- * instead of stacking a copy; a different text replaces it.
- */
 export type ToastKind = 'info' | 'error';
 export const toasts = $state<{ id: number; text: string; kind: ToastKind }[]>([]);
 let next = 1;
