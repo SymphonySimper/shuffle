@@ -1,5 +1,5 @@
 /**
- * Guards the look (see "Look" in docs/designs/shuffle.md), so a screen can't be
+ * Guards the look (see "The look" in AGENTS.md), so a screen can't be
  * left behind in an older style. Each rule names the shared piece to use instead.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';

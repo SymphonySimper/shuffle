@@ -68,8 +68,8 @@ html {
 	border-radius: 3px;
 }
 
-/* The app's big buttons, one definition for every screen (see "Look" in
-   docs/designs/shuffle.md): chunky type, a solid lip under them, and they press
+/* The app's big buttons, one definition for every screen (see "The look" in
+   AGENTS.md): chunky type, a solid lip under them, and they press
    down. brass = the main action, ghost = the way out, white = Google, red = leave,
    green = done (you're ready).
    Action labels are in capitals. */
