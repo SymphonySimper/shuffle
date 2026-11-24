@@ -79,7 +79,7 @@
 					aria-label={m ? m.name : `Sit in seat ${seat + 1}`}
 				>
 					{#if m}
-						<span class="av" class:ready={m.ready}>
+						<span class="av" class:isready={m.ready}>
 							<Avatar name={m.name} userId={m.userId} photo={m.avatar} size={50} />
 							{#if m.ready}<i>✓</i>{/if}
 						</span>
@@ -122,7 +122,7 @@
 						: 'Dealing…'}
 			</p>
 			<button
-				class="ready"
+				class="readybtn"
 				class:on={me.ready}
 				disabled={!seedReady}
 				onclick={() => call(api.rooms.setReady, { roomId, ready: !me.ready })}
@@ -178,16 +178,17 @@
 		z-index: -1;
 		pointer-events: none;
 	}
+	/* shrinks with the screen height so the lobby never scrolls */
 	.table {
 		position: relative;
-		width: 100%;
-		max-width: 400px;
-		height: 440px;
-		margin: 20px 0 10px;
+		height: clamp(240px, calc(100dvh - 320px), 440px);
+		aspect-ratio: 400 / 440;
+		max-width: 100%;
+		margin: 26px 0 6px;
 	}
 	.rail {
 		position: absolute;
-		inset: 30px 46px;
+		inset: 6.8% 11.5%;
 		border-radius: 999px;
 		background:
 			linear-gradient(180deg, rgba(255, 226, 180, 0.22), rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.35)),
@@ -199,7 +200,7 @@
 	}
 	.felt {
 		position: absolute;
-		inset: 52px 68px;
+		inset: 11.8% 17%;
 		border-radius: 999px;
 		background: url(/art/felt.webp) center / 100% 100%;
 		box-shadow:
@@ -222,9 +223,10 @@
 		padding: 4px 8px;
 	}
 	.code b {
-		font: 40px/1 var(--font-chunky);
-		letter-spacing: 7px;
-		margin-right: -7px;
+		/* scales with the table, whose height follows the screen height */
+		font: clamp(19px, calc((100dvh - 320px) * 0.085), 38px) / 1 var(--font-chunky);
+		letter-spacing: 0.16em;
+		margin-right: -0.16em;
 		color: #ffd76a;
 		text-shadow:
 			0 0 10px rgba(255, 200, 80, 0.7),
@@ -257,7 +259,7 @@
 	.av {
 		position: relative;
 	}
-	.av.ready :global(.avatar) {
+	.av.isready :global(.avatar) {
 		box-shadow:
 			0 0 0 3px #3fd68a,
 			0 6px 14px rgba(0, 0, 0, 0.4);
@@ -303,7 +305,7 @@
 	.empty:active .plus {
 		transform: scale(0.94);
 	}
-	.ready {
+	.readybtn {
 		width: 100%;
 		height: 60px;
 		border-radius: 18px;
@@ -316,14 +318,14 @@
 			0 5px 0 #a8650a,
 			inset 0 3px 0 rgba(255, 255, 255, 0.5);
 	}
-	.ready.on {
+	.readybtn.on {
 		color: #fff;
 		background: linear-gradient(#3fd68a, #159a5a);
 		box-shadow:
 			0 5px 0 #0c5a33,
 			inset 0 3px 0 rgba(255, 255, 255, 0.35);
 	}
-	.ready:disabled {
+	.readybtn:disabled {
 		opacity: 0.6;
 	}
 	.status {

@@ -11,6 +11,7 @@
 	import Bouncers from '#lib/ui/Bouncers.svelte';
 	import Lobby from '#lib/ui/Lobby.svelte';
 	import Results from '#lib/ui/Results.svelte';
+	import Sheet from '#lib/ui/kit/Sheet.svelte';
 	import RulesSheet from '#lib/ui/RulesSheet.svelte';
 	import Table from '#lib/ui/Table.svelte';
 	import TableMenu from '#lib/ui/table/TableMenu.svelte';
@@ -44,6 +45,27 @@
 	const avatars = $derived(new Map((r?.members ?? []).map((m) => [m.userId as string, m.avatar])));
 	const names = $derived(new Map((r?.members ?? []).map((m) => [m.userId as string, m.name])));
 	let showRules = $state(false);
+	// Results pop up once when a game ends (remembered per game on this device).
+	const endedGame = $derived(view?.phase === 'ended' ? (table.data?.gameId ?? null) : null);
+	let resultsSeen = $state<string | null>(null);
+	const seenKey = (id: string) => `shuffle:results:${id}`;
+	const showResults = $derived.by(() => {
+		if (!endedGame || resultsSeen === endedGame) return false;
+		try {
+			return localStorage.getItem(seenKey(endedGame)) === null;
+		} catch {
+			return true;
+		}
+	});
+	function closeResults() {
+		if (!endedGame) return;
+		resultsSeen = endedGame;
+		try {
+			localStorage.setItem(seenKey(endedGame), '1');
+		} catch {
+			/* private mode */
+		}
+	}
 	let rulesTab = $state<'hands' | 'rules'>('hands');
 	const openRules = (tab: 'hands' | 'rules' = 'rules') => {
 		rulesTab = tab;
@@ -210,7 +232,6 @@
 							me={r.me}
 							onrules={(t) => openRules(t)}
 						/>
-						{#if view?.phase === 'ended'}<Results {view} />{/if}
 					</div>
 				</main>
 			{/if}
@@ -229,6 +250,9 @@
 			onclose={() => (showMenu = false)}
 			onrules={() => openRules('rules')}
 		/>
+	{/if}
+	{#if showResults && view}
+		<Sheet title="Game over" onclose={closeResults}><Results {view} /></Sheet>
 	{/if}
 	{#if showRules}<RulesSheet
 			settings={r.room.settings}

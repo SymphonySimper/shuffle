@@ -15,8 +15,7 @@
 	const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 </script>
 
-<section class="panel w-full">
-	<h2 class="mb-2 font-display text-xl text-lamp">Last game</h2>
+<section class="w-full">
 	<table class="w-full text-sm">
 		<thead class="text-left text-ink/50">
 			<tr>
