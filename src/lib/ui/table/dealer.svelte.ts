@@ -207,11 +207,11 @@ export class Dealer {
 		tl.to({}, { duration: 14 });
 		this.dozing = tl;
 	}
-	/** Tapped: it jumps, and pulls a face (a surprise, a grin or heart eyes). */
+	/** Tapped: it jumps, and pulls a face (unimpressed, a grin or heart eyes; woken up, just unimpressed). */
 	poke() {
 		const wasDozing = !!this.dozing;
 		this.dozeNow(false);
-		const faces: Face[] = wasDozing ? ['wow'] : ['wow', 'happy', 'love'];
+		const faces: Face[] = wasDozing ? ['meh'] : ['meh', 'happy', 'love'];
 		this.show(faces[Math.floor(Math.random() * faces.length)]!, 1.3);
 		beam('reach', { volume: 0.35 });
 		if (wasDozing) gsap.delayedCall(1.6, () => this.wantDoze && this.dozeNow(true));

@@ -57,7 +57,7 @@
 	<li class="house">
 		<span class="pos"></span>
 		<!-- his face says how the house did -->
-		<DealerAvatar face={dealerNet > 0 ? 'cash' : dealerNet < 0 ? 'wow' : 'idle'} size={34} />
+		<DealerAvatar face={dealerNet > 0 ? 'cash' : dealerNet < 0 ? 'cry' : 'idle'} size={34} />
 		<span class="who">
 			<b>{DEALER_NAME}</b>
 			<small>

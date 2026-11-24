@@ -1115,7 +1115,7 @@
 					amount: e.amount ?? 0
 				};
 				if (e.allIn) {
-					dealer.show('wow', 1.5);
+					dealer.show('cash', 1.5);
 					confetti(30);
 					play('allIn', { volume: 0.8 });
 					play('pot', { volume: 0.7, delay: 120 });
