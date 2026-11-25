@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BottomBar from '#lib/ui/kit/BottomBar.svelte';
 	import Switch from '#lib/ui/kit/Switch.svelte';
 	import TopBar from '#lib/ui/kit/TopBar.svelte';
 	import { goto } from '$app/navigation';
@@ -126,14 +127,14 @@
 			</div>
 		{/if}
 
-		<div class="bottom">
+		<BottomBar>
 			{#if problem}<p class="err">
 					{problem === 'NO_FORCED_BET' ? 'Pick an ante or blinds.' : 'Check the settings.'}
 				</p>{/if}
 			<button class="btn-brass" disabled={!!problem || busy} onclick={() => create()}>
 				{busy ? 'SETTING UP…' : 'OPEN THE TABLE'}
 			</button>
-		</div>
+		</BottomBar>
 	</div>
 	{#if switching}
 		<SwitchTable
@@ -206,28 +207,6 @@
 		margin: 2px 0;
 		font: 700 13px var(--font-body);
 		color: rgba(255, 246, 230, 0.75);
-	}
-	.bottom {
-		position: sticky;
-		bottom: 0;
-		margin-top: auto;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		padding: 14px 0 calc(12px + env(safe-area-inset-bottom));
-		isolation: isolate;
-	}
-	.bottom::before {
-		content: '';
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		left: 50%;
-		width: 100vw;
-		transform: translateX(-50%);
-		background: linear-gradient(180deg, rgba(30, 8, 48, 0), rgba(30, 8, 48, 0.92) 26px);
-		z-index: -1;
-		pointer-events: none;
 	}
 	.err {
 		margin: 0;

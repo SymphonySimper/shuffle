@@ -19,6 +19,7 @@
 	} from '#lib/rules/client.ts';
 	import { quality } from '#lib/client/quality.svelte.ts';
 	import Icon from '../kit/Icon.svelte';
+	import ChipFace from '../kit/ChipFace.svelte';
 	import TrayChip from '../kit/TrayChip.svelte';
 	import { CHIP_COLOR, looksLike, seeded } from './chips';
 
@@ -215,7 +216,7 @@
 					<span class="edge" style:transform="translateY(6px)"></span>
 					<span class="edge" style:transform="translateY(4px)"></span>
 					<span class="edge" style:transform="translateY(2px)"></span>
-					<span class="face"><span>{c.d}</span></span>
+					<span class="face"><ChipFace d={c.d} turn={s.rot}>{c.d}</ChipFace></span>
 				</span>
 			</button>
 		{/each}
@@ -438,25 +439,10 @@
 		box-shadow: 0 3px 6px rgba(0, 0, 0, 0.45);
 	}
 	.face {
-		display: grid;
-		place-items: center;
-		background: var(--chip-line), var(--c);
 		box-shadow: 0 0 0 0.5px rgba(10, 4, 6, 0.35);
 		font: 12px var(--font-chunky);
 		color: #fff;
 		text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
-	}
-	.face::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		border-radius: 50%;
-		transform: rotate(var(--r));
-		background: var(--chip-stripes);
-		mask: var(--chip-rim);
-	}
-	.face span {
-		position: relative;
 	}
 	.hint {
 		position: absolute;

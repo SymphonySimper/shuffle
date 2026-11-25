@@ -16,6 +16,7 @@ const markup = (f: string) =>
 		.replace(/<script[\s\S]*?<\/script>/g, '')
 		.replace(/<style[\s\S]*?<\/style>/g, '')
 		.replace(/<!--[\s\S]*?-->/g, '');
+const style = (f: string) => readFileSync(f, 'utf8').match(/<style[\s\S]*?<\/style>/)?.[0] ?? '';
 const offenders = (test: (f: string, m: string) => string[]) =>
 	all.flatMap((f) => test(f, markup(f)).map((hit) => `${f}: ${hit}`));
 
@@ -52,6 +53,51 @@ describe('the look', () => {
 					/:global\b|!important/g
 				)
 			].map((m) => `${f}: ${m[0]}`)
+		);
+		expect(bad).toEqual([]);
+	});
+
+	it("no component copies another one's styles (share a kit/ component or a --variable in layout.css)", () => {
+		const seen = new Map<string, string>();
+		const bad: string[] = [];
+		for (const f of all)
+			for (const [, sel, body] of style(f).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+				const decls = body!
+					.split(';')
+					.map((d) => d.trim().replace(/\s+/g, ' '))
+					.filter(Boolean)
+					.sort();
+				if (decls.length < 5) continue;
+				const key = decls.join(';');
+				const first = seen.get(key);
+				if (!first) seen.set(key, f);
+				else if (first !== f) bad.push(`${f}: ${sel!.trim()} repeats ${first}`);
+			}
+		expect(bad).toEqual([]);
+	});
+
+	it('no god components: a component over 800 lines does too much, split it', () => {
+		const bad = all
+			.map((f) => [f, readFileSync(f, 'utf8').split('\n').length] as const)
+			.filter(([, n]) => n > 800)
+			.map(([f, n]) => `${f}: ${n} lines`);
+		expect(bad).toEqual([]);
+	});
+
+	it('line icons live in kit/ (add a path to kit/Icon), not drawn inline in a page', () => {
+		const bad = offenders((f, m) =>
+			f.includes(join('lib', 'ui', 'kit'))
+				? []
+				: [...m.matchAll(/<svg\b[^>]*viewBox="0 0 24 24"[^>]*fill="none"/g)].map(
+						() => 'inline line icon'
+					)
+		);
+		expect(bad).toEqual([]);
+	});
+
+	it('pages keep nothing in localStorage themselves (client/stored.ts copes with it failing)', () => {
+		const bad = all.flatMap((f) =>
+			readFileSync(f, 'utf8').includes('localStorage') ? [`${f}: localStorage`] : []
 		);
 		expect(bad).toEqual([]);
 	});

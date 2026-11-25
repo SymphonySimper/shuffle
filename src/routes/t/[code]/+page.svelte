@@ -10,6 +10,7 @@
 	import { readStored, writeStored } from '#lib/client/stored.ts';
 	import { knownRooms, ready } from '#lib/client/transition.svelte.ts';
 	import { normalizeCode, type PublicView, type SeatView, type Vote } from '#lib/rules/client.ts';
+	import CardsIcon from '#lib/ui/kit/CardsIcon.svelte';
 	import CodeSign from '#lib/ui/kit/CodeSign.svelte';
 	import IconButton from '#lib/ui/kit/IconButton.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
@@ -194,25 +195,7 @@
 					</div>
 				{/if}
 				<IconButton label="Hand rankings" onclick={() => openRules('hands')}>
-					<svg
-						width="20"
-						height="20"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="#fff"
-						stroke-width="2.2"
-						stroke-linejoin="round"
-					>
-						<rect x="3" y="6" width="10" height="14" rx="2" transform="rotate(-10 8 13)" /><rect
-							x="10"
-							y="4"
-							width="10"
-							height="14"
-							rx="2"
-							transform="rotate(8 15 11)"
-							fill="#2a0e33"
-						/><path d="M15 9.5l1.6 2-1.6 2-1.6-2z" fill="#ff8a96" stroke="none" />
-					</svg>
+					<CardsIcon />
 				</IconButton>
 				<IconButton
 					label="How to play"

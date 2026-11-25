@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ChipFace from '../kit/ChipFace.svelte';
 	import { CHIP_COLOR, seeded } from './chips';
 
 	let {
@@ -59,8 +60,10 @@
 					style="{st};transform:translate3d({c.dx}px,{c.dy}px,{c.z + zz}px)"
 				></div>
 			{/each}
-			<div class="disc top" style="{st};transform:translate3d({c.dx}px,{c.dy}px,{c.z + T}px)">
-				{#if label && i === n - 1}{c.d}{/if}
+			<div class="disc top" style="transform:translate3d({c.dx}px,{c.dy}px,{c.z + T}px)">
+				<ChipFace d={c.d} turn={c.r}>
+					{#if label && i === n - 1}{c.d}{/if}
+				</ChipFace>
 			</div>
 		{/each}
 	</div>
@@ -96,23 +99,7 @@
 	}
 	.top {
 		font-size: var(--fs, 11px);
-		background: var(--chip-line), var(--c);
 		box-shadow: 0 0 0 0.5px rgba(10, 4, 6, 0.28);
-	}
-	.top::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		border-radius: 50%;
-		transform: rotate(var(--r));
-		background: var(--chip-stripes);
-		mask: var(--chip-rim);
-	}
-	.top::after {
-		content: '';
-		position: absolute;
-		inset: 7px;
-		border-radius: 50%;
 	}
 	.shade {
 		position: absolute;

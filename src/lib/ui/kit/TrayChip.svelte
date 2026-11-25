@@ -1,64 +1,27 @@
+<!-- A chip lying flat, facing you: in the bet sheet, in flight, on the home screen. -->
 <script lang="ts">
-	import { CHIP_COLOR } from '../table/chips';
-	let {
-		d,
-		size = 46,
-		count = null
-	}: { d: number; size?: number; count?: number | null } = $props();
+	import ChipFace from './ChipFace.svelte';
+
+	let { d, size = 46 }: { d: number; size?: number } = $props();
 </script>
 
-<span class="chip" style:--c={CHIP_COLOR[d]} style:--s="{size}px">
-	<span class="v">{d}</span>
-	{#if count !== null}<em>{count}</em>{/if}
-</span>
+<span class="chip" style:--s="{size}px"><ChipFace {d} /><span class="v">{d}</span></span>
 
 <style>
 	.chip {
+		position: relative;
+		flex: none;
+		display: inline-grid;
 		width: var(--s);
 		height: var(--s);
 		border-radius: 50%;
-		position: relative;
-		display: inline-grid;
-		place-items: center;
-		flex: none;
 		font: calc(var(--s) * 0.33) var(--font-chunky);
 		color: #fff;
 		text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
-		background: var(--chip-line), var(--c);
 		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
-	}
-	.chip::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		border-radius: 50%;
-		background: var(--chip-stripes);
-		mask: var(--chip-rim);
-	}
-	.chip::after {
-		content: '';
-		position: absolute;
-		inset: calc(var(--s) * 0.24);
-		border-radius: 50%;
+		place-items: center;
 	}
 	.v {
 		position: relative;
-		z-index: 1;
-	}
-	em {
-		position: absolute;
-		right: -6px;
-		bottom: -6px;
-		z-index: 2;
-		min-width: 18px;
-		font: 12px/17px var(--font-chunky);
-		font-style: normal;
-		text-align: center;
-		background: #fff6e6;
-		color: #1a0f14;
-		border-radius: 9px;
-		padding: 0 4px;
-		box-shadow: 0 2px 0 #c6b48f;
-		text-shadow: none;
 	}
 </style>

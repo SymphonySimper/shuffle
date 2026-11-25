@@ -71,7 +71,14 @@ style. The test fails when one does.
 - **Styles stay scoped**: a component's CSS styles only its own markup. No
   `:global` or `!important`: to change how a child looks, give it a prop or
   read a `--custom-property` the parent sets (`Avatar`'s `--avatar-ring`).
-  Shared pieces live in `kit/` (`Sheet`, `MenuSheet` + `Tile`, `IconButton`,
-  `BottomBar`, `Faces`, `Switch`, `Icon`); reuse one before writing another.
+- **Nothing twice**: before writing a style or a piece of markup, look in
+  `kit/` (`Sheet`, `MenuSheet` + `Tile`, `IconButton`, `BottomBar`, `Faces`,
+  `Switch`, `Icon`, `ChipFace`, `TrayChip`) and `layout.css` (`--chip-*`).
+  A style block copied into a second component fails the test: share a
+  component or a variable instead. Line icons are paths in `kit/Icon`.
+- **No god components**: a `.svelte` file over 800 lines fails the test.
+  Split logic into `.svelte.ts` modules and parts into components, the way
+  `Table` is split across `table/` (`stage`, `chipMoves`, `dealing`, ...).
+- **Browser storage** goes through `client/stored.ts`, never `localStorage`.
 - **Motion**: animate only `transform` and `opacity`; every effect has a
   low-effects version (`quality.low`) that holds still.
