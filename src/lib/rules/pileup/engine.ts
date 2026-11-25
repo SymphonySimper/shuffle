@@ -331,11 +331,12 @@ function play(
 			s.pending += card.n;
 			s.lastDraw = card.n;
 			events.push({ t: 'pileUp', total: s.pending });
-			if (s.settings.pileUps) {
+			// whoever can pile on gets the choice; anyone else just takes the lot
+			const victim = stepFrom(s, seat, 1);
+			if (victim && s.settings.pileUps && victim.hand.some((c) => drawValue(c) >= s.lastDraw)) {
 				advance(s, seat, 1, now);
 				break;
 			}
-			const victim = stepFrom(s, seat, 1);
 			if (victim) {
 				give(s, victim, s.pending, 'take', events);
 				s.pending = 0;

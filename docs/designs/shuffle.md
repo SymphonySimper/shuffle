@@ -307,8 +307,9 @@ dealt automatically 8 seconds apart (sooner once everyone taps NEXT ROUND).
     dump (throw away every card of that colour), 7 swaps hands with someone you
     pick, 0 passes every hand along the way play goes.
 *   **Pile-ups** (on by default): a draw card goes on a draw card as big or
-    bigger; whoever can't adds the lot to their hand and misses the turn. Off:
-    the next player takes the cards at once.
+    bigger. Only someone who could add to it is asked (TAKE or pile on);
+    anyone else takes the lot at once and misses the turn, since there is
+    nothing to decide. Off: the next player always takes the cards at once.
 *   **Spin**: by default the player it hits names a colour, then flips until it
     shows and keeps every flipped card; the house rule lets whoever plays it
     name the colour. Wilds never count as a hit.
@@ -320,7 +321,10 @@ dealt automatically 8 seconds apart (sooner once everyone taps NEXT ROUND).
     and other layouts were tried and dropped). The draw pile sits under Telly
     and his beam does all the card handling: it holds the deck as cards fly to
     hands, lifts a played card out of its hand and lays it on a messy discard
-    pile in the middle, where it lands a touch bigger, and carries a
+    pile in the middle, where it lands a touch bigger, deals every drawn or
+    taken card one at a time (a card shows in your hand, and a seat's count
+    goes up, only as it lands; a pile-up's total counts down meanwhile), and
+    nothing starts before the card just played has landed. It carries a
     knocked-out hand back under the deck. A dotted ring round the middle shows
     the way play goes in the colour to match. Seats show card counts (amber,
     then red, as they near `outAt`; LAST CARD at one). A pile-up's total glows on

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { shuffleWith } from '../deck';
-import { allCards, cardOf, COLORS, DECK_SIZE, find, type Color } from './cards';
+import { allCards, cardOf, COLORS, DECK_SIZE, drawValue, find, type Color } from './cards';
 import {
 	act,
 	canStartRound,
@@ -183,8 +183,9 @@ describe('pile-ups', () => {
 	const w6 = find('wildDraw', null, 6);
 
 	it('the next player adds a draw card as big or bigger, or takes the lot', () => {
+		const w10 = find('wildDraw', null, 10);
 		let s = table(
-			{ a: [d2, 1], b: [d4, n('blue', 1), find('draw', 'green', 2, 1)], c: [w6, 9] },
+			{ a: [d2, 1, w10], b: [d4, n('blue', 1), find('draw', 'green', 2, 1)], c: [w6, 9] },
 			n('red', 5)
 		);
 		s = must(act(s, 'a', { kind: 'play', card: d2 }, T));
@@ -203,10 +204,12 @@ describe('pile-ups', () => {
 		expect(s.toAct).toBe('b');
 	});
 
-	it('a smaller draw card does not add to it', () => {
-		const s = table({ a: [d4, 1], b: [find('draw', 'green', 2)] }, n('blue', 5));
+	it('with nothing to pile on, the next player takes them straight away: no choice to make', () => {
+		const s = table({ a: [d4, 1], b: [find('draw', 'green', 2)], c: [7] }, n('blue', 5));
 		const r = must(act(s, 'a', { kind: 'play', card: d4 }, T));
-		expect(legalActions(r, 'b')?.playable).toEqual([]);
+		expect(r.players[1]!.hand).toHaveLength(5);
+		expect(r.pending).toBe(0);
+		expect(r.toAct).toBe('c');
 	});
 
 	it('without pile-ups the next player takes them straight away and misses the turn', () => {
@@ -398,6 +401,9 @@ describe('a referee', () => {
 					for (const q of s.players)
 						if (q.inRound && !q.out) expect(q.hand.length).toBeLessThan(s.settings.outAt);
 					if (!s.settings.pileUps) expect(s.pending).toBe(0);
+					// facing a pile-up means you can add to it: otherwise you took it already
+					if (s.pending > 0 && s.stage === 'play')
+						expect(p.hand.some((c) => drawValue(c) >= s.lastDraw)).toBe(true);
 					const legal = legalActions(s, who)!;
 					expect(legal).not.toBe(null);
 					let intent: PileIntent;
