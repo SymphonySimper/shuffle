@@ -61,7 +61,6 @@
 		type Pt
 	} from './table/geometry';
 	import PCard from './table/PCard.svelte';
-	import Fire from './table/Fire.svelte';
 	import Num from './kit/Num.svelte';
 	import { driftOut, fadeIn, fadeOut, popIn, popOut } from './motion';
 	import Pickup, { type Lying } from './table/Pickup.svelte';
@@ -96,6 +95,15 @@
 	const mySeat = $derived(me?.seat ?? null);
 	const others = $derived(view.players.filter((p) => p.seat !== null && p.userId !== me?.userId));
 	const handLive = $derived(view.phase !== 'between' && view.phase !== 'ended');
+	// all in: the felt turns red, the lights go down, everyone leans toward the player
+	let shover = $state<string | null>(null);
+	let jolted = $state(false);
+	const allInIds = $derived(
+		handLive
+			? view.players.filter((p) => p.seat !== null && p.allIn && !p.folded).map((p) => p.userId)
+			: []
+	);
+	const star = $derived(shover && allInIds.includes(shover) ? shover : (allInIds.at(-1) ?? null));
 
 	let now = $state(Date.now());
 	$effect(() => {
@@ -143,6 +151,16 @@
 		)
 	);
 	const slotOfPlayer = (userId: string) => slotMap.get(userId) ?? ME_SLOT;
+	function leanOf(userId: string) {
+		if (!star || userId === star) return null;
+		const [ax, ay] = avatarAt(userId);
+		const [tx, ty] = avatarAt(star);
+		const d = Math.hypot(tx - ax, ty - ay) || 1;
+		const ux = (tx - ax) / d;
+		const r = Math.abs(ux) < 0.15 ? 0 : Math.sign(ux) * Math.max(5, 9 * Math.abs(ux));
+		// never down: the tile would cover its own name
+		return { x: ux * 8, y: Math.min(0, ((ty - ay) / d) * 7), r };
+	}
 	const even = (p: Pt) => 1 / project(...p)[2];
 	function stackColumns(stack: Chips) {
 		const cols = DENOMS.map((d, i) => ({ d, n: Math.min(stack[i]!, 8) })).filter((c) => c.n > 0);
@@ -873,6 +891,12 @@
 	}
 
 	let moves = $state<Record<string, Move>>({});
+	let joltTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => () => clearTimeout(joltTimer));
+	$effect(() => {
+		const x = star ? avatarAt(star)[0] : null;
+		untrack(() => dealer.watch(x));
+	});
 	function handle(e: GameEvent) {
 		switch (e.t) {
 			case 'hand': {
@@ -1062,7 +1086,13 @@
 					amount: e.amount ?? 0
 				};
 				if (e.allIn) {
-					dealer.show('cash', 1.5);
+					shover = e.userId;
+					dealer.shout();
+					if (!quality.low) {
+						jolted = true;
+						clearTimeout(joltTimer);
+						joltTimer = setTimeout(() => (jolted = false), 1600);
+					}
 					confetti(30);
 					play('allIn', { volume: 0.8 });
 					play('pot', { volume: 0.7, delayMs: 120 });
@@ -1147,7 +1177,9 @@
 	data-hand={view.handNo}
 	data-turn={view.turnNo}
 	data-thrown={tossed.length + flying.length}
+	data-allin={star ?? undefined}
 >
+	<div class="lights" class:down={!!star}></div>
 	<div
 		class="box"
 		bind:clientWidth={boxW}
@@ -1164,7 +1196,10 @@
 			<div class="scene" style={sceneStyle}>
 				<div class="tabletop" style={tableStyle}>
 					<div class="rail"></div>
-					<div class="velvet"></div>
+					<div class="velvet" class:red={!!star}>
+						<div class="redfelt"></div>
+						<div class="inlay"></div>
+					</div>
 					<div class="plane">
 						{#if shuffling && quality.low}
 							{#each [0, 1, 2] as i (i)}
@@ -1326,18 +1361,6 @@
 						<div class="amt" style:left="{x}px" style:top="{y}px"><Num value={b.amount} /></div>
 					{/if}
 				{/each}
-				{#each others.filter((p) => p.allIn && handLive) as p (p.userId)}
-					{@const [ax, ay] = avatarAt(p.userId)}
-					<div
-						class="firepos"
-						style:left="{ax}px"
-						style:top="{ay - 15}px"
-						in:fadeIn={{ duration: 400 }}
-						out:fadeOut={{ duration: 400 }}
-					>
-						<Fire />
-					</div>
-				{/each}
 				{#each others as p (p.userId)}
 					{#if p.inHand && !p.folded && !p.shown && (handLive || view.phase === 'between') && holding(p.userId)}
 						{@const [ax, ay] = avatarAt(p.userId)}
@@ -1364,7 +1387,7 @@
 				{#each pickups as j (j.id)}
 					<Pickup {...j} dealer={j.toss ? undefined : dealer} ondone={() => pickedUp(j)} />
 				{/each}
-				{#each others as p (p.userId)}
+				{#each others as p, i (p.userId)}
 					{@const [ax, ay] = avatarAt(p.userId)}
 					<SeatTile
 						x={ax}
@@ -1378,6 +1401,9 @@
 						folded={p.inHand && p.folded && handLive}
 						away={p.status === 'sitting_out'}
 						allIn={p.allIn && handLive}
+						lean={leanOf(p.userId)}
+						hop={jolted && p.userId !== star}
+						delay={0.35 + i * 0.07}
 						winner={winners.has(p.userId)}
 						move={handLive ? (moves[p.userId] ?? null) : null}
 						side={sideOf(p.userId)}
@@ -1602,7 +1628,7 @@
 		flex: 1;
 		min-width: 0;
 		min-height: 0;
-		/* seat hit areas and flames reach past the edge; clip so nothing can scroll the lounge sideways */
+		/* seat hit areas reach past the edge; clip so nothing can scroll the lounge sideways */
 		overflow-x: clip;
 		transition: transform 0.32s cubic-bezier(0.3, 0.7, 0.2, 1);
 	}
@@ -1657,9 +1683,84 @@
 		inset: 0;
 		border-radius: 160px;
 		background: url(/art/felt.webp) center / 100% 100%;
+	}
+	.velvet::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
 		box-shadow:
 			inset 0 0 0 2px #0a2a1a,
 			inset 0 0 36px rgba(0, 0, 0, 0.65);
+	}
+	/* all in: the felt goes casino red with one gold line */
+	.redfelt,
+	.inlay {
+		position: absolute;
+		opacity: 0;
+		transition: opacity 0.6s ease;
+	}
+	.redfelt {
+		inset: 0;
+		border-radius: inherit;
+		isolation: isolate;
+		background: radial-gradient(ellipse 70% 60% at 50% 45%, #b3122a 0%, #8a0c20 45%, #5a0614 100%);
+	}
+	.redfelt::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		background: url(/art/felt.webp) center / 100% 100%;
+		mix-blend-mode: luminosity;
+		opacity: 0.55;
+	}
+	.inlay {
+		inset: 22px;
+		border-radius: 140px;
+		border: 2px solid rgba(255, 210, 110, 0.85);
+		box-shadow:
+			0 0 0 5px rgba(255, 207, 74, 0.12),
+			inset 0 0 0 5px rgba(255, 207, 74, 0.12);
+	}
+	.red .redfelt {
+		opacity: 1;
+		transition: opacity 1.2s ease 0.5s;
+	}
+	.red .inlay {
+		opacity: 1;
+		transition: opacity 0.8s ease 1.3s;
+	}
+	/* and the lights go down around the table */
+	.lights {
+		position: fixed;
+		inset: 0;
+		opacity: 0;
+		pointer-events: none;
+		background: radial-gradient(
+			ellipse 66% 50% at 50% 47%,
+			rgba(10, 0, 16, 0) 0%,
+			rgba(10, 0, 16, 0.3) 58%,
+			rgba(6, 0, 10, 0.85) 100%
+		);
+		transition: opacity 0.8s ease;
+	}
+	.lights.down {
+		opacity: 1;
+		transition: opacity 1.4s ease 0.6s;
+	}
+	:global(.lounge:has(.lights)::before) {
+		transition: opacity 0.8s ease;
+	}
+	:global(.lounge:has(.lights.down)::before) {
+		opacity: 0.05;
+		transition: opacity 1.4s ease 0.6s;
+	}
+	.low-effects .redfelt,
+	.low-effects .inlay,
+	.low-effects .lights,
+	:global(.lounge:has(.low-effects > .lights)::before) {
+		transition: none;
 	}
 	.plane {
 		position: absolute;
@@ -2084,12 +2185,6 @@
 		color: #ffcf4a;
 		font: 14px var(--font-chunky);
 		white-space: nowrap;
-		pointer-events: none !important;
-	}
-	.firepos {
-		position: absolute;
-		width: 0;
-		height: 0;
 		pointer-events: none !important;
 	}
 	.foldhint {

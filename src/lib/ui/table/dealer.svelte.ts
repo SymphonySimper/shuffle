@@ -1,10 +1,11 @@
 import { gsap } from 'gsap';
 import { beam } from '#lib/client/sound.svelte.ts';
-import type { Face } from './faces';
+import { FACES, scroll, type Face, type Rows } from './faces';
 import type { Pt } from './geometry';
 
 export const TV_PIVOT: Pt = [206, 102];
 const EXIT = 32;
+const ALL_IN = scroll('ALL IN');
 
 export interface Beam {
 	target: Pt | (() => Pt);
@@ -64,6 +65,8 @@ const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
 
 export class Dealer {
 	face = $state<Face>('idle');
+	/** Overrides the face while set: frames of scrolling text. */
+	screen = $state<Rows | null>(null);
 	readonly pose = {
 		bob: 0,
 		tilt: 0,
@@ -75,7 +78,11 @@ export class Dealer {
 		flash: 0,
 		tip: 0,
 		hop: 0,
-		spin: 0
+		spin: 0,
+		red: 0,
+		leanX: 0,
+		leanY: 0,
+		leanT: 0
 	};
 	clock = 0;
 	private beams = new Set<Beam>();
@@ -86,6 +93,9 @@ export class Dealer {
 	private revert: gsap.core.Tween | null = null;
 	private heard = { reach: 0, absorb: 0 };
 	private lit = new Set<HTMLElement>();
+	/** The face he holds while watching an all-in player. */
+	private watching: Face | null = null;
+	private shouting: gsap.core.Timeline | null = null;
 
 	constructor(private low: () => boolean) {}
 
@@ -105,9 +115,13 @@ export class Dealer {
 		let blinker: gsap.core.Tween;
 		const blink = () => {
 			blinker = gsap.delayedCall(rnd(2.2, 4.2), () => {
-				if (this.face === 'idle') {
+				const open = this.watching ?? 'idle';
+				if (this.face === open) {
 					this.face = 'blink';
-					gsap.delayedCall(0.13, () => this.face === 'blink' && (this.face = 'idle'));
+					gsap.delayedCall(
+						0.13,
+						() => this.face === 'blink' && (this.face = this.watching ?? 'idle')
+					);
 				}
 				blink();
 			});
@@ -117,6 +131,7 @@ export class Dealer {
 			gsap.ticker.remove(tick);
 			idle.forEach((t) => t.kill());
 			blinker.kill();
+			this.shouting?.kill();
 			gsap.killTweensOf(this.pose);
 			this.beams.clear();
 			this.engulf();
@@ -144,7 +159,77 @@ export class Dealer {
 		this.revert?.kill();
 		this.revert = null;
 		this.face = face;
-		if (seconds) this.revert = gsap.delayedCall(seconds, () => (this.face = 'idle'));
+		if (seconds)
+			this.revert = gsap.delayedCall(seconds, () => {
+				this.revert = null;
+				this.face = this.watching ?? 'idle';
+			});
+	}
+
+	/** Someone just went all in: a jump, a gasp, ALL IN across the screen. */
+	shout() {
+		if (this.low()) return;
+		this.dozeNow(false);
+		this.shouting?.kill();
+		const tl = gsap.timeline({ onComplete: () => void (this.screen = null) });
+		tl.call(() => void (this.screen = FACES.wow), [], 0.2);
+		tl.call(() => this.kick(1.4), [], 0.2);
+		tl.to(this.pose, { hop: -22, duration: 0.24, ease: 'power2.out', overwrite: 'auto' }, 0.2)
+			.to(this.pose, { hop: 0, duration: 0.65, ease: 'bounce.out' })
+			.fromTo(
+				this.pose,
+				{ spin: -8 },
+				{ spin: 0, duration: 1, ease: 'elastic.out(1.2,.35)' },
+				0.25
+			);
+		tl.fromTo(this.pose, { flash: 0.6 }, { flash: 0, duration: 0.45, ease: 'power2.out' }, 0.25);
+		ALL_IN.forEach((f, i) => tl.call(() => void (this.screen = f), [], 0.65 + i * 0.055));
+		this.shouting = tl;
+	}
+
+	/**
+	 * While someone is all in he turns his screen red and leans in to watch them
+	 * (x on the stage); null when the hand is over.
+	 */
+	watch(x: number | null) {
+		const calm = this.low();
+		if (x === null) {
+			if (!this.watching) return;
+			this.watching = null;
+			this.shouting?.kill();
+			this.screen = null;
+			if (this.face === 'keenL' || this.face === 'keenR') this.face = 'idle';
+			gsap.to(this.pose, {
+				red: 0,
+				leanX: 0,
+				leanY: 0,
+				leanT: 0,
+				duration: calm ? 0.01 : 0.7,
+				ease: 'power2.inOut',
+				overwrite: 'auto'
+			});
+			return;
+		}
+		const d = x - TV_PIVOT[0];
+		const face: Face = d < 0 ? 'keenL' : 'keenR';
+		const fresh = !this.watching;
+		this.watching = face;
+		this.dozeNow(false);
+		if (!this.revert && this.face !== 'blink') this.face = face;
+		const to = { leanX: clamp(d / 8, -16, 16), leanY: 6, leanT: clamp(d / 14, -8, 8) };
+		if (calm) {
+			gsap.killTweensOf(this.pose, 'red,leanX,leanY,leanT');
+			Object.assign(this.pose, to, { red: 1 });
+			return;
+		}
+		gsap.to(this.pose, { red: 1, duration: 0.25, delay: fresh ? 0.3 : 0, overwrite: 'auto' });
+		gsap.to(this.pose, {
+			...to,
+			duration: 1,
+			delay: fresh ? 0.5 : 0,
+			ease: 'elastic.out(1,.6)',
+			overwrite: 'auto'
+		});
 	}
 	look(x: number) {
 		gsap.to(this.pose, {
@@ -154,7 +239,11 @@ export class Dealer {
 			ease: this.low() ? 'power2.out' : 'elastic.out(1,.55)',
 			overwrite: 'auto'
 		});
-		if (['idle', 'left', 'right', 'down', 'blink'].includes(this.face) && !this.revert)
+		if (
+			['idle', 'left', 'right', 'down', 'blink'].includes(this.face) &&
+			!this.revert &&
+			!this.watching
+		)
 			this.face = x < TV_PIVOT[0] - 50 ? 'left' : x > TV_PIVOT[0] + 50 ? 'right' : 'down';
 	}
 
@@ -213,7 +302,7 @@ export class Dealer {
 
 	rest() {
 		this.look(TV_PIVOT[0]);
-		if (!this.revert) this.face = 'idle';
+		if (!this.revert) this.face = this.watching ?? 'idle';
 	}
 	kick(power = 1) {
 		if (this.low()) return;
@@ -234,10 +323,11 @@ export class Dealer {
 		);
 	}
 	source(): Pt {
-		const a = (this.pose.tilt * Math.PI) / 180;
+		const p = this.pose;
+		const a = ((p.tilt + p.leanT) * Math.PI) / 180;
 		return [
-			TV_PIVOT[0] - Math.sin(a) * EXIT + this.pose.dx,
-			TV_PIVOT[1] + Math.cos(a) * EXIT + this.pose.bob
+			TV_PIVOT[0] - Math.sin(a) * EXIT + p.dx + p.leanX,
+			TV_PIVOT[1] + Math.cos(a) * EXIT + p.bob + p.leanY
 		];
 	}
 

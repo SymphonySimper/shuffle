@@ -2,6 +2,8 @@
 	Dev only: the real table, fed by the real rules engine, so layouts can be
 	checked at any player count, as a player or a spectator, at any street.
 	/dev/table?n=6&at=flop&bets&spec   (at: preflop | flop | turn | river | show)
+	/dev/table?n=6&allin=2               then the next 2 players to act go all in, a second apart
+	  (allin=you: the others check or call until it's your turn, then you go all in)
 	/dev/table?n=6&live                 plays hands by itself, with every animation
 	  (&pace=1400 ms between actions, &folds=0.2 chance a player folds)
 -->
@@ -83,6 +85,29 @@
 		commits = [...commits, { no: ++commitNo, at: Date.now(), events: mine }].slice(-20);
 		game = next;
 	}
+
+	const allInArg = q.get('allin');
+	const allIns = allInArg === 'you' ? 1 : Number(allInArg ?? 0);
+	$effect(() => {
+		if (live || !allIns) return;
+		const timers = Array.from({ length: allIns }, (_, i) =>
+			setTimeout(
+				() => {
+					while (allInArg === 'you' && game.toAct && game.toAct !== meId) {
+						const l = legalActions(game, game.toAct)!;
+						const r = act(game, game.toAct, { kind: l.canCheck ? 'check' : 'call' }, Date.now());
+						if (!r.ok) return;
+						commit(r.value, r.events);
+					}
+					const who = game.toAct;
+					const r = who && act(game, who, { kind: 'allIn' }, Date.now());
+					if (r && r.ok) commit(r.value, r.events);
+				},
+				1200 + i * 1000
+			)
+		);
+		return () => timers.forEach(clearTimeout);
+	});
 
 	$effect(() => {
 		if (!live) return;

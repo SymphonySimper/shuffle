@@ -23,6 +23,9 @@
 		folded = false,
 		away = false,
 		allIn = false,
+		lean = null,
+		hop = false,
+		delay = 0,
 		winner = false,
 		move = null,
 		side = 1,
@@ -39,6 +42,12 @@
 		folded?: boolean;
 		away?: boolean;
 		allIn?: boolean;
+		/** Leaning in to watch someone who is all in: offset in px and tilt in degrees. */
+		lean?: { x: number; y: number; r: number } | null;
+		/** Jump first, the moment someone goes all in. */
+		hop?: boolean;
+		/** Seconds before this seat reacts, so the table doesn't move as one. */
+		delay?: number;
 		winner?: boolean;
 		move?: Move | null;
 		side?: -1 | 1;
@@ -54,58 +63,67 @@
 	class:folded
 	class:away
 	class:allin={allIn}
+	class:leaning={!!lean}
+	class:hopping={hop}
+	class:still={quality.low}
 	class:winner
 	style:left="{x}px"
 	style:top="{y}px"
+	style:--lx="{lean?.x ?? 0}px"
+	style:--ly="{lean?.y ?? 0}px"
+	style:--lr="{lean?.r ?? 0}deg"
+	style:--d="{delay}s"
 	{onclick}
 	aria-label={name}
 >
-	<div class="tile">
-		<div class="frame"><Avatar {name} {userId} {photo} /></div>
-		{#if idle}<span class="zz">z z</span>{/if}
-		{#if move}
-			{#key move}
-				<span
-					class="move {move.kind}"
-					class:inner-left={side === 1}
-					in:pop
-					aria-label={move.kind === 'fold' || move.kind === 'check'
-						? move.kind
-						: `${move.kind} ${move.amount}`}
-				>
-					{#if move.kind === 'check'}
-						<svg
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="#fff"
-							stroke-width="3.4"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-						>
-							<path d="M5 12l5 5 9-10" />
-						</svg>
-					{:else if move.kind === 'fold'}
-						<svg
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="#fff"
-							stroke-width="3.4"
-							stroke-linecap="round"
-						>
-							<path d="M6 6l12 12M18 6L6 18" />
-						</svg>
-					{:else if move.kind === 'allIn'}
-						<svg viewBox="0 0 24 24" fill="#fff">
-							<path
-								d="M12 2c1 3.6 5.5 5.6 5.5 11a5.5 5.5 0 0 1-11 0c0-2.6 1.3-4.3 2.6-5.6.2 1.9 1 3 2.2 3.4C11 8.3 11 5.4 12 2z"
-							/>
-						</svg>
-					{:else}
-						{move.kind === 'call' ? '' : '↑'}{move.amount}
-					{/if}
-				</span>
-			{/key}
-		{/if}
+	<div class="lean">
+		<div class="tile">
+			<div class="frame"><Avatar {name} {userId} {photo} /></div>
+			{#if idle}<span class="zz">z z</span>{/if}
+			{#if move}
+				{#key move}
+					<span
+						class="move {move.kind}"
+						class:inner-left={side === 1}
+						in:pop
+						aria-label={move.kind === 'fold' || move.kind === 'check'
+							? move.kind
+							: `${move.kind} ${move.amount}`}
+					>
+						{#if move.kind === 'check'}
+							<svg
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="#fff"
+								stroke-width="3.4"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							>
+								<path d="M5 12l5 5 9-10" />
+							</svg>
+						{:else if move.kind === 'fold'}
+							<svg
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="#fff"
+								stroke-width="3.4"
+								stroke-linecap="round"
+							>
+								<path d="M6 6l12 12M18 6L6 18" />
+							</svg>
+						{:else if move.kind === 'allIn'}
+							<svg viewBox="0 0 24 24" fill="#fff">
+								<ellipse cx="12" cy="6" rx="7" ry="3" />
+								<path d="M5 9.2c1.4 1.3 4 2 7 2s5.6-.7 7-2v2.6c0 1.7-3.1 3-7 3s-7-1.3-7-3z" />
+								<path d="M5 14.4c1.4 1.3 4 2 7 2s5.6-.7 7-2V17c0 1.7-3.1 3-7 3s-7-1.3-7-3z" />
+							</svg>
+						{:else}
+							{move.kind === 'call' ? '' : '↑'}{move.amount}
+						{/if}
+					</span>
+				{/key}
+			{/if}
+		</div>
 	</div>
 	<div class="plate">
 		<span class="nm">{name}</span>{#if stack !== null}<span class="st">{stack}</span>{/if}
@@ -122,6 +140,44 @@
 		border: 0;
 		padding: 0;
 		color: inherit;
+	}
+	/* all in: the others hop, then lean toward the player; the player grows a little */
+	.lean {
+		transition: transform 0.6s cubic-bezier(0.3, 1.3, 0.5, 1);
+	}
+	.leaning .lean {
+		transform: translate(var(--lx), var(--ly)) rotate(var(--lr));
+		transition-duration: 0.9s;
+		transition-delay: calc(var(--d) + 0.2s);
+	}
+	.allin .lean {
+		transform: scale(1.14);
+		transition: transform 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 0.3s;
+	}
+	.hopping .lean {
+		animation: hop 0.5s cubic-bezier(0.3, 0.7, 0.4, 1) var(--d) backwards;
+	}
+	@keyframes hop {
+		0%,
+		100% {
+			translate: 0 0;
+			scale: 1;
+		}
+		40% {
+			translate: 0 -9px;
+			scale: 1.04;
+		}
+	}
+	.plate {
+		transition: transform 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 0.3s;
+	}
+	.allin .plate {
+		transform: translateY(5px);
+	}
+	.still .lean,
+	.still .plate {
+		transition: none;
+		animation: none;
 	}
 	.tile {
 		position: relative;
@@ -174,7 +230,7 @@
 		background: #f08a1c;
 	}
 	.allIn {
-		background: linear-gradient(#ff7a2a, #e0311c);
+		background: linear-gradient(#ff5a6e, #b3122a);
 	}
 	.fold {
 		background: #c8364a;
@@ -210,7 +266,8 @@
 	.away .frame {
 		filter: grayscale(1);
 	}
-	.seat.acting {
+	.seat.acting,
+	.seat.allin {
 		z-index: 2;
 	}
 	.acting .tile {
@@ -223,11 +280,6 @@
 			0 0 0 6px rgba(255, 255, 255, 0.25),
 			0 0 20px 6px rgba(255, 255, 255, 0.35);
 		animation: pulse 1.4s ease-in-out infinite;
-	}
-	.allin .frame {
-		box-shadow:
-			0 0 0 2px #ff5a1e,
-			0 0 18px 6px rgba(255, 110, 20, 0.6);
 	}
 	.winner .frame {
 		box-shadow:

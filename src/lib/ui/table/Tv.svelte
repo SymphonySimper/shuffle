@@ -13,7 +13,7 @@
 	const all = Array.from({ length: FACE_W * FACE_H }, (_, i) =>
 		dot(i % FACE_W, Math.floor(i / FACE_W))
 	);
-	const lit = $derived(litDots(dealer.face).map(([x, y]) => dot(x, y)));
+	const lit = $derived(litDots(dealer.screen ?? dealer.face).map(([x, y]) => dot(x, y)));
 
 	let body = $state<SVGGElement>();
 	let antL = $state<SVGGElement>();
@@ -21,6 +21,8 @@
 	let tip = $state<SVGCircleElement>();
 	let glow = $state<SVGRectElement>();
 	let shadow = $state<SVGEllipseElement>();
+	let red = $state<SVGGElement>();
+	const tips: SVGCircleElement[] = $state([]);
 
 	onMount(() =>
 		dealer.onFrame(() => {
@@ -29,14 +31,17 @@
 			const sway = dealer.calm ? 0 : p.sway;
 			body?.setAttribute(
 				'transform',
-				`translate(${p.dx.toFixed(2)} ${bob.toFixed(2)}) rotate(${(p.tilt + p.spin).toFixed(2)} ${PX} ${PY}) translate(200 194) scale(${(2 - p.sq).toFixed(3)} ${p.sq.toFixed(3)}) translate(-200 -194)`
+				`translate(${(p.dx + p.leanX).toFixed(2)} ${(bob + p.leanY).toFixed(2)}) rotate(${(p.tilt + p.spin + p.leanT).toFixed(2)} ${PX} ${PY}) translate(200 194) scale(${(2 - p.sq).toFixed(3)} ${p.sq.toFixed(3)}) translate(-200 -194)`
 			);
+			red?.setAttribute('opacity', p.red.toFixed(3));
+			const pulse = dealer.calm ? 1 : 0.65 + 0.35 * Math.sin(dealer.clock * 2.9);
+			for (const t of tips) t?.setAttribute('opacity', (p.red * pulse).toFixed(3));
 			antL?.setAttribute('transform', `rotate(${(p.antL + sway).toFixed(2)} 186 134)`);
 			antR?.setAttribute('transform', `rotate(${(p.antR - sway).toFixed(2)} 214 134)`);
 			tip?.setAttribute('opacity', p.tip.toFixed(3));
 			glow?.setAttribute('opacity', p.flash.toFixed(3));
 			shadow?.setAttribute('rx', Math.max(10, 24 * (1 + bob / 14)).toFixed(1));
-			shadow?.setAttribute('cx', (200 + p.dx + p.tilt * 0.8).toFixed(1));
+			shadow?.setAttribute('cx', (200 + p.dx + p.leanX + (p.tilt + p.leanT) * 0.8).toFixed(1));
 		})
 	);
 </script>
@@ -70,6 +75,14 @@
 			<stop offset="0" stop-color="#ff5a6e" stop-opacity=".6" />
 			<stop offset="1" stop-color="#ff5a6e" stop-opacity="0" />
 		</radialGradient>
+		<linearGradient id="tv-redglass" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#4a0a16" />
+			<stop offset="1" stop-color="#1c0208" />
+		</linearGradient>
+		<radialGradient id="tv-redtip">
+			<stop offset="0" stop-color="#ff5a6e" stop-opacity=".9" />
+			<stop offset="1" stop-color="#ff5a6e" stop-opacity="0" />
+		</radialGradient>
 		<radialGradient id="tv-shadow">
 			<stop offset="0" stop-color="#05010a" />
 			<stop offset=".55" stop-color="#05010a" stop-opacity=".6" />
@@ -96,6 +109,8 @@
 				/>
 				<circle cx="176" cy="114" r="3.2" fill="url(#tv-brass)" />
 				<circle bind:this={tip} cx="176" cy="114" r="9" fill="url(#tv-tip)" opacity="0" />
+				<circle bind:this={tips[0]} opacity="0" cx="176" cy="114" r="10" fill="url(#tv-redtip)" />
+				<circle bind:this={tips[1]} opacity="0" cx="176" cy="114" r="3.2" fill="#ff5a6e" />
 			</g>
 			<g bind:this={antR}>
 				<path
@@ -106,6 +121,7 @@
 				/>
 				<circle cx="226" cy="110" r="3.2" fill="#ff5a6e" />
 				<circle cx="226" cy="110" r="8" fill="url(#tv-red)" />
+				<circle bind:this={tips[2]} opacity="0" cx="226" cy="110" r="12" fill="url(#tv-redtip)" />
 			</g>
 			<rect x="155" y="131" width="90" height="65" rx="15" fill="#0a0212" opacity=".3" />
 			<g>
@@ -129,6 +145,9 @@
 				/>
 			</g>
 			<rect x="164" y="138" width="72" height="46" rx="8" fill="url(#tv-glass)" />
+			<g bind:this={red} opacity="0">
+				<rect x="164" y="138" width="72" height="46" rx="8" fill="url(#tv-redglass)" />
+			</g>
 			<rect
 				bind:this={glow}
 				x="164"

@@ -71,6 +71,39 @@ export const FACES = {
 		'.....#####.....',
 		''
 	),
+	wow: F(
+		'..###.....###..',
+		'.#...#...#...#.',
+		'.#.#.#...#.#.#.',
+		'.#...#...#...#.',
+		'..###.....###..',
+		'',
+		'......###......',
+		'.....#...#.....',
+		'......###......'
+	),
+	keenL: F(
+		'.####..####....',
+		'',
+		'.##.....##.....',
+		'.##.....##.....',
+		'',
+		'',
+		'...#####.......',
+		'',
+		''
+	),
+	keenR: F(
+		'....####..####.',
+		'',
+		'.....##.....##.',
+		'.....##.....##.',
+		'',
+		'',
+		'.......#####...',
+		'',
+		''
+	),
 	cash: F(
 		'...#.......#...',
 		'..###.....###..',
@@ -176,9 +209,33 @@ export const FACES = {
 } satisfies Record<string, string[]>;
 
 export type Face = keyof typeof FACES;
+/** A screen drawn row by row, for frames that aren't a face (scrolling text). */
+export type Rows = readonly string[];
 
-export function litDots(face: Face): [number, number][] {
+export function litDots(face: Face | Rows): [number, number][] {
+	const rows = typeof face === 'string' ? FACES[face] : face;
 	const out: [number, number][] = [];
-	FACES[face].forEach((row, y) => [...row].forEach((c, x) => c === '#' && out.push([x, y])));
+	rows.forEach((row, y) => [...row].forEach((c, x) => c === '#' && out.push([x, y])));
 	return out;
+}
+
+const GLYPHS: Record<string, string[]> = {
+	A: ['.#.', '#.#', '###', '#.#', '#.#'],
+	I: ['###', '.#.', '.#.', '.#.', '###'],
+	L: ['#..', '#..', '#..', '#..', '###'],
+	N: ['#..#', '##.#', '#.##', '#..#', '#..#'],
+	' ': ['..', '..', '..', '..', '..']
+};
+
+/** Every frame of `text` scrolling right to left across the screen, in 5-dot capitals. */
+export function scroll(text: string): Rows[] {
+	const band = ['', '', '', '', ''];
+	for (const ch of text) GLYPHS[ch]!.forEach((g, i) => (band[i] += g + '.'));
+	const top = 2;
+	return Array.from({ length: band[0]!.length + FACE_W + 1 }, (_, off) =>
+		Array.from({ length: FACE_H }, (_, y) => {
+			const r = band[y - top];
+			return r ? ('.'.repeat(FACE_W) + r + '.'.repeat(FACE_W)).slice(off, off + FACE_W) : '';
+		}).map((row) => row.padEnd(FACE_W, '.'))
+	);
 }
