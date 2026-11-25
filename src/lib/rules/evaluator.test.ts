@@ -5,7 +5,8 @@ import {
 	compareScores,
 	describeHand,
 	describeHolding,
-	describeShowdown
+	describeShowdown,
+	rankShowdown
 } from './evaluator';
 
 const cat = (s: string) => bestHand(parseCards(s)).category;
@@ -101,5 +102,21 @@ describe('describeShowdown', () => {
 			'Straight, king high',
 			'Straight, king high'
 		]);
+	});
+});
+
+describe('rankShowdown', () => {
+	const best = (hole: string, board: string) => bestHand(parseCards(`${hole} ${board}`)).cards;
+	const board = '7d Qs Kc Jc 9d';
+
+	it('places the best hand first and lets tied hands share a place', () => {
+		const hands = [
+			best('2s Js', board), // pair of jacks, K Q 9
+			best('Th 8c', board), // straight
+			best('Ah Jd', board), // pair of jacks, A K Q
+			best('Ts 8h', board), // the same straight
+			best('4h Jd', board) // pair of jacks, K Q 9 again
+		];
+		expect(rankShowdown(hands)).toEqual([4, 1, 3, 1, 4]);
 	});
 });

@@ -11,7 +11,14 @@
 		],
 		kick: ['M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4', 'M9 17l-5-5 5-5', 'M4 12h11'],
 		skip: ['M5 5l9 7-9 7z', 'M19 5v14'],
-		flag: ['M5 21V4', 'M5 4h12l-2.5 4.5L17 13H5']
+		flag: ['M5 21V4', 'M5 4h12l-2.5 4.5L17 13H5'],
+		leave: ['M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3', 'M15 17l5-5-5-5', 'M20 12H9'],
+		smile: [
+			'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z',
+			'M8.5 14.5c1.8 2 5.2 2 7 0',
+			'M9 10h.01',
+			'M15 10h.01'
+		]
 	} satisfies Record<string, string[]>;
 	export type IconName = keyof typeof PATHS;
 </script>

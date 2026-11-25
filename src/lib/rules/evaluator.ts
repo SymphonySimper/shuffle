@@ -170,6 +170,12 @@ export function describeShowdown(bests: Card[][]): string[] {
 	});
 }
 
+/** Places for the showdown list: 1 for the best hand, tied hands share a place. */
+export function rankShowdown(bests: Card[][]): number[] {
+	const scores = bests.map((b) => bestHand(b).score);
+	return scores.map((s) => 1 + scores.filter((o) => compareScores(o, s) > 0).length);
+}
+
 export function describeHolding(hole: Card[], board: Card[]): string | null {
 	if (hole.length !== 2) return null;
 	if (board.length >= 3) return describeHand(bestHand([...hole, ...board]));

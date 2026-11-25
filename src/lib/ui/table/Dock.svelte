@@ -9,6 +9,7 @@
 	import { driftOut, popIn, popOut, slideDown, slideUp } from '../motion';
 	import Avatar from './Avatar.svelte';
 	import BetSheet from './BetSheet.svelte';
+	import { EMOJI } from './emotes';
 
 	let {
 		view,
@@ -56,6 +57,11 @@
 		onsheet(open && sheetEl ? sheetEl : null);
 	});
 
+	/** Opens the borrow sheet (the showdown screen's BORROW lands here). */
+	export function borrow() {
+		if (canLoan) sheet = 'borrow';
+	}
+
 	async function go(intent: Intent) {
 		busy = true;
 		try {
@@ -71,16 +77,6 @@
 		void go(intent);
 	}
 
-	const EMOJI: Record<string, string> = {
-		laugh: '😂',
-		cry: '😭',
-		angry: '😤',
-		cool: '😎',
-		thumbs: '👍',
-		money: '🤑',
-		skull: '💀',
-		clap: '👏'
-	};
 	let picking = $state(false);
 </script>
 

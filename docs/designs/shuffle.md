@@ -263,9 +263,18 @@ deck as an input; tests pass fixed decks.
     just the amount, and the chip bank picks the chips and makes change.
 *   **Next hand** starts automatically 6 seconds after a hand ends (12 after a
     showdown, so everyone can read the hands) if at least 2 active players
-    have chips; that pause is also the borrowing window. After a showdown a
-    tap is a vote to skip the wait: the panel stays up showing who has
-    skipped, and once every active player has, the next hand is dealt.
+    have chips; that pause is also the borrowing window. Once every active
+    player has voted to skip the wait, the next hand is dealt.
+*   **Showdown screen**: a showdown covers the whole screen: the board (the
+    winning cards lit), then every shown hand ranked best first, starting
+    right under the board. Each row is place, avatar, name, hand and the
+    two hole cards; tied hands share a place. Winners' rows are gold with a
+    crown and what they took; your row is cream like the cards (gold with a
+    cream rim if you won). The bottom bar has Leave (asks first), the main
+    button (NEXT HAND votes to skip, then READY; BORROW when you are bust,
+    which drops you on the table with the borrow sheet open; SEE TABLE for
+    spectators and anyone who cannot vote) with the time left draining along
+    its bottom, and reactions; above it, who is ready.
 *   **Hand evaluator**: best 5 of 7 by checking all 21 combinations; returns
     the category and the five cards for highlighting.
 
@@ -344,7 +353,7 @@ than 2 hours, in case a scheduled job was lost.
     tossed in an arc and hop once; board cards slide out of the deck face
     down and turn over, after the last street's bets reach the pot. Numbers
     roll to their new value. Things that come and go (bubbles, labels, the
-    showdown panel, sheets) have in and out transitions. With low effects
+    showdown screen, sheets) have in and out transitions. With low effects
     flights are short and straight and nothing else animates.
 *   **Dealer**: a floating walnut-and-brass TV (rabbit-ear antennas, bow tie,
     15 x 9 amber dot-matrix face) over the far end of the table. It has no

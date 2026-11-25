@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { useQuery } from 'convex-svelte';
 	import { gsap } from 'gsap';
 	import { onMount, untrack } from 'svelte';
@@ -20,7 +21,8 @@
 		type PublicView,
 		type SeatView,
 		DEALER_NAME,
-		describeShowdown
+		describeShowdown,
+		rankShowdown
 	} from '#lib/rules/client.ts';
 	import BeamLayer from './table/BeamLayer.svelte';
 	import Carry from './table/Carry.svelte';
@@ -28,6 +30,7 @@
 	import { chipList, CHIP_COLOR, looksLike, pilesAround, seeded, without } from './table/chips';
 	import { Dealer, TV_PIVOT } from './table/dealer.svelte';
 	import Dock from './table/Dock.svelte';
+	import { EMOJI } from './table/emotes';
 	import {
 		BOARD,
 		BOARD_W,
@@ -68,6 +71,7 @@
 	import SeatTile, { type Move } from './table/SeatTile.svelte';
 	import Tv from './table/Tv.svelte';
 	import Avatar from './table/Avatar.svelte';
+	import Showdown, { type ShowdownAction } from './table/Showdown.svelte';
 
 	let {
 		roomId,
@@ -233,18 +237,21 @@
 			p: view.players.find((x) => x.userId === r.userId)
 		}));
 		const full = shown.filter(({ p }) => p?.shownBest);
-		const named = new Map(
-			describeShowdown(full.map(({ p }) => p!.shownBest!)).map((n, i) => [full[i]!.r.userId, n])
-		);
+		const bests = full.map(({ p }) => p!.shownBest!);
+		const named = new Map(describeShowdown(bests).map((n, i) => [full[i]!.r.userId, n]));
+		const places = new Map(rankShowdown(bests).map((n, i) => [full[i]!.r.userId, n]));
 		return shown
 			.map(({ r, p }) => ({
 				userId: r.userId,
 				name: r.userId === me?.userId ? 'You' : (p?.name ?? ''),
+				photo: avatars.get(r.userId) ?? null,
 				cards: r.cards,
 				hand: named.get(r.userId) ?? p?.shownName ?? '',
-				won: won.get(r.userId) ?? 0
+				won: won.get(r.userId) ?? 0,
+				place: places.get(r.userId) ?? full.length + 1,
+				me: r.userId === me?.userId
 			}))
-			.sort((a, b) => b.won - a.won);
+			.sort((a, b) => a.place - b.place || b.won - a.won);
 	});
 	let hiddenHand = $state(-1);
 	let skippedHand = $state(-1);
@@ -264,6 +271,23 @@
 		skippedHand = result.handNo;
 		play('tap', { volume: 0.5 });
 		call(api.games.act, { roomId, intent: { kind: 'skip' } });
+	}
+	const bust = $derived(!!seat?.loan.canBorrow && seat.loan.available > 0 && !seat.legal);
+	const showdownAction: ShowdownAction = $derived(
+		bust ? 'borrow' : canSkip ? (iSkipped ? 'ready' : 'next') : 'hide'
+	);
+	let dock = $state<ReturnType<typeof Dock>>();
+	function showdownGo() {
+		if (!result) return;
+		if (showdownAction === 'borrow') {
+			hiddenHand = result.handNo;
+			dock?.borrow();
+		} else if (showdownAction === 'hide') hiddenHand = result.handNo;
+		else skipWait();
+	}
+	async function leave() {
+		await call(api.rooms.leaveRoom, { roomId });
+		goto('/');
 	}
 	let resultAt = $state(0);
 	let resultHand = -1;
@@ -1129,16 +1153,6 @@
 	});
 	$effect(() => feed.ingest(gameId, commits));
 
-	const EMOJI: Record<string, string> = {
-		laugh: '😂',
-		cry: '😭',
-		angry: '😤',
-		cool: '😎',
-		thumbs: '👍',
-		money: '🤑',
-		skull: '💀',
-		clap: '👏'
-	};
 	const recent = useQuery(api.social.recentEmotes, () => ({ roomId }));
 	const bubbles = $derived((recent.data ?? []).filter((e) => now - e.at < 4_000));
 	const myBubble = $derived(bubbles.findLast((b) => b.userId === me?.userId) ?? null);
@@ -1462,77 +1476,6 @@
 						{EMOJI[b.emote] ?? ''}
 					</div>
 				{/each}
-				{#if lineup.length && hiddenHand !== result?.handNo}
-					<button
-						class="hush"
-						aria-label={canSkip ? 'Skip to the next hand' : 'Hide the showdown'}
-						onclick={skipWait}
-						in:fadeIn
-						out:fadeOut
-					></button>
-					<div
-						class="lineup"
-						class:roomy={lineup.length <= 6}
-						style:left="{TABLE_CENTRE[0]}px"
-						style:top="{TABLE_CENTRE[1]}px"
-						in:popIn={{ start: 0.7 }}
-						out:popOut
-					>
-						<div class="sdboard">
-							{#each view.board as c (c)}
-								<PCard
-									card={c}
-									w={lineup.length <= 6 ? 50 : 44}
-									win={best.has(c)}
-									lose={!best.has(c)}
-								/>
-							{/each}
-						</div>
-						{#if lineup.filter((h) => h.won > 0).length > 1}
-							<p class="split">SPLIT POT</p>
-						{/if}
-						<div class="hands">
-							{#each lineup as h, i (h.userId)}
-								<div class="hand" class:won={h.won > 0} style:--i={i}>
-									<div class="pair">
-										{#each h.cards as c (c)}
-											<PCard card={c} w={42} win={best.has(c) && h.won > 0} />
-										{/each}
-									</div>
-									<b class="who">{h.name}</b>
-									<small class="what">{h.hand}</small>
-									{#if h.won > 0}<span class="takes">+{h.won}</span>{/if}
-								</div>
-							{/each}
-						</div>
-						{#key resultAt}
-							<div
-								class="next"
-								style:--ms="{nextHandDelay(result) - 400}ms"
-								aria-label="Next hand soon"
-							></div>
-						{/key}
-						{#if canSkip}
-							<div class="skips">
-								<span class="votes" aria-label="Who has skipped">
-									{#each voters as p (p.userId)}
-										{@const done = skippers.has(p.userId) || (p.userId === me?.userId && iSkipped)}
-										<span class="voter" class:done>
-											<Avatar
-												name={p.name}
-												userId={p.userId}
-												photo={avatars.get(p.userId) ?? null}
-												size={30}
-											/>
-											{#if done}<i in:popIn>✓</i>{/if}
-										</span>
-									{/each}
-								</span>
-								<small>{iSkipped ? 'Waiting for the others' : 'Tap to skip'}</small>
-							</div>
-						{/if}
-					</div>
-				{/if}
 				{#each labels as l (l.id)}
 					<div
 						class="label"
@@ -1585,6 +1528,7 @@
 
 	{#if me}
 		<Dock
+			bind:this={dock}
 			{view}
 			{seat}
 			{me}
@@ -1601,6 +1545,30 @@
 </div>
 
 <div class="privacy" class:on={peeking} style:--px="{peekAt[0]}px" style:--py="{peekAt[1]}px"></div>
+
+{#if result && lineup.length && hiddenHand !== result.handNo}
+	<Showdown
+		handNo={result.handNo}
+		board={view.board}
+		lit={best}
+		rows={lineup}
+		voters={voters.map((p) => ({
+			userId: p.userId,
+			name: p.userId === me?.userId ? 'You' : p.name,
+			photo: avatars.get(p.userId) ?? null,
+			done: skippers.has(p.userId) || (p.userId === me?.userId && iSkipped)
+		}))}
+		action={showdownAction}
+		drainMs={nextHandDelay(result) - 400}
+		drainKey={resultAt}
+		bubbles={new Map(
+			bubbles.map((b) => [b.userId, { id: String(b.id), char: EMOJI[b.emote] ?? '' }])
+		)}
+		onaction={showdownGo}
+		onleave={leave}
+		onemote={me ? (emote) => call(api.social.emote, { roomId, emote }) : null}
+	/>
+{/if}
 
 <div class="flights">
 	{#each flights as f (f.id)}
@@ -1992,189 +1960,6 @@
 		border: 7px solid transparent;
 		border-top-color: #fff;
 		border-bottom: 0;
-	}
-	.hush {
-		position: absolute;
-		/* the stage sits on the box's bottom edge: reaching further down only lets the room scroll */
-		inset: -2000px -2000px 0;
-		border: 0;
-		background: radial-gradient(
-			ellipse 300px 360px at 50% calc(50% + 10px),
-			rgba(14, 5, 20, 0.55),
-			rgba(14, 5, 20, 0.8)
-		);
-	}
-	.skips {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 6px;
-		margin-top: -2px;
-	}
-	.votes {
-		display: flex;
-		gap: 7px;
-	}
-	.voter {
-		position: relative;
-		opacity: 0.45;
-		transition: opacity 0.2s;
-	}
-	.voter.done {
-		opacity: 1;
-	}
-	.voter i {
-		position: absolute;
-		right: -5px;
-		bottom: -5px;
-		width: 17px;
-		height: 17px;
-		border-radius: 50%;
-		background: #3ddc84;
-		color: #062012;
-		font: 900 11px/17px var(--font-body);
-		font-style: normal;
-		text-align: center;
-	}
-	.skips small {
-		font: 800 12px/1 var(--font-body);
-		color: rgba(255, 255, 255, 0.6);
-		letter-spacing: 0.3px;
-	}
-	.lineup {
-		position: absolute;
-		width: 348px;
-		transform: translate(-50%, -50%);
-		padding: 16px 12px 14px;
-		border-radius: 26px;
-		background: rgba(26, 10, 32, 0.94);
-		box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 12px;
-		pointer-events: none !important;
-	}
-	.sdboard {
-		display: flex;
-		gap: 6px;
-	}
-	.split {
-		margin: -4px 0 -2px;
-		font: 15px var(--font-chunky);
-		letter-spacing: 1.5px;
-		color: #ffcf4a;
-		text-shadow: 0 2px 0 #a8650a;
-	}
-	.hands {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: 8px;
-	}
-	.hand {
-		position: relative;
-		width: 102px;
-		padding: 9px 5px 8px;
-		border-radius: 16px;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		background: rgba(255, 255, 255, 0.06);
-		animation: deal-in 0.4s cubic-bezier(0.2, 1.3, 0.4, 1) calc(var(--i) * 0.12s) backwards;
-	}
-	.lineup.roomy {
-		padding: 22px 14px 18px;
-		gap: 22px;
-	}
-	.roomy .sdboard {
-		gap: 7px;
-	}
-	.roomy .hands {
-		gap: 14px 10px;
-	}
-	.roomy .hand {
-		padding: 13px 5px 11px;
-	}
-	.roomy .pair {
-		margin-bottom: 8px;
-	}
-	.roomy .who {
-		font-size: 17px;
-	}
-	.roomy .what {
-		font-size: 13px;
-		margin-top: 2px;
-	}
-	.roomy .skips {
-		gap: 9px;
-	}
-	.hand.won {
-		background: linear-gradient(rgba(120, 80, 0, 0.92), rgba(70, 40, 0, 0.92));
-		box-shadow:
-			0 0 0 2px #ffcf4a,
-			0 0 22px 4px rgba(255, 200, 60, 0.4);
-	}
-	.pair {
-		display: flex;
-		margin-bottom: 4px;
-	}
-	.pair :global(.card + .card) {
-		margin-left: -10px;
-		transform: rotate(6deg) translateY(1px);
-	}
-	.pair :global(.card:first-child) {
-		transform: rotate(-4deg);
-	}
-	.who {
-		max-width: 96px;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font: 16px/1.15 var(--font-chunky);
-		letter-spacing: 0.3px;
-		color: #fff;
-	}
-	.what {
-		max-width: 98px;
-		text-align: center;
-		font: 800 12px/1.2 var(--font-body);
-		color: rgba(255, 255, 255, 0.7);
-	}
-	.won .what {
-		color: #ffe39a;
-	}
-	.takes {
-		position: absolute;
-		top: -9px;
-		right: -6px;
-		padding: 2px 8px;
-		border-radius: 999px;
-		font: 16px/1.15 var(--font-chunky);
-		color: #3a1d00;
-		background: linear-gradient(#ffe066, #ffb21e);
-		box-shadow: 0 2px 0 #a8650a;
-		transform: rotate(6deg);
-	}
-	.next {
-		width: 160px;
-		height: 4px;
-		border-radius: 2px;
-		background: rgba(255, 255, 255, 0.5);
-		transform-origin: left;
-		animation: drain var(--ms) linear forwards;
-		opacity: 0.6;
-	}
-	@keyframes drain {
-		to {
-			transform: scaleX(0);
-		}
-	}
-	@keyframes deal-in {
-		from {
-			opacity: 0;
-			transform: translateY(-14px) scale(0.85);
-		}
 	}
 	.label {
 		position: absolute;

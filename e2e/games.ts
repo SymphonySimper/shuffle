@@ -84,7 +84,8 @@ async function looks(p: Player, when: string) {
 			'.dock .row1',
 			'.sheetwrap:not([data-closing]) .betsheet',
 			'.seat .tile',
-			'.mine'
+			'.mine',
+			'[data-testid=showdown] .bar'
 		];
 		for (const sel of must)
 			for (const el of document.querySelectorAll<HTMLElement>(sel)) {
@@ -228,7 +229,10 @@ async function move(p: Player): Promise<string> {
 
 async function betweenHands(players: Player[]) {
 	for (const p of players) {
-		const borrow = p.page.locator('.dock .row1 button', { hasText: /^BORROW/ });
+		// at a showdown the BORROW is on the showdown screen, which covers the dock
+		const onShowdown = p.page.locator('[data-testid=showdown] button.go', { hasText: /^BORROW/ });
+		const inDock = p.page.locator('.dock .row1 button', { hasText: /^BORROW/ });
+		const borrow = (await onShowdown.count()) ? onShowdown : inDock;
 		if ((await borrow.count()) && (await borrow.isEnabled())) {
 			const sheet = p.page.locator('.sheetwrap:not([data-closing]) .betsheet');
 			const how = pickOne(['½', 'MAX', '¼']);
@@ -248,7 +252,7 @@ async function betweenHands(players: Player[]) {
 				report(`${p.name} could not borrow from the sheet`);
 			} else console.log(`    ${p.name}: ${label.replace(/\s+/g, ' ')} (${how})`);
 		}
-		const hush = p.page.getByRole('button', { name: 'Skip to the next hand' });
+		const hush = p.page.getByRole('button', { name: 'NEXT HAND', exact: true });
 		if (rand() < 0.7 && (await hush.count()) && (await hush.isVisible()))
 			await hush.click().catch(() => {});
 	}
@@ -334,7 +338,7 @@ async function game(size: number) {
 			continue;
 		}
 		const showdown = await host.page
-			.locator('.lineup')
+			.locator('[data-testid=showdown]')
 			.isVisible()
 			.catch(() => false);
 		if (showdown) {
