@@ -450,6 +450,41 @@ describe('votes and game end', () => {
 	});
 });
 
+describe('names', () => {
+	it('renaming tidies the name and updates your seat at once', async () => {
+		const { t, users, roomId } = await setup(2);
+		const name = await t.mutation(internal.users.setNameAsUser, {
+			asUser: users[0]!,
+			name: '  Big\n  \u202eBlind  Bandit and then some more  ',
+			...build
+		});
+		expect(name).toBe('Big Blind Bandit and the');
+		const room = (await t.query(internal.rooms.getAsUser, { asUser: users[1]!, roomId }))!;
+		expect(room.members!.find((m) => m.userId === users[0])!.name).toBe(name);
+		const me = await t.query(internal.users.meAsUser, { asUser: users[0]! });
+		expect(me!.name).toBe(name);
+	});
+
+	it('a new Google account is asked its name once', async () => {
+		const t = convexTest(schema, modules);
+		const u = await t.run((ctx) =>
+			ctx.db.insert('users', { name: 'Ada L', needsName: true, lifetimeNet: 0, joinAttempts: [] })
+		);
+		expect(await t.query(internal.users.welcomeAsUser, { asUser: u })).toMatchObject({
+			name: 'Ada L'
+		});
+		await t.mutation(internal.users.setNameAsUser, { asUser: u, name: 'Ada L', ...build });
+		expect(await t.query(internal.users.welcomeAsUser, { asUser: u })).toBeNull();
+	});
+
+	it('refuses an empty name', async () => {
+		const { t, users } = await setup(1);
+		await expect(
+			t.mutation(internal.users.setNameAsUser, { asUser: users[0]!, name: ' \t ', ...build })
+		).rejects.toThrow(/NAME_EMPTY/);
+	});
+});
+
 describe('one table at a time', () => {
 	const settings = { ...DEFAULT_SETTINGS, startingChips: [...DEFAULT_SETTINGS.startingChips] };
 

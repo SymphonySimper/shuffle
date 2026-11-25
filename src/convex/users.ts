@@ -1,14 +1,25 @@
 import { vGoogleProfile } from '@convex-dev/auth/methods/google/server';
 import { v } from 'convex/values';
-import type { Doc } from './_generated/dataModel';
-import { internalMutation, type QueryCtx } from './_generated/server';
+import type { Doc, Id } from './_generated/dataModel';
+import { internalMutation, type MutationCtx, type QueryCtx } from './_generated/server';
 import { userMutation, userQuery } from './model/fn';
-import { fail, membersOf } from './model/util';
+import { checkBuild, fail, membersOf } from './model/util';
+
+export const NAME_MAX = 24;
+
+/** Tidy a typed name: no control characters, single spaces, at most NAME_MAX characters. */
+export function cleanName(raw: string): string {
+	const tidy = raw
+		.replace(/\s+/g, ' ')
+		.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, '')
+		.trim();
+	return [...tidy].slice(0, NAME_MAX).join('').trim();
+}
 
 const vGoogleMethod = v.object({ name: v.literal('google'), profile: vGoogleProfile });
 
 const displayName = (p: { name?: string; email?: string }) =>
-	(p.name ?? p.email?.split('@')[0] ?? 'Player').slice(0, 24);
+	cleanName(p.name ?? p.email?.split('@')[0] ?? '') || 'Player';
 
 export const createFromGoogle = internalMutation({
 	args: { method: vGoogleMethod },
@@ -17,6 +28,7 @@ export const createFromGoogle = internalMutation({
 			name: displayName(method.profile),
 			avatar: method.profile.picture,
 			email: method.profile.email,
+			needsName: true,
 			lifetimeNet: 0,
 			joinAttempts: []
 		});
@@ -47,7 +59,7 @@ async function gameSummary(ctx: QueryCtx, row: Doc<'results'>) {
 	const players = [];
 	for (const r of others.slice(0, 4)) {
 		const user = await ctx.db.get(r.userId!);
-		players.push({ userId: r.userId!, name: r.name, avatar: user?.avatar ?? null });
+		players.push({ userId: r.userId!, name: user?.name ?? r.name, avatar: user?.avatar ?? null });
 	}
 	return {
 		gameId: row.gameId,
@@ -106,6 +118,15 @@ const me_ = userQuery({}, async (ctx, userId) => {
 export const me = me_.pub;
 export const meAsUser = me_.asUser;
 
+/** Who still has to pick a name: new accounts, right after they first sign in. */
+const welcome_ = userQuery({}, async (ctx, userId) => {
+	const user = await ctx.db.get(userId);
+	if (!user?.needsName) return null;
+	return { userId, name: user.name, avatar: user.avatar ?? null };
+});
+export const welcome = welcome_.pub;
+export const welcomeAsUser = welcome_.asUser;
+
 const history_ = userQuery({}, async (ctx, userId) => {
 	const rows = await ctx.db
 		.query('results')
@@ -131,7 +152,7 @@ const game_ = userQuery({ gameId: v.id('games') }, async (ctx, userId, { gameId 
 		const user = await ctx.db.get(r.userId);
 		players.push({
 			userId: r.userId,
-			name: r.name,
+			name: user?.name ?? r.name,
 			avatar: user?.avatar ?? null,
 			stack: r.finalStack,
 			debt: r.debt,
@@ -172,9 +193,35 @@ export const onDevSignIn = internalMutation({
 	}
 });
 
+/**
+ * Change your display name. Tables you sit at pick it up at once; a game
+ * already running keeps the name it was dealt until it ends.
+ */
+async function rename(ctx: MutationCtx, userId: Id<'users'>, raw: string) {
+	const name = cleanName(raw);
+	if (!name) fail('NAME_EMPTY');
+	await ctx.db.patch(userId, { name, needsName: undefined });
+	const seats = await ctx.db
+		.query('members')
+		.withIndex('by_user', (q) => q.eq('userId', userId))
+		.collect();
+	for (const m of seats) await ctx.db.patch(m._id, { name });
+	return name;
+}
+
+const setName_ = userMutation(
+	{ name: v.string(), clientBuild: v.number() },
+	async (ctx, userId, { name, clientBuild }) => {
+		checkBuild(clientBuild);
+		return await rename(ctx, userId, name);
+	}
+);
+export const setName = setName_.pub;
+export const setNameAsUser = setName_.asUser;
+
 const setDevName_ = userMutation({ name: v.string() }, async (ctx, userId, { name }) => {
 	if (!devLoginAllowed()) fail('NOT_ALLOWED');
-	await ctx.db.patch(userId, { name: name.slice(0, 24) });
+	await rename(ctx, userId, name);
 	return null;
 });
 export const setDevName = setDevName_.pub;

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { DEALER_NAME } from '#lib/rules/client.ts';
 	import './layout.css';
-	import { setupAuth, setupConvex, useConvexClient } from 'convex-svelte';
+	import { setupAuth, setupConvex, useConvexClient, useQuery } from 'convex-svelte';
+	import { api } from '#convex/_generated/api.js';
 	import { PUBLIC_CONVEX_URL } from '$app/env/public';
 	import { setContext } from 'svelte';
 	import { createAuth } from '#lib/client/auth.svelte.ts';
@@ -11,6 +12,7 @@
 	import { setupTransitions } from '#lib/client/transition.svelte.ts';
 	import favicon from '#lib/assets/favicon.svg';
 	import Notice from '#lib/ui/kit/Notice.svelte';
+	import NameSheet from '#lib/ui/NameSheet.svelte';
 	import { MIN_SCREEN } from '#lib/ui/table/geometry.ts';
 	import type { LayoutProps } from './$types';
 
@@ -25,6 +27,9 @@
 	}));
 	setContext('auth', auth);
 	setupTransitions();
+	/** a new account is asked its name once, on whatever page it signed in */
+	const welcome = useQuery(api.users.welcome, () => (auth.isAuthenticated ? {} : 'skip'));
+	let welcomed = $state(false);
 
 	const ua = navigator.userAgent;
 	const inApp = detectInAppBrowser(ua);
@@ -83,6 +88,15 @@
 	</Notice>
 {:else}
 	{@render children()}
+	{#if welcome.data && !welcomed}
+		<NameSheet
+			welcome
+			name={welcome.data.name}
+			userId={welcome.data.userId}
+			photo={welcome.data.avatar}
+			onclose={() => (welcomed = true)}
+		/>
+	{/if}
 {/if}
 
 <div class="toasts" aria-live="polite">

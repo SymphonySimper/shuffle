@@ -17,6 +17,8 @@
 	import GameSheet from '#lib/ui/GameSheet.svelte';
 	import Avatar from '#lib/ui/table/Avatar.svelte';
 	import PCard from '#lib/ui/table/PCard.svelte';
+	import Icon from '#lib/ui/kit/Icon.svelte';
+	import NameSheet from '#lib/ui/NameSheet.svelte';
 
 	const auth = getContext<Auth>('auth');
 	const convexAuth = useAuth();
@@ -27,6 +29,7 @@
 	let code = $state('');
 	const clean = $derived(normalizeCode(code));
 	let menu = $state(false);
+	let renaming = $state(false);
 	let openGame = $state<Id<'games'> | null>(null);
 	let focused = $state(false);
 
@@ -88,6 +91,11 @@
 								/>
 							</svg>Privacy
 						</a>
+						{#if auth.isAuthenticated && me.data}
+							<button class="tile" onclick={() => ((menu = false), (renaming = true))}>
+								<Icon name="pencil" size={28} stroke={2.2} />Your name
+							</button>
+						{/if}
 						{#if auth.isAuthenticated}
 							<button class="tile red" onclick={() => ((menu = false), auth.signOut())}>
 								<svg
@@ -283,6 +291,14 @@
 			</div>
 		{/if}
 	</div>
+	{#if renaming && me.data}
+		<NameSheet
+			name={me.data.name}
+			userId={me.data.userId}
+			photo={me.data.avatar}
+			onclose={() => (renaming = false)}
+		/>
+	{/if}
 	{#if openGame}<GameSheet gameId={openGame} onclose={() => (openGame = null)} />{/if}
 </main>
 
@@ -307,6 +323,7 @@
 		min-height: 44px;
 	}
 	.hello {
+		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		line-height: 1.1;
@@ -316,6 +333,9 @@
 		color: rgba(255, 255, 255, 0.6);
 	}
 	.hello b {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
 		font: 20px var(--font-chunky);
 		color: #ffcf4a;
 	}

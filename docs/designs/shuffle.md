@@ -193,7 +193,7 @@ enforced by a lint rule.
 
 | Table | Client-readable? | Contents |
 | --- | --- | --- |
-| `users` | own profile | Name, avatar, auth user link, lifetime net (for the future leaderboard). |
+| `users` | own profile | Display name (asked once after sign-up, changeable from the menu), avatar, auth user link, lifetime net (for the future leaderboard). |
 | `rooms` | members | Code, settings, `locked`, creator, status, current game, game count, active vote, `lastActivityAt`. |
 | `roomSecrets` | **no** | 32-byte shuffle seed. |
 | `members` | members | Room, user, seat number or none, kicked-until-game. |

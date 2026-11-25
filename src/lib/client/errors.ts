@@ -31,6 +31,7 @@ const MESSAGES: Record<string, string> = {
 	NEED_PLAYERS: 'Need at least two at the table.',
 	NOT_ALL_READY: 'Wait until everyone seated is ready.',
 	SEED_NOT_READY: `${DEALER_NAME} is still unwrapping the cards. One moment.`,
+	NAME_EMPTY: 'Your name needs at least one letter.',
 	CLIENT_OUTDATED: 'A new version is out.'
 };
 

@@ -38,6 +38,8 @@ export default defineSchema({
 		name: v.string(),
 		avatar: v.optional(v.string()),
 		email: v.optional(v.string()),
+		/** a new account, not yet asked what to call them */
+		needsName: v.optional(v.boolean()),
 		lifetimeNet: v.number(),
 		joinAttempts: v.array(v.number())
 	}),
