@@ -205,7 +205,7 @@ describe('pile-ups', () => {
 	});
 
 	it('with nothing to pile on, the next player takes them straight away: no choice to make', () => {
-		const s = table({ a: [d4, 1], b: [find('draw', 'green', 2)], c: [7] }, n('blue', 5));
+		const s = table({ a: [d4, 1], b: [find('draw', 'green', 2)], c: [n('blue', 3)] }, n('blue', 5));
 		const r = must(act(s, 'a', { kind: 'play', card: d4 }, T));
 		expect(r.players[1]!.hand).toHaveLength(5);
 		expect(r.pending).toBe(0);
@@ -231,6 +231,16 @@ describe('drawing', () => {
 		expect(legalActions(r, 'a')?.playable).toEqual([n('red', 9)]);
 		expect(must(act(r, 'a', { kind: 'keep' }, T)).toAct).toBe('b');
 		expect(must(act(r, 'a', { kind: 'play', card: n('red', 9) }, T)).toAct).toBe('b');
+	});
+
+	it('with nothing to play, your turn draws for you; you still choose to play or keep what turns up', () => {
+		const draw = [n('green', 1), n('red', 9)];
+		const s = table({ a: [n('red', 3), 9], b: [n('blue', 1)], c: [4] }, n('red', 5), { draw });
+		const r = must(act(s, 'a', { kind: 'play', card: n('red', 3) }, T));
+		expect(r.toAct).toBe('b');
+		expect(r.stage).toBe('drawn');
+		expect(r.players[1]!.hand).toEqual([n('blue', 1), n('green', 1), n('red', 9)]);
+		expect(legalActions(r, 'b')).toMatchObject({ playable: [n('red', 9)], keep: true });
 	});
 
 	it('reshuffles the discards when the draw pile runs out', () => {
@@ -275,7 +285,7 @@ describe('spin', () => {
 	const draw = [n('red', 1), find('wild', null), n('blue', 2), n('green', 3), n('gold', 4)];
 
 	it('the player it hits names the colour, flips till it shows and keeps them all', () => {
-		let s = table({ a: [spin, 1], b: [2], c: [3] }, n('red', 5), { draw });
+		let s = table({ a: [spin, 1], b: [2], c: [n('green', 8)] }, n('red', 5), { draw });
 		s = must(act(s, 'a', { kind: 'play', card: spin }, T));
 		expect(s.toAct).toBe('b');
 		expect(s.stage).toBe('pick');
@@ -287,7 +297,7 @@ describe('spin', () => {
 	});
 
 	it('with the house rule, whoever plays it names the colour', () => {
-		const s = table({ a: [spin, 1], b: [2], c: [3] }, n('red', 5), {
+		const s = table({ a: [spin, 1], b: [2], c: [n('blue', 8)] }, n('red', 5), {
 			draw,
 			settings: { spinVictimPicks: false }
 		});
@@ -395,12 +405,19 @@ describe('a referee', () => {
 				let moves = 0;
 				while (s.phase === 'playing' && moves++ < 3000) {
 					expect(cardsInPlay(s)).toBe(DECK_SIZE);
+					expect(
+						new Set([...s.draw, ...s.discard, ...s.players.flatMap((q) => q.hand)]).size
+					).toBe(DECK_SIZE);
 					const who = s.toAct!;
 					const p = s.players.find((q) => q.userId === who)!;
 					expect(p.inRound && !p.out && p.status === 'active').toBe(true);
 					for (const q of s.players)
 						if (q.inRound && !q.out) expect(q.hand.length).toBeLessThan(s.settings.outAt);
 					if (!s.settings.pileUps) expect(s.pending).toBe(0);
+					// your turn means you can play something: otherwise you drew already
+					const left = s.draw.length + Math.max(0, s.discard.length - 1);
+					if (s.stage === 'play' && s.pending === 0 && left > 0)
+						expect(legalActions(s, who)!.playable.length).toBeGreaterThan(0);
 					// facing a pile-up means you can add to it: otherwise you took it already
 					if (s.pending > 0 && s.stage === 'play')
 						expect(p.hand.some((c) => drawValue(c) >= s.lastDraw)).toBe(true);

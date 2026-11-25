@@ -299,8 +299,10 @@ dealt automatically 8 seconds apart (sooner once everyone taps NEXT ROUND).
     alls, three dumps, two +2s and two +4s. Wilds: four wild, four wild +6, four
     wild +10 and eight spins. The card faces are our own design.
 *   **A round**: seven each; the first card up is a number. Match the colour or
-    the face; a wild names the colour. Can't play? Draw until you can, then play
-    that card or keep it. Empty your hand, or be the last one in, to win the
+    the face; a wild names the colour. With nothing you could play, your turn
+    draws for you (no DRAW button for a choice you don't have) until a card you
+    can play turns up; then you play it or keep it. DRAW stays for drawing when
+    you could have played. Empty your hand, or be the last one in, to win the
     round; the game's result is rounds won (no chips, so no history or chip
     totals change).
 *   **Cards**: skip, turn back (with two players: go again), skip all (go again),
@@ -324,7 +326,9 @@ dealt automatically 8 seconds apart (sooner once everyone taps NEXT ROUND).
     pile in the middle, where it lands a touch bigger, deals every drawn or
     taken card one at a time (a card shows in your hand, and a seat's count
     goes up, only as it lands; a pile-up's total counts down meanwhile), and
-    nothing starts before the card just played has landed. It carries a
+    nothing starts before the card just played has landed. Your turn (its
+    buttons and playable cards) waits until every card flying into your hand
+    has landed, so nothing moves under your thumb. It carries a
     knocked-out hand back under the deck. A dotted ring round the middle shows
     the way play goes in the colour to match. Seats show card counts (amber,
     then red, as they near `outAt`; LAST CARD at one). A pile-up's total glows on

@@ -58,8 +58,8 @@ export class CardWork {
 				: (this.owed[this.taker] ?? 0);
 	}
 
-	/** when the beam is free: everything it carries waits its turn */
-	#free = 0;
+	/** when the card being thrown lands: cards dealt meanwhile wait for it */
+	#landsAt = 0;
 	/** where your next new cards come from, when not the deck (a swapped hand) */
 	#source: Pt | null = null;
 
@@ -77,16 +77,16 @@ export class CardWork {
 	#heldW(userId: string) {
 		return userId === this.#me() ? HAND_CARD_W : HELD_W;
 	}
-	/** Book the beam for `ms`; returns how long to wait for it first. */
-	#book(ms: number): number {
-		const now = performance.now();
-		const wait = Math.max(0, this.#free - now);
-		this.#free = now + wait + ms;
-		return wait;
+	/**
+	 * How long a delivery waits: only for a card being thrown onto the pile.
+	 * Deliveries never queue behind each other, so a busy table never falls behind.
+	 */
+	#wait(): number {
+		return Math.max(0, this.#landsAt - performance.now());
 	}
 	/** Something is about to be thrown: whatever comes next waits for it to land. */
 	reserve(ms: number) {
-		if (!quality.low) this.#book(ms);
+		if (!quality.low) this.#landsAt = Math.max(this.#landsAt, performance.now() + ms);
 	}
 
 	/** A card played: the beam lifts it out of the hand and lays it on the pile. */
@@ -134,7 +134,7 @@ export class CardWork {
 		const source = this.#source;
 		this.#source = null;
 		const each = cards.length > 3 ? Math.min(150, 2400 / cards.length) : 110;
-		const wait = this.#book(cards.length * each + dealFlyMs());
+		const wait = this.#wait();
 		this.#deliver(me, cards.length, each, wait, source, (i) => {
 			const next = new Set(this.incoming);
 			next.delete(cards[i]!);
@@ -148,8 +148,9 @@ export class CardWork {
 		const others = to.filter((id) => id !== this.#me());
 		if (!others.length || each < 1 || quality.low || !stage.el) return;
 		for (const id of others) this.owed[id] = (this.owed[id] ?? 0) + each;
-		const gap = take || each > 3 ? Math.min(150, 2400 / each) : others.length > 1 ? 45 : 110;
-		const wait = this.#book(others.length * each * gap + dealFlyMs());
+		const gap =
+			others.length > 1 && !take ? 45 : each > 3 || take ? Math.min(150, 2400 / each) : 110;
+		const wait = this.#wait();
 		let n = 0;
 		for (let i = 0; i < each; i++)
 			for (const id of others)
@@ -240,7 +241,7 @@ export class CardWork {
 			[b, a]
 		] as const)
 			if (to !== me && this.#stage.el && !quality.low)
-				this.#deliver(to, 3, 90, this.#book(3 * 90 + dealFlyMs()), this.handAt(from), () => {});
+				this.#deliver(to, 3, 90, this.#wait(), this.handAt(from), () => {});
 	}
 
 	/** The discards go back into the deck: the pile dissolves into the beam. */
