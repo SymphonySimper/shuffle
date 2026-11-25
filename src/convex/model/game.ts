@@ -1,28 +1,28 @@
 import type { Doc, Id } from '../_generated/dataModel';
 import { internal } from '../_generated/api';
 import type { MutationCtx } from '../_generated/server';
-import { deriveDeck } from '../../lib/rules/deck';
+import { gameKey } from '../../lib/rules/deck';
 import {
-	beforeHand,
-	canStartHand,
-	createGame,
-	endGame,
-	everyoneSkipped,
-	pendingOffer,
-	results,
-	startHand
-} from '../../lib/rules/holdem/engine';
-import { DEALER_NAME, IDLE_END_MS, nextHandDelay } from '../../lib/rules/holdem/settings';
-import type { GameEvent, HoldemState, Result, Settings } from '../../lib/rules/holdem/types';
-import { publicView, seatView } from '../../lib/rules/holdem/views';
+	rulesFor,
+	type AnyEvent,
+	type AnyState,
+	type Outcome,
+	type RoomSettings
+} from '../../lib/rules/games';
+import { results } from '../../lib/rules/holdem/engine';
+import { DEALER_NAME, IDLE_END_MS } from '../../lib/rules/holdem/settings';
+import type { HoldemState } from '../../lib/rules/holdem/types';
 import { fail, membersOf } from './util';
+
+/** The rules of the game a state belongs to (every state carries its settings). */
+export const rulesOf = (state: AnyState) => rulesFor(state.settings as RoomSettings);
 
 const KEEP_COMMITS = 3;
 
 export async function loadGame(ctx: MutationCtx, room: Doc<'rooms'>) {
 	if (!room.currentGameId) return fail('GAME_NOT_RUNNING');
 	const game = (await ctx.db.get(room.currentGameId)) ?? fail('GAME_NOT_RUNNING');
-	return { game, state: game.state as HoldemState };
+	return { game, state: game.state as AnyState };
 }
 
 async function seedOf(ctx: MutationCtx, roomId: Id<'rooms'>): Promise<string> {
@@ -33,7 +33,7 @@ async function seedOf(ctx: MutationCtx, roomId: Id<'rooms'>): Promise<string> {
 	return secret?.seed ?? fail('SEED_NOT_READY');
 }
 
-export function must<T>(r: Result<T>): { value: T; events: GameEvent[] } {
+export function must(r: Outcome): { value: AnyState; events: AnyEvent[] } {
 	if (!r.ok) return fail(r.code);
 	return r;
 }
@@ -42,11 +42,12 @@ export async function writeGame(
 	ctx: MutationCtx,
 	room: Doc<'rooms'>,
 	game: Doc<'games'>,
-	state: HoldemState,
-	events: GameEvent[],
+	state: AnyState,
+	events: AnyEvent[],
 	now: number,
 	gameAction = true
 ) {
+	const rules = rulesOf(state);
 	const commitNo = game.commitNo + 1;
 	await ctx.db.patch(game._id, {
 		state,
@@ -63,13 +64,13 @@ export async function writeGame(
 	const commits = [...prevCommits, { no: commitNo, at: now, events: publicEvents }].slice(
 		-KEEP_COMMITS
 	);
-	const view = publicView(state);
+	const view = rules.publicView(state);
 	if (tv) await ctx.db.patch(tv._id, { gameId: game._id, view, commits });
 	else await ctx.db.insert('tableViews', { roomId: room._id, gameId: game._id, view, commits });
 
 	for (const p of state.players) {
 		const userId = p.userId as Id<'users'>;
-		const sv = seatView(state, p.userId);
+		const sv = rules.seatView(state, p.userId);
 		const mine = events.filter((e) => e.only === p.userId);
 		const existing = await ctx.db
 			.query('seatViews')
@@ -98,10 +99,10 @@ export async function writeGame(
 		}
 	}
 
-	if (events.some((e) => e.t === 'handEnd') && state.phase === 'between')
-		await ctx.scheduler.runAfter(nextHandDelay(state.lastHand), internal.games.nextHand, {
+	if (rules.handOver(events) && rules.between(state))
+		await ctx.scheduler.runAfter(rules.nextDelay(state), internal.games.nextHand, {
 			gameId: game._id,
-			handNo: state.handNo
+			handNo: rules.handNo(state)
 		});
 	await ctx.db.patch(room._id, { lastActivityAt: now });
 }
@@ -109,10 +110,13 @@ export async function writeGame(
 export async function startGame(ctx: MutationCtx, room: Doc<'rooms'>, now: number) {
 	const members = (await membersOf(ctx, room._id)).filter((m) => m.seat !== null);
 	const gameNo = room.gameCount + 1;
-	const state0 = createGame(
-		room.settings as Settings,
+	const seed = await seedOf(ctx, room._id);
+	const rules = rulesFor(room.settings as RoomSettings);
+	const state0 = rules.create(
+		room.settings as RoomSettings,
 		gameNo,
-		members.map((m) => ({ userId: m.userId, name: m.name, seat: m.seat! }))
+		members.map((m) => ({ userId: m.userId, name: m.name, seat: m.seat! })),
+		gameKey(seed, gameNo)
 	);
 	const gameId = await ctx.db.insert('games', {
 		roomId: room._id,
@@ -134,8 +138,7 @@ export async function startGame(ctx: MutationCtx, room: Doc<'rooms'>, now: numbe
 	await ctx.scheduler.runAt(now + IDLE_END_MS, internal.games.idleCheck, { gameId });
 	const game = (await ctx.db.get(gameId))!;
 	const fresh = (await ctx.db.get(room._id))!;
-	const seed = await seedOf(ctx, room._id);
-	const { value, events } = must(startHand(state0, deriveDeck(seed, gameNo, 1), now));
+	const { value, events } = must(rules.start(state0, seed, now));
 	await writeGame(ctx, fresh, game, value, events, now);
 	return gameId;
 }
@@ -143,25 +146,26 @@ export async function startGame(ctx: MutationCtx, room: Doc<'rooms'>, now: numbe
 export async function tryNextHand(ctx: MutationCtx, gameId: Id<'games'>, now: number) {
 	const game = await ctx.db.get(gameId);
 	if (!game || game.status !== 'playing') return;
-	const state = game.state as HoldemState;
-	if (state.phase !== 'between') return;
+	const state = game.state as AnyState;
+	const rules = rulesOf(state);
+	if (!rules.between(state)) return;
 	const room = (await ctx.db.get(game.roomId))!;
 	if (room.vote?.status === 'open' && room.vote.type === 'end') return;
-	const before = beforeHand(state, now);
+	const before = rules.beforeNext(state, now);
 	if (before.wait !== null) {
 		if (before.value === state) return;
 		await writeGame(ctx, room, game, before.value, before.events, now);
 		await ctx.scheduler.runAfter(before.wait, internal.games.nextHand, {
 			gameId,
-			handNo: state.handNo
+			handNo: rules.handNo(state)
 		});
 		return;
 	}
 	let value = before.value;
 	let events = before.events;
-	if (canStartHand(value)) {
+	if (rules.canStart(value)) {
 		const seed = await seedOf(ctx, room._id);
-		const r = startHand(value, deriveDeck(seed, game.gameNo, value.handNo + 1), now);
+		const r = rules.start(value, seed, now);
 		if (r.ok) [value, events] = [r.value, [...events, ...r.events]];
 	}
 	if (value !== state) await writeGame(ctx, room, game, value, events, now);
@@ -174,24 +178,45 @@ export async function tryNextHand(ctx: MutationCtx, gameId: Id<'games'>, now: nu
 export async function dealIfSettled(
 	ctx: MutationCtx,
 	gameId: Id<'games'>,
-	prev: HoldemState,
-	next: HoldemState,
+	prev: AnyState,
+	next: AnyState,
 	skipping: boolean
 ) {
-	if (next.phase !== 'between') return;
-	const answered = pendingOffer(prev).length > 0 && pendingOffer(next).length === 0;
-	if (answered || (skipping && everyoneSkipped(next)))
+	const rules = rulesOf(next);
+	if (!rules.between(next)) return;
+	const answered = rules.pendingOffer(prev).length > 0 && rules.pendingOffer(next).length === 0;
+	if (answered || (skipping && rules.everyoneSkipped(next)))
 		await ctx.scheduler.runAfter(700, internal.games.nextHand, {
 			gameId,
-			handNo: next.handNo
+			handNo: rules.handNo(next)
 		});
 }
 
 export async function finishGame(ctx: MutationCtx, room: Doc<'rooms'>, now: number) {
 	const { game, state } = await loadGame(ctx, room);
 	if (game.status !== 'playing') return;
-	const { value, events } = must(endGame(state, now));
+	const rules = rulesOf(state);
+	const { value, events } = must(rules.endGame(state, now));
 	await writeGame(ctx, room, game, value, events, now);
+	if (rules.kind === 'holdem') await recordResults(ctx, room, game, value as HoldemState, now);
+	await ctx.db.patch(game._id, { status: 'ended', endedAt: now });
+	const members = await membersOf(ctx, room._id);
+	for (const m of members) await ctx.db.patch(m._id, { ready: false, kickedFromGame: null });
+	const vote =
+		room.vote && room.vote.status === 'open'
+			? { ...room.vote, status: 'cancelled' as const, closedAt: now }
+			: room.vote;
+	await ctx.db.patch(room._id, { status: 'lobby', vote, lastActivityAt: now });
+}
+
+/** Poker's chip results, for history and everyone's chips-up-overall. */
+async function recordResults(
+	ctx: MutationCtx,
+	room: Doc<'rooms'>,
+	game: Doc<'games'>,
+	value: HoldemState,
+	now: number
+) {
 	const res = results(value);
 	for (const p of res.players) {
 		const userId = p.userId as Id<'users'>;
@@ -224,12 +249,4 @@ export async function finishGame(ctx: MutationCtx, room: Doc<'rooms'>, now: numb
 		endedAt: now,
 		code: room.code
 	});
-	await ctx.db.patch(game._id, { status: 'ended', endedAt: now });
-	const members = await membersOf(ctx, room._id);
-	for (const m of members) await ctx.db.patch(m._id, { ready: false, kickedFromGame: null });
-	const vote =
-		room.vote && room.vote.status === 'open'
-			? { ...room.vote, status: 'cancelled' as const, closedAt: now }
-			: room.vote;
-	await ctx.db.patch(room._id, { status: 'lobby', vote, lastActivityAt: now });
 }

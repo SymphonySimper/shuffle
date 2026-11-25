@@ -3,12 +3,19 @@ import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, type MutationCtx } from './_generated/server';
 import { isValidCode, normalizeCode, randomCode } from '../lib/rules/joinCode';
-import { leaveSeat, sitDown } from '../lib/rules/holdem/engine';
-import { MAX_SEATS, validateSettings } from '../lib/rules/holdem/settings';
-import type { Settings } from '../lib/rules/holdem/types';
+import { rulesFor, type RoomSettings } from '../lib/rules/games';
+import { MAX_SEATS } from '../lib/rules/holdem/settings';
 import { vSettings } from './schema';
 import { userMutation, userQuery } from './model/fn';
-import { dealIfSettled, finishGame, loadGame, must, startGame, writeGame } from './model/game';
+import {
+	dealIfSettled,
+	finishGame,
+	loadGame,
+	must,
+	rulesOf,
+	startGame,
+	writeGame
+} from './model/game';
 import { deleteRoom } from './model/room';
 import { checkBuild, fail, getMember, getRoom, membersOf, requireMember } from './model/util';
 
@@ -32,7 +39,7 @@ const create_ = userMutation(
 	},
 	async (ctx, userId, { settings, locked, leaveOthers, clientBuild }) => {
 		checkBuild(clientBuild);
-		const err = validateSettings(settings as Settings);
+		const err = rulesFor(settings as RoomSettings).validate(settings as RoomSettings);
 		if (err) fail(err);
 		const now = Date.now();
 		const user = await rateLimitJoin(ctx, userId, now);
@@ -147,7 +154,7 @@ const get_ = userQuery({ roomId: v.id('rooms') }, async (ctx, userId, { roomId }
 		room: {
 			_id: room._id,
 			code: room.code,
-			settings: room.settings as Settings,
+			settings: room.settings as RoomSettings,
 			locked: room.locked,
 			status: room.status,
 			currentGameId: room.currentGameId,
@@ -206,12 +213,12 @@ const takeSeat_ = userMutation(
 			if (me.seat !== null) fail('ALREADY_SEATED');
 			if (me.kickedFromGame === room.gameCount) fail('KICKED');
 			const { game, state } = await loadGame(ctx, room);
-			const { value, events } = must(sitDown(state, userId, me.name, seat));
+			const { value, events } = must(rulesOf(state).sitDown(state, userId, me.name, seat));
 			await ctx.db.patch(me._id, { seat });
 			await writeGame(ctx, room, game, value, events, now);
 			await ctx.scheduler.runAfter(1_500, internal.games.nextHand, {
 				gameId: game._id,
-				handNo: value.handNo
+				handNo: rulesOf(value).handNo(value)
 			});
 		}
 		await ctx.db.patch(roomId, { lastActivityAt: now });
@@ -232,7 +239,7 @@ export async function vacateSeat(
 	if (room.status === 'playing') {
 		const { game, state } = await loadGame(ctx, room);
 		if (state.players.some((p) => p.userId === member.userId && p.seat !== null)) {
-			const { value, events } = must(leaveSeat(state, member.userId, now, kicked));
+			const { value, events } = must(rulesOf(state).leaveSeat(state, member.userId, now, kicked));
 			await writeGame(ctx, room, game, value, events, now);
 			await dealIfSettled(ctx, game._id, state, value, true);
 		}

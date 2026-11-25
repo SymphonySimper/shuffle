@@ -2,11 +2,20 @@ import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
 
 export const vChips = v.array(v.number());
-export const vSettings = v.object({
+export const vHoldemSettings = v.object({
+	game: v.optional(v.literal('holdem')),
 	startingChips: vChips,
 	ante: v.number(),
 	blinds: v.union(v.null(), v.object({ small: v.number(), big: v.number() }))
 });
+export const vPileSettings = v.object({
+	game: v.literal('pileup'),
+	pileUps: v.boolean(),
+	sevenZero: v.boolean(),
+	spinVictimPicks: v.boolean(),
+	outAt: v.number()
+});
+export const vSettings = v.union(vHoldemSettings, vPileSettings);
 export const vVote = v.object({
 	type: v.union(
 		v.literal('kick'),
