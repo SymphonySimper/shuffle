@@ -68,8 +68,5 @@ style. The test fails when one does.
   numbers; Nunito (`--font-body`) for sentences. Headings yellow `#ffcf4a`
   with a `#a8650a` drop; body text cream at 75-85%; cards
   `rgba(24, 8, 30, 0.88)` with 20px corners.
-- **Class names**: a component's own class names must not be Tailwind utility
-  names (`ring`, `shadow`, `table`, `block`, `grid`, ...), or Tailwind's
-  styles mix into it.
 - **Motion**: animate only `transform` and `opacity`; every effect has a
   low-effects version (`quality.low`) that holds still.

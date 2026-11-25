@@ -56,7 +56,7 @@
 	const signed = (n: number) => (n > 0 ? '+' : '') + n.toLocaleString('en-IN');
 </script>
 
-<main class="lounge home h-dvh">
+<main class="lounge home">
 	<div class="col column" class:fit={auth.isAuthenticated && !!me.data}>
 		<header class="top">
 			{#if auth.isAuthenticated && me.data}
@@ -304,6 +304,7 @@
 
 <style>
 	.home {
+		height: 100dvh;
 		overflow: hidden auto;
 	}
 	.col {

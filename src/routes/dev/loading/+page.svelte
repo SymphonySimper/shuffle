@@ -10,9 +10,15 @@
 	const q = page.url.searchParams;
 </script>
 
-<main class="lounge flex min-h-dvh">
+<main class="lounge">
 	<Loading
 		label={q.get('label') ?? undefined}
 		only={(q.get('only') as ShuffleName | null) ?? undefined}
 	/>
 </main>
+
+<style>
+	main {
+		display: flex;
+	}
+</style>

@@ -31,10 +31,19 @@
 	];
 </script>
 
-<main class="lounge min-h-dvh">
-	<div class="column flex flex-col gap-4 py-4">
+<main class="lounge">
+	<div class="column bars">
 		{#each votes as v (v.type)}
 			<VoteBar roomId={'dev' as Id<'rooms'>} vote={v} me="p2" {names} {avatars} />
 		{/each}
 	</div>
 </main>
+
+<style>
+	.bars {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		padding-block: 16px;
+	}
+</style>

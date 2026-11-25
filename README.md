@@ -6,7 +6,7 @@ a 5-chip ante (blinds optional), house loans from a loan-shark dealer, and
 table votes instead of host powers (the host only deals the first hand).
 
 - Design: [docs/designs/shuffle.md](docs/designs/shuffle.md)
-- Stack: SvelteKit 3 (static SPA) + Tailwind 4 on Vercel, Convex backend,
+- Stack: SvelteKit 3 (static SPA) on Vercel, Convex backend,
   Convex Auth 2 with Google sign-in, pnpm.
 
 **Privacy note:** whoever has access to the Convex dashboard can read the

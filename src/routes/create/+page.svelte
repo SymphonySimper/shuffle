@@ -63,7 +63,7 @@
 		);
 </script>
 
-<main class="lounge min-h-dvh">
+<main class="lounge">
 	<div class="col column">
 		<TopBar title="NEW TABLE" />
 

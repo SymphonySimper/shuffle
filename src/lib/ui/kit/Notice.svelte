@@ -25,7 +25,7 @@
 	onMount(() => dealer.start());
 </script>
 
-<main class="lounge min-h-dvh">
+<main class="lounge">
 	<div class="col column">
 		<div class="box">
 			<div class="stage" style:--stage-w="{STAGE_W}px"><Tv {dealer} /></div>

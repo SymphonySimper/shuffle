@@ -133,7 +133,7 @@ Two constraints shape the solution:
 
 | Part | Choice |
 | --- | --- |
-| App | SvelteKit 3.4, Svelte 5.59 (runes), Vite 8, TypeScript 6.0, Tailwind CSS 4.3; every page renders in the browser (`ssr = false`) |
+| App | SvelteKit 3.4, Svelte 5.59 (runes), Vite 8, TypeScript 6.0, plain scoped CSS (shared pieces in `src/routes/layout.css`); every page renders in the browser (`ssr = false`) |
 | Hosting | Vercel Hobby via `@sveltejs/adapter-vercel`: home and create pages are prerendered static files; room pages are served by a small function that returns the app shell |
 | Backend | Convex 1.51 (queries, mutations, actions, scheduler, crons); `convex-svelte` 0.15 |
 | Sign-in | Convex Auth 2.1 (core component `auth` + `authGoogle` component), wrapped by our own Svelte module around `@convex-dev/auth/browser` `AuthClient` (SPA mode) |

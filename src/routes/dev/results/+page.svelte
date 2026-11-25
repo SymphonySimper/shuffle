@@ -21,6 +21,6 @@
 	}));
 </script>
 
-<main class="lounge min-h-dvh">
+<main class="lounge">
 	<Sheet title="Game over" onclose={() => {}}><Results {players} /></Sheet>
 </main>

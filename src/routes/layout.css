@@ -1,4 +1,8 @@
-@import 'tailwindcss';
+/*
+	The reset and the shared buttons sit in layers, so a component's own
+	(unlayered) styles always win over them, whatever order the CSS loads in.
+*/
+@layer reset, shared;
 
 @font-face {
 	font-family: 'Lilita One';
@@ -27,8 +31,85 @@
 	);
 }
 
-@theme {
-	--font-sans: 'Nunito', system-ui, sans-serif;
+@layer reset {
+	*,
+	::before,
+	::after,
+	::backdrop {
+		box-sizing: border-box;
+		margin: 0;
+		padding: 0;
+		border: 0 solid;
+	}
+	html {
+		line-height: 1.5;
+		-webkit-text-size-adjust: 100%;
+		font-family: var(--font-body);
+	}
+	h1,
+	h2,
+	h3,
+	h4,
+	h5,
+	h6 {
+		font-size: inherit;
+		font-weight: inherit;
+	}
+	a {
+		color: inherit;
+		text-decoration: inherit;
+	}
+	b,
+	strong {
+		font-weight: bolder;
+	}
+	small {
+		font-size: 80%;
+	}
+	ol,
+	ul {
+		list-style: none;
+	}
+	img,
+	svg,
+	video,
+	canvas {
+		display: block;
+		vertical-align: middle;
+	}
+	img,
+	video {
+		max-width: 100%;
+		height: auto;
+	}
+	button,
+	input,
+	select,
+	textarea {
+		font: inherit;
+		font-feature-settings: inherit;
+		font-variation-settings: inherit;
+		letter-spacing: inherit;
+		color: inherit;
+		border-radius: 0;
+		background-color: transparent;
+		opacity: 1;
+	}
+	button {
+		appearance: button;
+	}
+	::placeholder {
+		opacity: 1;
+	}
+	/* not in Safari before 17, where color-mix with currentcolor crashes */
+	@supports (not (-webkit-appearance: -apple-pay-button)) or (contain-intrinsic-size: 1px) {
+		::placeholder {
+			color: color-mix(in oklab, currentcolor 50%, transparent);
+		}
+	}
+	[hidden]:where(:not([hidden='until-found'])) {
+		display: none !important;
+	}
 }
 
 html,
@@ -75,66 +156,77 @@ html {
 	border-radius: 3px;
 }
 
-@utility btn-brass {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: 12px;
-	height: 64px;
-	padding: 0 22px;
-	border: 0;
-	border-radius: 20px;
-	font: clamp(19px, 5.4vw + 3px, 24px) var(--font-chunky);
-	letter-spacing: 1px;
-	white-space: nowrap;
-	text-decoration: none;
-	color: #3a1d00;
-	background: linear-gradient(#ffe066, #ffb21e);
-	--lip: #a8650a;
-	box-shadow:
-		0 6px 0 var(--lip),
-		inset 0 3px 0 rgba(255, 255, 255, 0.5);
-	transition: transform 0.1s;
-	&:active:not(:disabled) {
+/* the big buttons: btn-brass the main action, btn-ghost the way out, btn-white
+   Google, btn-red leave, btn-green done; btn-long for a label too long */
+@layer shared {
+	.btn-brass,
+	.btn-ghost,
+	.btn-white,
+	.btn-red,
+	.btn-green {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 12px;
+		height: 64px;
+		padding: 0 22px;
+		border: 0;
+		border-radius: 20px;
+		font: clamp(19px, 5.4vw + 3px, 24px) var(--font-chunky);
+		letter-spacing: 1px;
+		white-space: nowrap;
+		text-decoration: none;
+		color: #3a1d00;
+		background: linear-gradient(#ffe066, #ffb21e);
+		--lip: #a8650a;
+		box-shadow:
+			0 6px 0 var(--lip),
+			inset 0 3px 0 rgba(255, 255, 255, 0.5);
+		transition: transform 0.1s;
+	}
+	:is(.btn-brass, .btn-ghost, .btn-white, .btn-red, .btn-green):active:not(:disabled) {
 		transform: translateY(3px);
 		box-shadow:
 			0 3px 0 var(--lip),
 			inset 0 3px 0 rgba(255, 255, 255, 0.5);
 	}
-	&:disabled {
+	:is(.btn-brass, .btn-ghost, .btn-white, .btn-red, .btn-green):disabled {
 		opacity: 0.5;
 	}
-}
-@utility btn-ghost {
-	@apply btn-brass;
-	color: #fff;
-	background: rgba(255, 255, 255, 0.1);
-	--lip: rgba(0, 0, 0, 0.35);
-	box-shadow: 0 6px 0 var(--lip);
-	&:active:not(:disabled) {
+	.btn-ghost,
+	.btn-white,
+	.btn-red {
+		color: #fff;
+		background: rgba(255, 255, 255, 0.1);
+		--lip: rgba(0, 0, 0, 0.35);
+		box-shadow: 0 6px 0 var(--lip);
+	}
+	:is(.btn-ghost, .btn-white, .btn-red):active:not(:disabled) {
 		box-shadow: 0 3px 0 var(--lip);
 	}
-}
-@utility btn-white {
-	@apply btn-ghost;
-	color: #1a0f14;
-	background: #fff;
-	--lip: #b8aaa0;
-}
-@utility btn-red {
-	@apply btn-ghost;
-	background: linear-gradient(#ff5a6a, #d0213a);
-	--lip: #7d1020;
-}
-@utility btn-green {
-	@apply btn-brass;
-	color: #fff;
-	background: linear-gradient(#3fd68a, #159a5a);
-	--lip: #0c5a33;
-}
-@utility btn-long {
-	font-size: clamp(16px, 4.6vw + 2px, 20px);
-	letter-spacing: 0.8px;
+	.btn-white {
+		color: #1a0f14;
+		background: #fff;
+		--lip: #b8aaa0;
+	}
+	.btn-red {
+		background: linear-gradient(#ff5a6a, #d0213a);
+		--lip: #7d1020;
+	}
+	.btn-green {
+		color: #fff;
+		background: linear-gradient(#3fd68a, #159a5a);
+		--lip: #0c5a33;
+	}
+	.btn-long {
+		font-size: clamp(16px, 4.6vw + 2px, 20px);
+		letter-spacing: 0.8px;
+	}
+
+	/* a page fills at least the screen */
+	main.lounge {
+		min-height: 100dvh;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {

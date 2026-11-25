@@ -1,7 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
-import { compile } from 'tailwindcss';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const svelte = (dir: string): string[] =>
@@ -31,17 +29,6 @@ describe('the look', () => {
 		expect(bad).toEqual([]);
 	});
 
-	it('no leftovers of the first, plain style (old theme colours, font-display, panel)', () => {
-		const bad = offenders((_, m) =>
-			[
-				...m.matchAll(
-					/\b(font-display|(?:text|bg|border|from|to)-(?:lamp|ink|cherry|brass|felt|wood|smoke)(?:\/\d+)?)\b|class="[^"]*\bpanel\b[^"]*"/g
-				)
-			].map((x) => x[0])
-		);
-		expect(bad).toEqual([]);
-	});
-
 	it('nothing decorative is an emoji (use kit/Icon or a drawing; reactions are data, not markup)', () => {
 		const bad = offenders((_, m) =>
 			[...m.matchAll(/\p{Extended_Pictographic}/gu)].map((x) => x[0])
@@ -51,11 +38,9 @@ describe('the look', () => {
 
 	it('page and sheet widths come from layout.css (--column, --sheet), not numbers in a page', () => {
 		const bad = all.flatMap((f) =>
-			[
-				...readFileSync(f, 'utf8').matchAll(
-					/max-width:\s*(?:4[0-9]{2}|5[0-9]{2})px|\bmax-w-(?:\[\d+px\]|md|lg|xl)\b/g
-				)
-			].map((m) => `${f}: ${m[0]}`)
+			[...readFileSync(f, 'utf8').matchAll(/max-width:\s*(?:4[0-9]{2}|5[0-9]{2})px/g)].map(
+				(m) => `${f}: ${m[0]}`
+			)
 		);
 		expect(bad).toEqual([]);
 	});
@@ -68,30 +53,6 @@ describe('the look', () => {
 					.filter(([, , body]) => isBigBrassButton(body!))
 					.map(([, sel]) => `${f}: ${sel!.trim()}`)
 			);
-		expect(bad).toEqual([]);
-	});
-
-	it("a component's own class names are not Tailwind utilities (they would mix in its styles)", async () => {
-		const own = new Map<string, string[]>();
-		for (const f of all) {
-			const style = readFileSync(f, 'utf8').match(/<style[\s\S]*?<\/style>/)?.[0] ?? '';
-			for (const [, name] of style.matchAll(/\.(-?[a-z][\w-]*)/g))
-				own.set(name!, [...(own.get(name!) ?? []), f]);
-		}
-		const require = createRequire(import.meta.url);
-		const tw = await compile('@import "tailwindcss";', {
-			base: process.cwd(),
-			loadStylesheet: async (id, base) => {
-				const path = id.startsWith('.')
-					? resolve(base, id)
-					: require.resolve(id === 'tailwindcss' ? 'tailwindcss/index.css' : id);
-				return { path, base: dirname(path), content: readFileSync(path, 'utf8') };
-			}
-		});
-		const css = tw.build([...own.keys()]);
-		const bad = [...own]
-			.filter(([name]) => new RegExp(`\\.${name}\\s*\\{`).test(css))
-			.map(([name, files]) => `.${name} in ${[...new Set(files)].join(', ')}`);
 		expect(bad).toEqual([]);
 	});
 });

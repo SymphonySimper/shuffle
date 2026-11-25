@@ -124,9 +124,9 @@
 </script>
 
 {#if auth.isLoading || (auth.isAuthenticated && convexAuth.isLoading)}
-	<main class="lounge flex min-h-dvh"><Loading /></main>
+	<main class="lounge wait"><Loading /></main>
 {:else if !auth.isAuthenticated}
-	<main class="lounge min-h-dvh">
+	<main class="lounge">
 		<div class="invite column">
 			<div class="center">
 				<p class="kicker">YOU'RE INVITED TO</p>
@@ -156,7 +156,7 @@
 	</Notice>
 {:else if !r}
 	{#if switching}
-		<main class="lounge min-h-dvh">
+		<main class="lounge">
 			<div class="invite column">
 				<div class="center">
 					<p class="kicker">NEXT UP</p>
@@ -173,10 +173,10 @@
 			onclose={() => goto('/')}
 		/>
 	{:else}
-		<main class="lounge flex min-h-dvh"><Loading label="Finding the table…" /></main>
+		<main class="lounge wait"><Loading label="Finding the table…" /></main>
 	{/if}
 {:else}
-	<div class="lounge flex h-dvh flex-col">
+	<div class="lounge room">
 		<div class="col">
 			<header
 				class="top"
@@ -265,8 +265,8 @@
 					bind:width={tableWidth}
 				/>
 			{:else}
-				<main class="in-lounge flex flex-1 flex-col overflow-x-hidden overflow-y-auto pt-4">
-					<div class="column flex flex-1 flex-col gap-4">
+				<main class="in-lounge">
+					<div class="column lobby">
 						<Lobby
 							roomId={r.room._id}
 							code={r.room.code}
@@ -321,6 +321,14 @@
 {/if}
 
 <style>
+	.wait {
+		display: flex;
+	}
+	.room {
+		height: 100dvh;
+		display: flex;
+		flex-direction: column;
+	}
 	.invite {
 		min-height: 100dvh;
 		padding-top: 14px;
@@ -356,8 +364,19 @@
 		flex-direction: column;
 	}
 	.in-lounge {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden auto;
 		width: 100vw;
 		margin-left: calc(50% - 50vw);
+		padding-top: 16px;
+	}
+	.lobby {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
 	}
 	.top {
 		position: relative;

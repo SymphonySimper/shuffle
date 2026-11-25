@@ -4,7 +4,7 @@
 
 <svelte:head><title>Privacy · shuffle</title></svelte:head>
 
-<main class="lounge min-h-dvh">
+<main class="lounge">
 	<div class="col column">
 		<TopBar title="PRIVACY" />
 		<p class="lead">

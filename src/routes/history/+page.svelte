@@ -23,7 +23,7 @@
 	});
 </script>
 
-<main class="lounge h-dvh">
+<main class="lounge">
 	<div class="col column">
 		<TopBar title="PAST GAMES" />
 
@@ -48,6 +48,9 @@
 </main>
 
 <style>
+	main {
+		height: 100dvh;
+	}
 	.col {
 		height: 100%;
 		padding-block: 14px calc(24px + env(safe-area-inset-bottom));
