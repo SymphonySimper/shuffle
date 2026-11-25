@@ -24,7 +24,7 @@
 		font: calc(var(--s) * 0.33) var(--font-chunky);
 		color: #fff;
 		text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
-		background: var(--c);
+		background: var(--chip-line), var(--c);
 		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
 	}
 	.chip::before {

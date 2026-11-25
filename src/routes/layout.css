@@ -18,6 +18,13 @@
 	--column: 420px;
 	--sheet: 480px;
 	--gutter: 16px;
+	/* the dark line just inside a chip's white stripes; layer it over the chip colour */
+	--chip-line: radial-gradient(
+		circle,
+		transparent 54%,
+		rgba(10, 4, 6, 0.55) 55% 58.5%,
+		transparent 59.5%
+	);
 }
 
 @theme {

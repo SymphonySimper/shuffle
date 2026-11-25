@@ -96,7 +96,7 @@
 	}
 	.top {
 		font-size: var(--fs, 11px);
-		background: var(--c);
+		background: var(--chip-line), var(--c);
 		box-shadow: 0 0 0 0.5px rgba(10, 4, 6, 0.28);
 	}
 	.top::before {

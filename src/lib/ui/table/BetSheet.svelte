@@ -357,7 +357,7 @@
 	.face {
 		display: grid;
 		place-items: center;
-		background: var(--c);
+		background: var(--chip-line), var(--c);
 		box-shadow: 0 0 0 0.5px rgba(10, 4, 6, 0.35);
 		font: 12px var(--font-chunky);
 		color: #fff;

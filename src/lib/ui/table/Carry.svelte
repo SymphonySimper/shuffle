@@ -132,7 +132,7 @@
 		width: 26px;
 		height: 26px;
 		border-radius: 50%;
-		background: var(--c);
+		background: var(--chip-line), var(--c);
 		color: #fff;
 		font: 10px var(--font-chunky);
 		box-shadow: 0 2.5px 0 rgba(0, 0, 0, 0.45);
