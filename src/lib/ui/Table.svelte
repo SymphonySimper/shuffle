@@ -1614,7 +1614,6 @@
 		{#if waiting}
 			<button
 				class="btn-ghost results"
-				class:bare={!me}
 				aria-label="Back to the showdown"
 				onclick={() => (hiddenHand = -1)}
 				in:fadeIn
@@ -2003,17 +2002,14 @@
 		inset: 0;
 		pointer-events: none;
 	}
-	/* back to the showdown, in the corner while you wait at the table */
+	/* back to the showdown, in the empty top corner while you wait at the table */
 	.results {
 		position: absolute;
 		z-index: 5;
+		top: 10px;
 		right: 12px;
-		bottom: 12px;
 		width: 64px;
 		padding: 0;
-	}
-	.results.bare {
-		bottom: calc(14px + env(safe-area-inset-bottom));
 	}
 	.overlay > :global(*) {
 		pointer-events: auto;
