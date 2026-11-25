@@ -19,7 +19,7 @@
 :root {
 	--font-chunky: 'Lilita One', system-ui, sans-serif;
 	--font-body: 'Nunito', system-ui, sans-serif;
-	--column: 420px;
+	--column: 540px;
 	--sheet: 480px;
 	--gutter: 16px;
 	/* the dark line just inside a chip's white stripes; layer it over the chip colour */

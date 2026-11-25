@@ -199,8 +199,9 @@
 		display: flex;
 		gap: 10px;
 		overflow-x: auto;
-		margin-top: 12px;
-		padding-bottom: 4px;
+		/* room for the picked ring, which the scroll box would clip */
+		margin: 8px -4px 0;
+		padding: 4px 4px 8px;
 	}
 	.person {
 		display: flex;

@@ -263,11 +263,13 @@ deck as an input; tests pass fixed decks.
     chip buttons add to it, tapping a chip takes it off. The pile only sizes the
     amount: any chip can be tapped whatever your stack holds, the bet sends
     just the amount, and the chip bank picks the chips and makes change.
-*   **Next hand** starts automatically 6 seconds after a hand ends (12 after a
+*   **Next hand** starts automatically 6 seconds after a hand ends (15 after a
     showdown, so everyone can read the hands) if at least 2 active players
     have chips (or can borrow). Once every active player has voted to skip
     the wait, the next hand is dealt.
-*   **Showdown screen**: a showdown covers the whole screen: the board (the
+*   **Showdown screen**: first the table plays the hand out (Telly deals
+    the last board cards, the hands turn up, the pot goes to the winner),
+    then the showdown covers the whole screen: the board (the
     winning cards lit), then every shown hand ranked best first, starting
     right under the board. Each row is place, avatar, name, hand and the
     two hole cards; tied hands share a place. Winners' rows are gold with a

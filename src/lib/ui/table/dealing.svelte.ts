@@ -54,16 +54,19 @@ export class Dealing {
 	#boardSeen = 0;
 
 	#parts: TableParts;
-	#busyUntil: () => number;
+	#beam: { busyUntil: number };
 
 	readonly #dealingNow = $derived.by(
 		() => this.#hand !== null && this.#hand.hand === this.#parts.view().handNo
 	);
 
-	/** `busyUntil`: when the beam is done with chips; the board waits for it */
-	constructor(parts: TableParts, busyUntil: () => number) {
+	/**
+	 * `beam.busyUntil`: when the beam is done with chips. The board waits for
+	 * it, then pushes it on, so the pot goes to the winner after the river.
+	 */
+	constructor(parts: TableParts, beam: { busyUntil: number }) {
 		this.#parts = parts;
-		this.#busyUntil = busyUntil;
+		this.#beam = beam;
 		const { view, stage } = parts;
 		$effect(() => {
 			if (view().board.length) this.#boardSeen = view().board.length;
@@ -81,7 +84,8 @@ export class Dealing {
 					this.boardOut = n;
 					return;
 				}
-				const wait = Math.max(0, this.#busyUntil() - Date.now() - 500);
+				const wait = Math.max(0, this.#beam.busyUntil - Date.now() - 500);
+				this.#beam.busyUntil = Date.now() + wait + BOARD_IN + (n - this.boardOut) * FLIP_GAP + 700;
 				gsap.delayedCall(wait / 1000, () => {
 					const from = this.boardOut;
 					if (view().handNo !== hand || from >= n) return;

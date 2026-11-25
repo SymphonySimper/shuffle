@@ -59,6 +59,7 @@
 	import PCard from './table/PCard.svelte';
 	import Pickup from './table/Pickup.svelte';
 	import PotLabel from './table/PotLabel.svelte';
+	import { Reveal } from './table/reveal.svelte';
 	import SeatTile, { type Move } from './table/SeatTile.svelte';
 	import Showdown, { type ShowdownAction } from './table/Showdown.svelte';
 	import ShuffleDeck from './table/ShuffleDeck.svelte';
@@ -105,7 +106,7 @@
 	const flights = new FlightList();
 	const parts = { view: () => view, me: () => me, stage, dealer, flights };
 	const chips = new ChipMoves(parts);
-	const cards = new Dealing(parts, () => chips.busyUntil);
+	const cards = new Dealing(parts, chips);
 
 	// all in: the felt turns red, the lights go down, everyone leans toward the player
 	let shover = $state<string | null>(null);
@@ -156,21 +157,16 @@
 		await call(api.rooms.leaveRoom, { roomId });
 		goto('/');
 	}
-	let resultAt = $state(0);
-	let resultHand = -1;
-	$effect(() => {
-		const h = result?.handNo;
-		if (h !== undefined && h !== resultHand) {
-			resultHand = h;
-			resultAt = Date.now();
-		}
-	});
+	const reveal = new Reveal(
+		() => view,
+		() => chips.busyUntil
+	);
 	/** Back at the table after SEE TABLE: Telly counts down to the deal, ready seats get a tick. */
 	const waiting = $derived(!!result && lineup.length > 0 && hiddenHand === result.handNo && !offer);
 	$effect(() => {
 		if (!waiting || !result) return;
 		const total = nextHandDelay(result) - 400;
-		const end = resultAt + total;
+		const end = reveal.endedAt + total;
 		const tick = () => {
 			const left = end - Date.now();
 			dealer.count = left > 0 ? countdown(Math.ceil(left / 1000), left / total) : null;
@@ -290,6 +286,13 @@
 		sampleFrames();
 	}
 
+	function won(e: Extract<GameEvent, { t: 'win' }>) {
+		dealer.show('happy', 1.8);
+		if (e.userId === me?.userId) play('win', { volume: 0.8, delayMs: 300 });
+		const tier = effectTier(e);
+		if (tier === 'takeover') confetti(180);
+		else if (tier === 'moment') confetti(70);
+	}
 	function handle(e: GameEvent) {
 		switch (e.t) {
 			case 'hand':
@@ -331,14 +334,10 @@
 					);
 				} else if (e.kind === 'check') play('check', { volume: 0.8 });
 				break;
-			case 'win': {
-				dealer.show('happy', 1.8);
-				if (e.userId === me?.userId) play('win', { volume: 0.8, delayMs: 300 });
-				const tier = effectTier(e);
-				if (tier === 'takeover') confetti(180);
-				else if (tier === 'moment') confetti(70);
+			case 'win':
+				// after the last board card is out and the pot is on its way
+				setTimeout(() => won(e), Math.max(0, chips.busyUntil - Date.now()));
 				break;
-			}
 			case 'pocket':
 				say(DECK_PT, `${DEALER_NAME} pockets ${e.amount}`);
 				break;
@@ -649,7 +648,7 @@
 
 <div class="privacy" class:on={peeking} style:--px="{peekAt[0]}px" style:--py="{peekAt[1]}px"></div>
 
-{#if result && lineup.length && hiddenHand !== result.handNo && !offer}
+{#if result && lineup.length && reveal.shown === result.handNo && hiddenHand !== result.handNo && !offer}
 	<Showdown
 		handNo={result.handNo}
 		board={view.board}
@@ -662,8 +661,8 @@
 			done: skippers.has(p.userId) || (p.userId === me?.userId && iSkipped)
 		}))}
 		action={showdownAction}
-		drainMs={nextHandDelay(result) - 400}
-		drainKey={resultAt}
+		drainMs={nextHandDelay(result) - 400 - (reveal.shownAt - reveal.endedAt)}
+		drainKey={reveal.shownAt}
 		bubbles={new Map(
 			bubbles.map((b) => [b.userId, { id: String(b.id), char: EMOJI[b.emote] ?? '' }])
 		)}

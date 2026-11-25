@@ -24,7 +24,7 @@
 		legalActions,
 		startHand
 	} from '#lib/rules/holdem/engine.ts';
-	import { DEFAULT_SETTINGS } from '#lib/rules/holdem/settings.ts';
+	import { DEFAULT_SETTINGS, nextHandDelay } from '#lib/rules/holdem/settings.ts';
 	import type { GameEvent, HoldemState, Intent } from '#lib/rules/holdem/types.ts';
 	import { publicView, seatView } from '#lib/rules/holdem/views.ts';
 	import Table from '#lib/ui/Table.svelte';
@@ -176,7 +176,7 @@
 			const r = act(s, who, intent, Date.now());
 			if (!r.ok) return;
 			commit(r.value, r.events);
-			t = setTimeout(step, r.value.phase === 'between' ? 6000 : pace);
+			t = setTimeout(step, r.value.phase === 'between' ? nextHandDelay(r.value.lastHand) : pace);
 		};
 		t = setTimeout(step, 600);
 		return () => clearTimeout(t);

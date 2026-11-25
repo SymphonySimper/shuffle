@@ -13,7 +13,8 @@ export const DEALER_NAME = 'Telly';
 export const MAX_SEATS = 8;
 export const MIN_PLAYERS = 2;
 export const NEXT_HAND_DELAY_MS = 6_000;
-export const SHOWDOWN_DELAY_MS = 12_000;
+/** the table plays the hand out for a few seconds first, then the showdown screen */
+export const SHOWDOWN_DELAY_MS = 15_000;
 export const nextHandDelay = (lastHand: { uncontested: boolean } | null): number =>
 	lastHand && !lastHand.uncontested ? SHOWDOWN_DELAY_MS : NEXT_HAND_DELAY_MS;
 export const IDLE_END_MS = 2 * 60 * 60 * 1000;
