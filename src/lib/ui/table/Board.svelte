@@ -30,6 +30,7 @@
 			from={[DECK[0] - u, DECK[1] - v]}
 			win={lit(c) === 'win'}
 			lose={lit(c) === 'lose'}
+			tag="board{i}"
 		/>
 	{:else}
 		<div class="slot" style:left="{u}px" style:top="{v}px"></div>
