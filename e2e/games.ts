@@ -66,7 +66,13 @@ async function join(name: string, device: keyof typeof DEVICES, path: string): P
 }
 
 async function looks(p: Player, when: string) {
-	const found = await p.page.evaluate(() => {
+	const found = await p.page.evaluate(async () => {
+		// a sheet that is still sliding up starts below the screen: let it land first
+		await Promise.all(
+			[...document.querySelectorAll('.sheetwrap, .sheet')]
+				.flatMap((el) => el.getAnimations())
+				.map((a) => a.finished.catch(() => {}))
+		);
 		const out: string[] = [];
 		const W = innerWidth;
 		const H = innerHeight;
@@ -227,15 +233,40 @@ async function move(p: Player): Promise<string> {
 	return label;
 }
 
-async function betweenHands(players: Player[]) {
+/** Players who let Telly's offer run out: they sit out until they tap I'M BACK. */
+const letGo = new Set<Player>();
+
+async function answerOffers(players: Player[]) {
 	// broke before a hand: Telly's offer opens the borrow sheet by itself (BORROW in the dock
 	// reopens it). The deal waits only 10 s, so answer every offer before anything else.
 	for (const p of players) {
 		const sheet = p.page.locator('.sheetwrap:not([data-closing]) .betsheet.loan');
+		const back = p.page.locator('.dock .row1 button', { hasText: "I'M BACK" });
+		if (letGo.has(p) && !(await sheet.count())) {
+			if (await back.isVisible().catch(() => false)) {
+				letGo.delete(p);
+				console.log(`    ${p.name}: the offer ran out, sat out; I'M BACK`);
+				await back.click().catch(() => {});
+			}
+			continue;
+		}
 		const inDock = p.page.locator('.dock .row1 button', { hasText: /^BORROW/ });
 		if (!(await sheet.count()) && (await inDock.count()) && (await inDock.isEnabled()))
 			await inDock.click().catch(() => {});
 		if (!(await sheet.count())) continue;
+		// one driver, many pages: with the deal about to happen, a TAKE would land after it
+		// (LOAN_NOT_ALLOWED), so let it run out the way a slow player would
+		const left = await sheet
+			.locator('.clock i')
+			.evaluate((el) => {
+				const a = el.getAnimations()[0];
+				return a ? Number(a.effect!.getTiming().duration) - Number(a.currentTime) : Infinity;
+			})
+			.catch(() => Infinity);
+		if (left < 2_000) {
+			letGo.add(p);
+			continue;
+		}
 		const how = pickOne(['½', 'MAX', '¼']);
 		const label = await sheet
 			.locator('.presets button')
@@ -246,9 +277,10 @@ async function betweenHands(players: Player[]) {
 			.catch(() => null);
 		if (label) {
 			console.log(`    ${p.name}: ${label.replace(/\s+/g, ' ')} (${how})`);
+			// gone before anyone looks again, or the next pass finds it mid-close
+			await sheet.waitFor({ state: 'detached', timeout: 5_000 }).catch(() => {});
 			continue;
 		}
-		const back = p.page.locator('.dock .row1 button', { hasText: "I'M BACK" });
 		if (await back.isVisible().catch(() => false)) {
 			// the offer ran out first (one driver, many pages): that sits you out, as it should
 			console.log(`    ${p.name}: the offer ran out, sat out; I'M BACK`);
@@ -258,6 +290,10 @@ async function betweenHands(players: Player[]) {
 		await p.page.screenshot({ path: `${SHOTS}/failed-borrow-${p.device}-${Date.now()}.png` });
 		report(`${p.name} could not borrow from the sheet`);
 	}
+}
+
+async function betweenHands(players: Player[]) {
+	await answerOffers(players);
 	for (const p of players) {
 		const hush = p.page.getByRole('button', { name: 'NEXT HAND', exact: true });
 		if (rand() < 0.7 && (await hush.count()) && (await hush.isVisible()))
@@ -344,6 +380,7 @@ async function game(size: number) {
 			idleSince = Date.now();
 			continue;
 		}
+		await answerOffers(players);
 		const showdown = await host.page
 			.locator('[data-testid=showdown]')
 			.isVisible()
