@@ -294,6 +294,7 @@
 			target={menuTarget}
 			inLobby={r.room.status !== 'playing'}
 			isCreator={r.me.isCreator}
+			seated={r.me.seat !== null}
 			onclose={() => (showMenu = false)}
 		/>
 	{/if}

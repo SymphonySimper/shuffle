@@ -307,7 +307,9 @@ deck as an input; tests pass fixed decks.
     dealer balance).
 *   **Leave**: folds the current hand if needed and frees the seat; the
     player's stack and debt stay in the game state, and sitting down again in
-    the same game restores them.
+    the same game restores them. Leaving always asks first, with the same
+    sheet everywhere (`kit/LeaveSheet`: table menu, showdown screen, joining
+    another table), saying what leaving costs you there.
 *   **Kick** (by vote): like Leave, and the player cannot rejoin this game. A
     kick in the lobby only removes the seat.
 *   Closing the tab keeps the seat.

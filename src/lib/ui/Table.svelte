@@ -1566,6 +1566,7 @@
 		)}
 		onaction={showdownGo}
 		onleave={leave}
+		seated={!!me}
 		onemote={me ? (emote) => call(api.social.emote, { roomId, emote }) : null}
 	/>
 {/if}

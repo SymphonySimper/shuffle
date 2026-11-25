@@ -26,10 +26,9 @@
 	import { quality } from '#lib/client/quality.svelte.ts';
 	import Crown from '../kit/Crown.svelte';
 	import Icon from '../kit/Icon.svelte';
-	import Sheet from '../kit/Sheet.svelte';
+	import LeaveSheet from '../kit/LeaveSheet.svelte';
 	import { driftOut, fadeIn, fadeOut, popIn, popOut } from '../motion';
 	import Avatar from './Avatar.svelte';
-	import DealerAvatar from './DealerAvatar.svelte';
 	import { EMOJI } from './emotes';
 	import PCard from './PCard.svelte';
 
@@ -45,6 +44,7 @@
 		bubbles,
 		onaction,
 		onleave,
+		seated,
 		onemote = null
 	}: {
 		handNo: number;
@@ -59,6 +59,8 @@
 		bubbles: Map<string, { id: string; char: string }>;
 		onaction: () => void;
 		onleave: () => void;
+		/** has a seat (leaving keeps their chips) rather than watching */
+		seated: boolean;
 		onemote?: ((emote: string) => void) | null;
 	} = $props();
 
@@ -195,19 +197,11 @@
 </div>
 
 {#if asking}
-	<Sheet onclose={() => (asking = false)}>
-		<div class="leave">
-			<DealerAvatar face="cry" size={72} />
-			<h3>LEAVE THE TABLE?</h3>
-			<p>Your chips stay in this game. Sit down again and they're yours.</p>
-			<div class="actions">
-				<button class="btn-red" onclick={() => ((asking = false), onleave())}>
-					<Icon name="leave" size={24} stroke={2.6} /> LEAVE
-				</button>
-				<button class="btn-ghost" onclick={() => (asking = false)}>STAY</button>
-			</div>
-		</div>
-	</Sheet>
+	<LeaveSheet
+		from={seated ? 'seat' : 'watching'}
+		onleave={() => ((asking = false), onleave())}
+		onclose={() => (asking = false)}
+	/>
 {/if}
 
 <style>
@@ -567,34 +561,5 @@
 		font-size: 26px;
 		background: none;
 		border: 0;
-	}
-
-	.leave {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 12px;
-		padding: 10px var(--gutter) calc(24px + env(safe-area-inset-bottom));
-		text-align: center;
-	}
-	.leave h3 {
-		margin: 6px 0 0;
-		font: 26px var(--font-chunky);
-		letter-spacing: 1px;
-		color: #ffcf4a;
-		text-shadow: 0 2px 0 #a8650a;
-	}
-	.leave p {
-		margin: 0;
-		max-width: 300px;
-		font: 700 15px/1.4 var(--font-body);
-		color: rgba(255, 246, 230, 0.8);
-	}
-	.actions {
-		align-self: stretch;
-		display: flex;
-		flex-direction: column;
-		gap: 14px;
-		margin-top: 8px;
 	}
 </style>

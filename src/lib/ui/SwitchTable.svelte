@@ -1,6 +1,6 @@
 <script lang="ts">
 	import CodeSign from './kit/CodeSign.svelte';
-	import Sheet from './kit/Sheet.svelte';
+	import LeaveSheet from './kit/LeaveSheet.svelte';
 
 	let {
 		from,
@@ -19,47 +19,18 @@
 	} = $props();
 </script>
 
-<Sheet title="Leave your table?" {onclose}>
-	<div class="sign"><CodeSign code={from} size={14} /></div>
-	<p>
-		{#if playing}
-			You're still in a game at <b>{from}</b>. Leaving folds your hand and gives up your seat; your
-			chips still count when that game ends.
-		{:else}
-			You're waiting at <b>{from}</b>. You can only sit at one table at a time.
-		{/if}
-	</p>
-	<div class="buttons">
-		<button
-			class={[playing ? 'btn-red' : 'btn-brass', 'btn-long']}
-			disabled={busy}
-			onclick={onconfirm}
-		>
-			{busy ? 'MOVING…' : `LEAVE ${from} & ${action}`}
-		</button>
-		<a class="btn-ghost" href={`/t/${from}`}>BACK TO {from}</a>
-	</div>
-</Sheet>
-
-<style>
-	.sign {
-		display: flex;
-		justify-content: center;
-		margin: 6px 0 16px;
-	}
-	p {
-		margin: 0 4px 18px;
-		text-align: center;
-		font: 700 15px/1.4 var(--font-body);
-		color: rgba(255, 255, 255, 0.78);
-	}
-	p b {
-		color: #ffcf4a;
-		letter-spacing: 1px;
-	}
-	.buttons {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-	}
-</style>
+<LeaveSheet
+	title="LEAVE YOUR TABLE?"
+	text={playing
+		? "You're still in a game there. Leaving folds your hand and gives up your seat; your chips still count when that game ends."
+		: "You're waiting there. You can only sit at one table at a time."}
+	label={busy ? 'MOVING…' : `LEAVE & ${action}`}
+	{busy}
+	onleave={onconfirm}
+	{onclose}
+>
+	<CodeSign code={from} size={14} />
+	{#snippet stay()}
+		<a class="btn-ghost" href={`/t/${from}`}>BACK TO MY TABLE</a>
+	{/snippet}
+</LeaveSheet>
