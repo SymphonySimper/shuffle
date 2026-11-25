@@ -18,6 +18,8 @@ export const nextHandDelay = (lastHand: { uncontested: boolean } | null): number
 	lastHand && !lastHand.uncontested ? SHOWDOWN_DELAY_MS : NEXT_HAND_DELAY_MS;
 export const IDLE_END_MS = 2 * 60 * 60 * 1000;
 export const INTEREST_PERCENT = 2;
+/** How long the next deal waits for a broke player to answer Telly's loan offer. */
+export const LOAN_OFFER_MS = 10_000;
 
 export const DEFAULT_SETTINGS: Settings = {
 	startingChips: DEFAULT_STARTING_CHIPS,

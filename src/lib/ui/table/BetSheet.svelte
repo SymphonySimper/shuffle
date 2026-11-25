@@ -4,7 +4,8 @@
 	way a hand drops them. It opens empty; presets or chip taps build the pile,
 	and sending a bet throws those chips onto the table. The pile only sizes the
 	amount: any chip can be tapped, and the server picks which chips leave your
-	stack (and makes change when it has to).
+	stack (and makes change when it has to). Telly's loan offer before a hand
+	is this sheet in his voice, with the deal's countdown along its top.
 -->
 <script lang="ts">
 	import {
@@ -17,6 +18,7 @@
 		type PublicView
 	} from '#lib/rules/client.ts';
 	import { quality } from '#lib/client/quality.svelte.ts';
+	import Icon from '../kit/Icon.svelte';
 	import TrayChip from '../kit/TrayChip.svelte';
 	import { CHIP_COLOR, looksLike, seeded } from './chips';
 
@@ -24,10 +26,12 @@
 		view,
 		legal = null,
 		borrow = null,
+		offer = null,
 		me,
 		busy,
 		onsend,
 		onback,
+		onsitout,
 		el = $bindable()
 	}: {
 		view: PublicView;
@@ -35,10 +39,14 @@
 		legal?: LegalActions | null;
 		/** Sizing a loan between hands: the most Telly will spot you. */
 		borrow?: number | null;
+		/** Telly's offer before the next hand: the deal waits until `until`. */
+		offer?: { until: number } | null;
 		me: PublicPlayer;
 		busy: boolean;
 		onsend: (intent: Intent, thrown: { d: number; from: DOMRect }[]) => void;
 		onback: () => void;
+		/** Turns the offer down: you sit this hand out. */
+		onsitout?: () => void;
 		el?: HTMLElement;
 	} = $props();
 
@@ -76,6 +84,7 @@
 	const ok = $derived(loan ? added > 0 : allIn || (added > 0 && to >= legal!.minTo));
 	const what = $derived(loan ? 'Borrow' : allIn ? 'All in' : legal!.canBet ? 'Bet' : 'Raise to');
 	const label = $derived.by(() => {
+		if (loan && offer) return added ? `TAKE ${added}` : 'TAKE';
 		if (loan) return added ? `BORROW ${added}` : 'BORROW';
 		const l = legal!;
 		if (allIn) return `ALL IN ${l.stack}`;
@@ -150,8 +159,28 @@
 	}
 </script>
 
-<div class="betsheet" bind:this={el}>
-	<div class="grab" aria-hidden="true"></div>
+<div class="betsheet" class:loan bind:this={el}>
+	{#if loan && offer}
+		<div class="clock" aria-hidden="true">
+			<i style:--ms="{Math.max(0, offer.until - Date.now())}ms"></i>
+		</div>
+		<div class="pitch">
+			<h2>BROKE ALREADY?</h2>
+			<p>{DEALER_NAME} can spot you. Take some chips, or sit this hand out.</p>
+		</div>
+		<div class="terms">
+			<p>
+				<Icon name="rising" size={18} /><span>
+					<b>{INTEREST_PERCENT}% a hand</b> added to what you owe
+				</span>
+			</p>
+			<p>
+				<Icon name="payback" size={18} /><span><b>Half</b> of every pot you win pays it back</span>
+			</p>
+		</div>
+	{:else}
+		<div class="grab" aria-hidden="true"></div>
+	{/if}
 	<div class="felt" bind:this={feltEl} bind:clientWidth={feltW}>
 		<div class="sum">
 			<span class="what">{what}</span>
@@ -202,28 +231,36 @@
 		{/each}
 	</div>
 
-	<div class="adds">
-		{#each DENOMS as d (d)}
-			<button
-				class="add"
-				aria-label="Add a {d}"
-				disabled={busy || added + d > cap}
-				onclick={() => add(d)}
-			>
-				<TrayChip {d} size={44} />
-			</button>
-		{/each}
-		<button class="clear" disabled={busy || !added} onclick={() => (pile = [])}> CLEAR </button>
-	</div>
+	{#if !(loan && offer)}
+		<div class="adds">
+			{#each DENOMS as d (d)}
+				<button
+					class="add"
+					aria-label="Add a {d}"
+					disabled={busy || added + d > cap}
+					onclick={() => add(d)}
+				>
+					<TrayChip {d} size={44} />
+				</button>
+			{/each}
+			<button class="clear" disabled={busy || !added} onclick={() => (pile = [])}> CLEAR </button>
+		</div>
+	{/if}
 
-	{#if loan}
+	{#if loan && !offer}
 		<p class="note">
 			{DEALER_NAME} spots you. {INTEREST_PERCENT}% a hand; half of each pot's profit pays it back.
 		</p>
 	{/if}
 
 	<div class="go">
-		<button class="btn-ghost back" disabled={busy} onclick={onback}>BACK</button>
+		{#if loan && offer && onsitout}
+			<button class="btn-ghost btn-long back out" disabled={busy} onclick={onsitout}>
+				SIT OUT
+			</button>
+		{:else}
+			<button class="btn-ghost back" disabled={busy} onclick={onback}>BACK</button>
+		{/if}
 		<button
 			class="btn-green send"
 			class:btn-long={label.length > 11}
@@ -243,6 +280,81 @@
 		background: #1c0a24;
 		box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
 		color: #f6ead2;
+	}
+	.betsheet.loan {
+		box-shadow:
+			0 -10px 30px rgba(0, 0, 0, 0.5),
+			0 -2px 0 rgba(255, 90, 110, 0.35);
+	}
+	.clock {
+		position: absolute;
+		left: 24px;
+		right: 24px;
+		top: 0;
+		height: 3px;
+		border-radius: 2px;
+		overflow: hidden;
+		background: rgba(255, 90, 110, 0.18);
+	}
+	.clock i {
+		position: absolute;
+		inset: 0;
+		background: #ff5a6e;
+		transform-origin: left;
+		animation: offer-drain var(--ms) linear forwards;
+	}
+	@keyframes offer-drain {
+		to {
+			transform: scaleX(0);
+		}
+	}
+	.pitch {
+		margin: 6px 4px 10px;
+	}
+	.pitch h2 {
+		margin: 0;
+		font: clamp(19px, 5.6vw, 23px) / 1.1 var(--font-chunky);
+		letter-spacing: 1px;
+		color: #ffcf4a;
+		text-shadow: 0 2px 0 #a8650a;
+	}
+	.pitch p {
+		margin: 3px 0 0;
+		font: 800 clamp(12px, 3.4vw, 13px) / 1.35 var(--font-body);
+		color: rgba(255, 246, 230, 0.8);
+	}
+	.terms {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		margin: 0 4px 12px;
+	}
+	.terms p {
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		margin: 0;
+		font: 800 clamp(11.5px, 3.3vw, 12.5px) / 1.3 var(--font-body);
+		color: rgba(255, 246, 230, 0.72);
+	}
+	.terms :global(svg) {
+		flex: none;
+		color: #ff8a96;
+	}
+	.terms b {
+		font: clamp(13px, 3.7vw, 14px) var(--font-chunky);
+		font-weight: 400;
+		letter-spacing: 0.3px;
+		color: #ff8a96;
+	}
+	/* short phones: the offer gives back room so Telly stays in view above it */
+	@media (max-height: 700px) {
+		.pitch p {
+			display: none;
+		}
+		.loan .felt {
+			height: 98px;
+		}
 	}
 	.grab {
 		width: 40px;
@@ -433,6 +545,11 @@
 	.back {
 		flex: 0.7;
 		min-width: 0;
+	}
+	/* SIT OUT is a longer word than BACK: more of the row, so it keeps its padding */
+	.back.out {
+		flex: 1;
+		padding: 0 12px;
 	}
 	.send {
 		flex: 2;

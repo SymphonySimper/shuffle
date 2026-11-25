@@ -1,11 +1,11 @@
 import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import { internalMutation } from './_generated/server';
-import { act as applyIntent, everyoneSkipped } from '../lib/rules/holdem/engine';
+import { act as applyIntent } from '../lib/rules/holdem/engine';
 import { IDLE_END_MS, nextHandDelay } from '../lib/rules/holdem/settings';
 import type { HoldemState, Intent } from '../lib/rules/holdem/types';
 import { userMutation, userQuery } from './model/fn';
-import { finishGame, loadGame, must, tryNextHand, writeGame } from './model/game';
+import { dealIfSettled, finishGame, loadGame, must, tryNextHand, writeGame } from './model/game';
 import { checkBuild, fail, getMember, getRoom, requireMember } from './model/util';
 
 const vIntent = v.union(
@@ -71,11 +71,13 @@ const act_ = userMutation(
 					{ ...vote, status: 'cancelled' as const, closedAt: now }
 				].slice(-10)
 			});
-		if ((intent.kind === 'skip' || intent.kind === 'borrow') && everyoneSkipped(value))
-			await ctx.scheduler.runAfter(700, internal.games.nextHand, {
-				gameId: game._id,
-				handNo: value.handNo
-			});
+		await dealIfSettled(
+			ctx,
+			game._id,
+			state,
+			value,
+			intent.kind === 'skip' || intent.kind === 'borrow'
+		);
 		const handEndedAt = value.turnStartedAt;
 		const nextHandDue = value.lastHand ? handEndedAt + nextHandDelay(value.lastHand) : now;
 		if (value.phase === 'between' && (intent.kind === 'borrow' || intent.kind === 'return'))

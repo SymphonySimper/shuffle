@@ -364,6 +364,75 @@ describe('votes and game end', () => {
 		expect((await view()).handNo, 'everyone skipped or borrowed: deal').toBe(2);
 	});
 
+	it("the next deal waits for a broke player's answer to Telly's offer", async () => {
+		const { t, users, roomId } = await startGame(2);
+		const view = async () =>
+			(await t.query(internal.games.tableViewAsUser, { asUser: users[0]!, roomId }))!.view;
+		const actAs = (userId: string, intent: object, turnNo?: number) =>
+			t.mutation(internal.games.actAsUser, {
+				asUser: userId as Id<'users'>,
+				roomId,
+				turnNo,
+				intent: intent as never,
+				...build
+			});
+		for (let v = await view(); v.phase !== 'between'; v = await view())
+			await actAs(v.toAct, { kind: 'allIn' }, v.turnNo);
+		type Seat = { userId: string; stackValue: number; status: string };
+		const broke = (await view()).players.find((p: Seat) => p.stackValue === 0);
+		expect(broke, 'the fixed seed busts someone').toBeTruthy();
+		if (!broke) return;
+		const other = (await view()).players.find((p: Seat) => p.userId !== broke.userId)!;
+		expect((await view()).offer, 'no offer during the showdown').toBeNull();
+		await actAs(broke.userId, { kind: 'skip' });
+		await actAs(other.userId, { kind: 'skip' });
+		vi.advanceTimersByTime(1_000);
+		await t.finishInProgressScheduledFunctions();
+		const offered = await view();
+		expect(offered.handNo).toBe(1);
+		expect(offered.offer?.userIds).toEqual([broke.userId]);
+		const mine = await t.query(internal.games.mySeatAsUser, {
+			asUser: broke.userId as Id<'users'>,
+			roomId
+		});
+		expect(mine!.view!.loan.offered).toBe(true);
+		vi.advanceTimersByTime(5_000);
+		await t.finishInProgressScheduledFunctions();
+		expect((await view()).handNo, 'still waiting for the answer').toBe(1);
+		await actAs(broke.userId, { kind: 'borrow', amount: 100 });
+		vi.advanceTimersByTime(1_000);
+		await t.finishInProgressScheduledFunctions();
+		expect((await view()).handNo, 'answered: deal').toBe(2);
+		expect((await view()).offer).toBeNull();
+	});
+
+	it('a broke player who never answers the offer sits out', async () => {
+		const { t, users, roomId } = await startGame(2);
+		const view = async () =>
+			(await t.query(internal.games.tableViewAsUser, { asUser: users[0]!, roomId }))!.view;
+		for (let v = await view(); v.phase !== 'between'; v = await view())
+			await t.mutation(internal.games.actAsUser, {
+				asUser: v.toAct as Id<'users'>,
+				roomId,
+				turnNo: v.turnNo,
+				intent: { kind: 'allIn' },
+				...build
+			});
+		type Seat = { userId: string; stackValue: number; status: string };
+		const broke = (await view()).players.find((p: Seat) => p.stackValue === 0);
+		expect(broke, 'the fixed seed busts someone').toBeTruthy();
+		if (!broke) return;
+		vi.advanceTimersByTime(12_500);
+		await t.finishInProgressScheduledFunctions();
+		expect((await view()).offer?.userIds).toEqual([broke.userId]);
+		vi.advanceTimersByTime(10_500);
+		await t.finishInProgressScheduledFunctions();
+		const after = await view();
+		expect(after.offer).toBeNull();
+		expect(after.players.find((p: Seat) => p.userId === broke.userId)!.status).toBe('sitting_out');
+		expect(after.handNo, 'nobody left to play against').toBe(1);
+	});
+
 	it('a lone yes vote fails at 60 seconds', async () => {
 		const { t, users, roomId } = await startGame(3);
 		await t.mutation(internal.votes.callAsUser, {

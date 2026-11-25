@@ -4,6 +4,8 @@
 	/dev/table?n=6&at=flop&bets&spec   (at: preflop | flop | turn | river | show)
 	/dev/table?n=6&allin=2               then the next 2 players to act go all in, a second apart
 	  (allin=you: the others check or call until it's your turn, then you go all in)
+	/dev/table?n=4&offer=you             you are broke before a hand: Telly's loan offer
+	  (offer=other: the next player is the broke one, as everyone else sees it)
 	/dev/table?n=6&live                 plays hands by itself, with every animation
 	  (&pace=1400 ms between actions, &folds=0.2 chance a player folds)
 -->
@@ -12,7 +14,13 @@
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import type { Commit } from '#lib/client/feed.svelte.ts';
 	import { deriveDeck } from '#lib/rules/deck.ts';
-	import { act, createGame, legalActions, startHand } from '#lib/rules/holdem/engine.ts';
+	import {
+		act,
+		beforeHand,
+		createGame,
+		legalActions,
+		startHand
+	} from '#lib/rules/holdem/engine.ts';
 	import { DEFAULT_SETTINGS } from '#lib/rules/holdem/settings.ts';
 	import type { GameEvent, HoldemState, Intent } from '#lib/rules/holdem/types.ts';
 	import { publicView, seatView } from '#lib/rules/holdem/views.ts';
@@ -73,7 +81,15 @@
 		return s;
 	}
 
-	let game = $state.raw<HoldemState>(live ? fresh() : staged());
+	const offerTo = q.get('offer');
+	function offered(): HoldemState {
+		const s = fresh();
+		const broke = s.players[offerTo === 'you' ? 0 : 1]!;
+		broke.stack = broke.stack.map(() => 0) as typeof broke.stack;
+		return beforeHand(s, Date.now()).value;
+	}
+
+	let game = $state.raw<HoldemState>(live ? fresh() : offerTo ? offered() : staged());
 	let commits = $state.raw<Commit[]>([]);
 	let commitNo = 0;
 	const view = $derived(publicView(game));

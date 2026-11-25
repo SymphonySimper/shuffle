@@ -42,25 +42,32 @@
 	let busy = $state(false);
 
 	const loanMax = $derived(seat?.loan.available ?? 0);
-	const canLoan = $derived(!legal && !!seat?.loan.canBorrow && loanMax > 0);
+	/** Telly's offer before the next hand: the borrow sheet opens by itself. */
+	const canLoan = $derived(!legal && !!seat?.loan.offered && loanMax > 0);
 
 	let sheet = $state<'bet' | 'borrow' | null>(null);
 	let sheetEl = $state<HTMLElement>();
 	const open = $derived(
 		(sheet === 'bet' && !!legal) || (sheet === 'borrow' && canLoan) ? sheet : null
 	);
+	// a new turn closes the sheet; a new view on the same turn (someone else borrowing) does not
+	const turnNo = $derived(view.turnNo);
 	$effect(() => {
-		void view.turnNo;
+		void turnNo;
 		sheet = null;
 	});
 	$effect(() => {
 		onsheet(open && sheetEl ? sheetEl : null);
 	});
 
-	/** Opens the borrow sheet (the showdown screen's BORROW lands here). */
-	export function borrow() {
-		if (canLoan) sheet = 'borrow';
-	}
+	let offerSeen = 0;
+	$effect(() => {
+		const until = canLoan ? (view.offer?.until ?? 0) : 0;
+		if (until && until !== offerSeen) {
+			offerSeen = until;
+			sheet = 'borrow';
+		}
+	});
 
 	async function go(intent: Intent) {
 		busy = true;
@@ -117,8 +124,8 @@
 			>
 				{legal.canBet ? 'BET' : 'RAISE'}
 			</button>
-		{:else if seat?.loan.canBorrow}
-			<button class="btn raise wide" disabled={busy || !canLoan} onclick={() => (sheet = 'borrow')}>
+		{:else if canLoan}
+			<button class="btn raise wide" disabled={busy} onclick={() => (sheet = 'borrow')}>
 				BORROW
 			</button>
 		{:else if me.status === 'sitting_out'}
@@ -176,6 +183,8 @@
 				{view}
 				legal={open === 'bet' ? legal : null}
 				borrow={open === 'borrow' ? loanMax : null}
+				offer={open === 'borrow' ? view.offer : null}
+				onsitout={() => ((sheet = null), void go({ kind: 'sitOut' }))}
 				{me}
 				{busy}
 				bind:el={sheetEl}

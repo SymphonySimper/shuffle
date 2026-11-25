@@ -60,6 +60,14 @@ export interface HoldemState {
 	turnStartedAt: number;
 	dealer: { issued: number; lent: number; repaid: number; pocketed: number };
 	lastHand: HandResult | null;
+	/** Telly offering loans before hand `handNo + 1`: who, and until when (ms). */
+	offer?: LoanOffer | null;
+}
+
+export interface LoanOffer {
+	handNo: number;
+	userIds: string[];
+	until: number;
 }
 
 export type Intent =

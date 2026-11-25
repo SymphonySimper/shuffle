@@ -14,6 +14,7 @@ import {
 import { bestHand, compareScores, type HandValue } from '../evaluator';
 import {
 	INTEREST_PERCENT,
+	LOAN_OFFER_MS,
 	loanCap,
 	MAX_SEATS,
 	MIN_PLAYERS,
@@ -223,6 +224,7 @@ export function startHand(state: HoldemState, deck: Card[], now: number): Result
 	s.board = [];
 	s.pot = noChips();
 	s.lastHand = null;
+	s.offer = null;
 	for (const p of s.players) {
 		Object.assign(p, {
 			hole: [],
@@ -719,6 +721,59 @@ export function everyoneSkipped(s: HoldemState): boolean {
 	return (
 		s.phase === 'between' && active.length > 0 && active.every((p) => skipped.includes(p.userId))
 	);
+}
+
+/** Broke, seated and still able to borrow: Telly makes this player an offer. */
+const tempted = (s: HoldemState, p: Player) =>
+	p.seat !== null &&
+	p.status === 'active' &&
+	valueOf(p.stack) === 0 &&
+	p.debt < loanCap(s.settings);
+
+/** Who Telly's loan offer is still waiting on (borrowing, sitting out or leaving answers it). */
+export function pendingOffer(s: HoldemState): string[] {
+	if (s.phase !== 'between' || !s.offer || s.offer.handNo !== s.handNo) return [];
+	return s.offer.userIds.filter((id) => {
+		const p = findPlayer(s, id);
+		return !!p && tempted(s, p);
+	});
+}
+
+/**
+ * The next hand is due. Broke players who could still borrow first get an offer
+ * and LOAN_OFFER_MS to answer (`wait`); once everyone has answered or the time is
+ * up, whoever never answered sits out and the hand can be dealt.
+ */
+export function beforeHand(
+	state: HoldemState,
+	now: number
+): { value: HoldemState; events: GameEvent[]; wait: number | null } {
+	const none = { value: state, events: [], wait: null };
+	if (state.phase !== 'between') return none;
+	if (!state.offer || state.offer.handNo !== state.handNo) {
+		const broke = state.players.filter((p) => tempted(state, p));
+		const funded = state.players.filter(canBeDealt);
+		if (!broke.length || funded.length + broke.length < MIN_PLAYERS) return none;
+		const s = clone(state);
+		s.offer = {
+			handNo: s.handNo,
+			userIds: broke.map((p) => p.userId),
+			until: now + LOAN_OFFER_MS
+		};
+		return { value: s, events: [], wait: LOAN_OFFER_MS };
+	}
+	const pending = pendingOffer(state);
+	if (pending.length && now < state.offer.until)
+		return { value: state, events: [], wait: state.offer.until - now };
+	const s = clone(state);
+	s.offer = null;
+	const events: GameEvent[] = [];
+	for (const id of pending) {
+		const p = findPlayer(s, id)!;
+		p.status = 'sitting_out';
+		events.push({ t: 'seat', userId: id, status: 'sitting_out', seat: p.seat });
+	}
+	return { value: s, events, wait: null };
 }
 
 export function endGame(state: HoldemState, now: number): Result<HoldemState> {

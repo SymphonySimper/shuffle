@@ -67,6 +67,8 @@ export class Dealer {
 	face = $state<Face>('idle');
 	/** Overrides the face while set: frames of scrolling text. */
 	screen = $state<Rows | null>(null);
+	/** Loan shark mode: red dots on red glass while a broke player decides. */
+	evil = $state(false);
 	readonly pose = {
 		bob: 0,
 		tilt: 0,
@@ -82,7 +84,8 @@ export class Dealer {
 		red: 0,
 		leanX: 0,
 		leanY: 0,
-		leanT: 0
+		leanT: 0,
+		zoom: 1
 	};
 	clock = 0;
 	private beams = new Set<Beam>();
@@ -96,6 +99,7 @@ export class Dealer {
 	/** The face he holds while watching an all-in player. */
 	private watching: Face | null = null;
 	private shouting: gsap.core.Timeline | null = null;
+	private tempting: gsap.core.Timeline | null = null;
 
 	constructor(private low: () => boolean) {}
 
@@ -132,6 +136,7 @@ export class Dealer {
 			idle.forEach((t) => t.kill());
 			blinker.kill();
 			this.shouting?.kill();
+			this.tempting?.kill();
 			gsap.killTweensOf(this.pose);
 			this.beams.clear();
 			this.engulf();
@@ -231,6 +236,69 @@ export class Dealer {
 			overwrite: 'auto'
 		});
 	}
+	/**
+	 * Loan shark: a broke player is deciding whether to borrow before the next
+	 * hand. His screen goes red and he floats over to them (their seat on the
+	 * stage), or drops in close and big when it is you (close). null when settled.
+	 */
+	tempt(at: Pt | null, close = false) {
+		const calm = this.low();
+		this.tempting?.kill();
+		this.tempting = null;
+		if (at === null) {
+			if (!this.evil) return;
+			this.evil = false;
+			this.watching = null;
+			if (this.face === 'scheme' || this.face === 'grin' || this.face === 'cash')
+				this.face = 'idle';
+			gsap.to(this.pose, {
+				red: 0,
+				leanX: 0,
+				leanY: 0,
+				leanT: 0,
+				zoom: 1,
+				duration: calm ? 0.01 : 0.8,
+				ease: 'power2.inOut',
+				overwrite: 'auto'
+			});
+			return;
+		}
+		const fresh = !this.evil;
+		this.evil = true;
+		this.dozeNow(false);
+		this.watching = 'scheme';
+		if (!this.revert) this.face = 'scheme';
+		const dx = at[0] - TV_PIVOT[0];
+		const dy = at[1] - TV_PIVOT[1];
+		const to = close
+			? { leanX: 0, leanY: 24, leanT: 0, zoom: 1.5 }
+			: {
+					leanX: clamp(dx * 0.3, -60, 60),
+					leanY: clamp(dy * 0.15, 0, 70),
+					leanT: clamp(dx / 12, -12, 12),
+					zoom: 1.1
+				};
+		const flash: Face = close ? 'cash' : 'grin';
+		const tl = gsap.timeline({ repeat: -1, delay: 1.6 });
+		tl.call(() => void (this.face === 'scheme' && !this.revert && (this.face = flash)))
+			.call(() => void (this.face === flash && (this.face = 'scheme')), [], '+=0.7')
+			.to({}, { duration: 2.4 });
+		this.tempting = tl;
+		if (calm) {
+			gsap.killTweensOf(this.pose, 'red,leanX,leanY,leanT,zoom');
+			Object.assign(this.pose, to, { red: 1 });
+			return;
+		}
+		gsap.to(this.pose, { red: 1, duration: 0.3, overwrite: 'auto' });
+		gsap.to(this.pose, {
+			...to,
+			duration: 1.1,
+			delay: fresh ? 0.2 : 0,
+			ease: 'elastic.out(1,.6)',
+			overwrite: 'auto'
+		});
+		if (fresh) this.kick(1.2);
+	}
 	look(x: number) {
 		gsap.to(this.pose, {
 			tilt: clamp((x - TV_PIVOT[0]) / 11, -10, 10),
@@ -327,7 +395,7 @@ export class Dealer {
 		const a = ((p.tilt + p.leanT) * Math.PI) / 180;
 		return [
 			TV_PIVOT[0] - Math.sin(a) * EXIT + p.dx + p.leanX,
-			TV_PIVOT[1] + Math.cos(a) * EXIT + p.bob + p.leanY
+			TV_PIVOT[1] + Math.cos(a) * EXIT + (this.low() ? 0 : p.bob) + p.leanY
 		];
 	}
 

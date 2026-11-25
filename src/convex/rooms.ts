@@ -8,7 +8,7 @@ import { MAX_SEATS, validateSettings } from '../lib/rules/holdem/settings';
 import type { Settings } from '../lib/rules/holdem/types';
 import { vSettings } from './schema';
 import { userMutation, userQuery } from './model/fn';
-import { finishGame, loadGame, must, startGame, writeGame } from './model/game';
+import { dealIfSettled, finishGame, loadGame, must, startGame, writeGame } from './model/game';
 import { deleteRoom } from './model/room';
 import { checkBuild, fail, getMember, getRoom, membersOf, requireMember } from './model/util';
 
@@ -234,6 +234,7 @@ export async function vacateSeat(
 		if (state.players.some((p) => p.userId === member.userId && p.seat !== null)) {
 			const { value, events } = must(leaveSeat(state, member.userId, now, kicked));
 			await writeGame(ctx, room, game, value, events, now);
+			await dealIfSettled(ctx, game._id, state, value, true);
 		}
 		await ctx.db.patch(member._id, {
 			seat: null,

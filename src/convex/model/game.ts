@@ -3,9 +3,12 @@ import { internal } from '../_generated/api';
 import type { MutationCtx } from '../_generated/server';
 import { deriveDeck } from '../../lib/rules/deck';
 import {
+	beforeHand,
 	canStartHand,
 	createGame,
 	endGame,
+	everyoneSkipped,
+	pendingOffer,
 	results,
 	startHand
 } from '../../lib/rules/holdem/engine';
@@ -141,13 +144,47 @@ export async function tryNextHand(ctx: MutationCtx, gameId: Id<'games'>, now: nu
 	const game = await ctx.db.get(gameId);
 	if (!game || game.status !== 'playing') return;
 	const state = game.state as HoldemState;
-	if (!canStartHand(state)) return;
+	if (state.phase !== 'between') return;
 	const room = (await ctx.db.get(game.roomId))!;
 	if (room.vote?.status === 'open' && room.vote.type === 'end') return;
-	const seed = await seedOf(ctx, room._id);
-	const r = startHand(state, deriveDeck(seed, game.gameNo, state.handNo + 1), now);
-	if (!r.ok) return;
-	await writeGame(ctx, room, game, r.value, r.events, now);
+	const before = beforeHand(state, now);
+	if (before.wait !== null) {
+		if (before.value === state) return;
+		await writeGame(ctx, room, game, before.value, before.events, now);
+		await ctx.scheduler.runAfter(before.wait, internal.games.nextHand, {
+			gameId,
+			handNo: state.handNo
+		});
+		return;
+	}
+	let value = before.value;
+	let events = before.events;
+	if (canStartHand(value)) {
+		const seed = await seedOf(ctx, room._id);
+		const r = startHand(value, deriveDeck(seed, game.gameNo, value.handNo + 1), now);
+		if (r.ok) [value, events] = [r.value, [...events, ...r.events]];
+	}
+	if (value !== state) await writeGame(ctx, room, game, value, events, now);
+}
+
+/**
+ * After a change between hands: deal soon if it settled the wait (everyone skipped,
+ * or the last broke player answered Telly's offer).
+ */
+export async function dealIfSettled(
+	ctx: MutationCtx,
+	gameId: Id<'games'>,
+	prev: HoldemState,
+	next: HoldemState,
+	skipping: boolean
+) {
+	if (next.phase !== 'between') return;
+	const answered = pendingOffer(prev).length > 0 && pendingOffer(next).length === 0;
+	if (answered || (skipping && everyoneSkipped(next)))
+		await ctx.scheduler.runAfter(700, internal.games.nextHand, {
+			gameId,
+			handNo: next.handNo
+		});
 }
 
 export async function finishGame(ctx: MutationCtx, room: Doc<'rooms'>, now: number) {

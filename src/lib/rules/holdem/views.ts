@@ -1,7 +1,7 @@
 import type { Card } from '../cards';
 import { valueOf, type Chips } from '../chips';
 import { describeHolding } from '../evaluator';
-import { legalActions, type LegalActions } from './engine';
+import { legalActions, pendingOffer, type LegalActions } from './engine';
 import { loanCap, startingStack } from './settings';
 import type { HandResult, HoldemState, Phase, SeatStatus, Settings } from './types';
 
@@ -40,6 +40,8 @@ export interface PublicView {
 	settings: Settings;
 	startingStack: number;
 	dealer: { lent: number; repaid: number; pocketed: number };
+	/** Telly's loan offer before the next hand: the broke players he is still waiting on. */
+	offer: { userIds: string[]; until: number } | null;
 }
 
 export interface SeatView {
@@ -47,7 +49,14 @@ export interface SeatView {
 	hole: Card[];
 	holding: string | null;
 	legal: LegalActions | null;
-	loan: { canBorrow: boolean; cap: number; debt: number; available: number };
+	loan: {
+		canBorrow: boolean;
+		/** Telly is offering you a loan right now; the next deal waits for your answer. */
+		offered: boolean;
+		cap: number;
+		debt: number;
+		available: number;
+	};
 }
 
 export function publicView(s: HoldemState): PublicView {
@@ -88,7 +97,11 @@ export function publicView(s: HoldemState): PublicView {
 		lastHand: s.lastHand,
 		settings: s.settings,
 		startingStack: startingStack(s.settings),
-		dealer: { lent: s.dealer.lent, repaid: s.dealer.repaid, pocketed: s.dealer.pocketed }
+		dealer: { lent: s.dealer.lent, repaid: s.dealer.repaid, pocketed: s.dealer.pocketed },
+		offer: (() => {
+			const userIds = pendingOffer(s);
+			return userIds.length ? { userIds, until: s.offer!.until } : null;
+		})()
 	};
 }
 
@@ -103,6 +116,12 @@ export function seatView(s: HoldemState, userId: string): SeatView | null {
 		hole: [...p.hole],
 		holding: p.inHand && !p.folded ? describeHolding(p.hole, s.board) : null,
 		legal: legalActions(s, userId),
-		loan: { canBorrow, cap, debt: p.debt, available: Math.max(0, cap - p.debt) }
+		loan: {
+			canBorrow,
+			offered: pendingOffer(s).includes(userId),
+			cap,
+			debt: p.debt,
+			available: Math.max(0, cap - p.debt)
+		}
 	};
 }

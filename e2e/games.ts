@@ -228,30 +228,37 @@ async function move(p: Player): Promise<string> {
 }
 
 async function betweenHands(players: Player[]) {
+	// broke before a hand: Telly's offer opens the borrow sheet by itself (BORROW in the dock
+	// reopens it). The deal waits only 10 s, so answer every offer before anything else.
 	for (const p of players) {
-		// at a showdown the BORROW is on the showdown screen, which covers the dock
-		const onShowdown = p.page.locator('[data-testid=showdown] button.go', { hasText: /^BORROW/ });
+		const sheet = p.page.locator('.sheetwrap:not([data-closing]) .betsheet.loan');
 		const inDock = p.page.locator('.dock .row1 button', { hasText: /^BORROW/ });
-		const borrow = (await onShowdown.count()) ? onShowdown : inDock;
-		if ((await borrow.count()) && (await borrow.isEnabled())) {
-			const sheet = p.page.locator('.sheetwrap:not([data-closing]) .betsheet');
-			const how = pickOne(['½', 'MAX', '¼']);
-			const label = await borrow
-				.click()
-				.then(() =>
-					sheet
-						.locator('.presets button')
-						.filter({ hasText: new RegExp(`^${how}`) })
-						.click()
-				)
-				.then(() => sheet.locator('button.send').innerText())
-				.then(async (l) => (await sheet.locator('button.send').click(), l))
-				.catch(() => null);
-			if (!label) {
-				await p.page.screenshot({ path: `${SHOTS}/failed-borrow-${p.device}-${Date.now()}.png` });
-				report(`${p.name} could not borrow from the sheet`);
-			} else console.log(`    ${p.name}: ${label.replace(/\s+/g, ' ')} (${how})`);
+		if (!(await sheet.count()) && (await inDock.count()) && (await inDock.isEnabled()))
+			await inDock.click().catch(() => {});
+		if (!(await sheet.count())) continue;
+		const how = pickOne(['½', 'MAX', '¼']);
+		const label = await sheet
+			.locator('.presets button')
+			.filter({ hasText: new RegExp(`^${how}`) })
+			.click({ timeout: 3_000 })
+			.then(() => sheet.locator('button.send').innerText())
+			.then(async (l) => (await sheet.locator('button.send').click({ timeout: 3_000 }), l))
+			.catch(() => null);
+		if (label) {
+			console.log(`    ${p.name}: ${label.replace(/\s+/g, ' ')} (${how})`);
+			continue;
 		}
+		const back = p.page.locator('.dock .row1 button', { hasText: "I'M BACK" });
+		if (await back.isVisible().catch(() => false)) {
+			// the offer ran out first (one driver, many pages): that sits you out, as it should
+			console.log(`    ${p.name}: the offer ran out, sat out; I'M BACK`);
+			await back.click().catch(() => {});
+			continue;
+		}
+		await p.page.screenshot({ path: `${SHOTS}/failed-borrow-${p.device}-${Date.now()}.png` });
+		report(`${p.name} could not borrow from the sheet`);
+	}
+	for (const p of players) {
 		const hush = p.page.getByRole('button', { name: 'NEXT HAND', exact: true });
 		if (rand() < 0.7 && (await hush.count()) && (await hush.isVisible()))
 			await hush.click().catch(() => {});

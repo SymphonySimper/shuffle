@@ -31,7 +31,7 @@
 			const sway = dealer.calm ? 0 : p.sway;
 			body?.setAttribute(
 				'transform',
-				`translate(${(p.dx + p.leanX).toFixed(2)} ${(bob + p.leanY).toFixed(2)}) rotate(${(p.tilt + p.spin + p.leanT).toFixed(2)} ${PX} ${PY}) translate(200 194) scale(${(2 - p.sq).toFixed(3)} ${p.sq.toFixed(3)}) translate(-200 -194)`
+				`translate(${(p.dx + p.leanX).toFixed(2)} ${(bob + p.leanY).toFixed(2)}) rotate(${(p.tilt + p.spin + p.leanT).toFixed(2)} ${PX} ${PY}) translate(200 194) scale(${((2 - p.sq) * p.zoom).toFixed(3)} ${(p.sq * p.zoom).toFixed(3)}) translate(-200 -194)`
 			);
 			red?.setAttribute('opacity', p.red.toFixed(3));
 			const pulse = dealer.calm ? 1 : 0.65 + 0.35 * Math.sin(dealer.clock * 2.9);
@@ -70,6 +70,10 @@
 		<radialGradient id="tv-tip">
 			<stop offset="0" stop-color="#ffc54a" />
 			<stop offset="1" stop-color="#ffc54a" stop-opacity="0" />
+		</radialGradient>
+		<radialGradient id="tv-evildot">
+			<stop offset=".35" stop-color="#ff5a6e" stop-opacity=".6" />
+			<stop offset="1" stop-color="#ff5a6e" stop-opacity="0" />
 		</radialGradient>
 		<radialGradient id="tv-red">
 			<stop offset="0" stop-color="#ff5a6e" stop-opacity=".6" />
@@ -158,13 +162,13 @@
 				fill="#ffbf3c"
 				opacity="0"
 			/>
-			<g fill="#ffbf3c" opacity=".09">
+			<g fill={dealer.evil ? '#ff5a6e' : '#ffbf3c'} opacity={dealer.evil ? 0.14 : 0.09}>
 				{#each all as [x, y], i (i)}<circle cx={x} cy={y} r={P * 0.38} />{/each}
 			</g>
-			<g fill="url(#tv-dot)">
+			<g fill={dealer.evil ? 'url(#tv-evildot)' : 'url(#tv-dot)'}>
 				{#each lit as [x, y], i (i)}<circle cx={x} cy={y} r={P * 1.05} />{/each}
 			</g>
-			<g fill="#ffbf3c">
+			<g fill={dealer.evil ? '#ff5a6e' : '#ffbf3c'}>
 				{#each lit as [x, y], i (i)}<circle cx={x} cy={y} r={P * 0.43} />{/each}
 			</g>
 			<path

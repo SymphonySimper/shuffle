@@ -8,7 +8,7 @@ const SHOTS = process.env.SHOTS ?? 'e2e/shots/sizes';
 const executablePath = process.env.CHROMIUM ?? 'chromium';
 const PAGES = (
 	process.env.PAGES ??
-	'/,/create,/privacy,/dev/error,/dev/loading,/dev/results,/dev/votes,/dev/table?n=6&at=flop&bets,/dev/table?n=8&at=river&spec,/dev/table?n=8&at=show'
+	'/,/create,/privacy,/dev/error,/dev/loading,/dev/results,/dev/votes,/dev/table?n=6&at=flop&bets,/dev/table?n=8&at=river&spec,/dev/table?n=8&at=show,/dev/table?n=4&offer=you,/dev/table?n=6&offer=other'
 ).split(',');
 mkdirSync(SHOTS, { recursive: true });
 

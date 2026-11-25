@@ -5,6 +5,7 @@ import { fromAmount, valueOf } from '../chips';
 import { deriveDeck } from '../deck';
 import {
 	act,
+	beforeHand,
 	buildPots,
 	canStartHand,
 	conservationGap,
@@ -14,6 +15,7 @@ import {
 	forcedSkip,
 	leaveSeat,
 	legalActions,
+	pendingOffer,
 	results,
 	sitDown,
 	startHand
@@ -175,6 +177,72 @@ describe('between hands', () => {
 		const dealt = ok(startHand(s, deriveDeck('ab'.repeat(32), 1, 2), T));
 		const late = act(dealt, other, { kind: 'skip' }, T);
 		expect(late.ok && late.value).toBe(dealt);
+	});
+});
+
+describe("Telly's loan offer", () => {
+	const broke = () => {
+		const g = game(2);
+		setStack(g, 'b', 0);
+		return g;
+	};
+
+	it('holds the next deal for a broke player until they borrow', () => {
+		const first = beforeHand(broke(), T);
+		expect(first.wait).toBe(10_000);
+		expect(first.value.offer).toEqual({ handNo: 0, userIds: ['b'], until: T + 10_000 });
+		expect(publicView(first.value).offer).toEqual({ userIds: ['b'], until: T + 10_000 });
+		expect(seatView(first.value, 'b')!.loan.offered).toBe(true);
+		expect(seatView(first.value, 'a')!.loan.offered).toBe(false);
+		const later = beforeHand(first.value, T + 4_000);
+		expect(later.value, 'still waiting: nothing changes').toBe(first.value);
+		expect(later.wait).toBe(6_000);
+
+		const borrowed = play(first.value, 'b', { kind: 'borrow', amount: 100 });
+		expect(pendingOffer(borrowed)).toEqual([]);
+		const go = beforeHand(borrowed, T + 5_000);
+		expect(go.wait).toBeNull();
+		expect(go.value.offer).toBeNull();
+		expect(go.events).toEqual([]);
+		expect(canStartHand(go.value)).toBe(true);
+		const dealt = ok(startHand(go.value, deriveDeck('ab'.repeat(32), 1, 1), T));
+		expect(dealt.players.every((p) => p.inHand)).toBe(true);
+	});
+
+	it('sits out whoever never answers, and asks again after they come back', () => {
+		const offered = beforeHand(broke(), T).value;
+		const timedOut = beforeHand(offered, T + 10_000);
+		expect(timedOut.wait).toBeNull();
+		expect(timedOut.value.players.find((p) => p.userId === 'b')!.status).toBe('sitting_out');
+		expect(timedOut.events).toEqual([{ t: 'seat', userId: 'b', status: 'sitting_out', seat: 1 }]);
+		expect(canStartHand(timedOut.value)).toBe(false);
+
+		const back = play(timedOut.value, 'b', { kind: 'return' });
+		const again = beforeHand(back, T + 20_000);
+		expect(again.value.offer).toEqual({ handNo: 0, userIds: ['b'], until: T + 30_000 });
+	});
+
+	it('sitting out or leaving answers the offer', () => {
+		const offered = beforeHand(broke(), T).value;
+		expect(pendingOffer(play(offered, 'b', { kind: 'sitOut' }))).toEqual([]);
+		expect(pendingOffer(ok(leaveSeat(offered, 'b', T, false)))).toEqual([]);
+	});
+
+	it('offers every broke player, but not when no hand could follow or the debt is at the cap', () => {
+		const both = game(3);
+		setStack(both, 'b', 0);
+		setStack(both, 'c', 0);
+		expect(beforeHand(both, T).value.offer!.userIds).toEqual(['b', 'c']);
+		const alone = broke();
+		alone.players[0]!.status = 'sitting_out';
+		expect(beforeHand(alone, T), 'nobody to play against').toEqual({
+			value: alone,
+			events: [],
+			wait: null
+		});
+		const capped = broke();
+		capped.players[1]!.debt = 360;
+		expect(beforeHand(capped, T).value.offer ?? null).toBeNull();
 	});
 });
 

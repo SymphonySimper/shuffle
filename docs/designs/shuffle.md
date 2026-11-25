@@ -110,9 +110,11 @@ Two constraints shape the solution:
     sheet, which opens empty: pick a preset (min, ½ pot, pot, all in) or tap
     chips onto its felt, then send; the pile is thrown onto the table. Fold by
     flicking your cards up.
-4.  **Borrow**: at zero chips between hands, tap Borrow; the same sheet shows
-    the cap and the interest; pick how much (¼, ½, ¾, max or chip taps) and
-    send; a debt badge appears; half of each pot's profit repays it.
+4.  **Borrow**: bust, the next hand waits while Telly makes you an offer: the
+    lights drop, his screen goes red and he dangles chips at you; the bet sheet
+    opens in his voice with the cap and the interest; pick how much (¼, ½, ¾,
+    max) and TAKE it, or SIT OUT; a debt badge appears; half of each pot's
+    profit repays it.
 5.  **Refresh mid-hand**: the table, your cards and the turn come back.
 6.  **Vote**: tap a seat, call "Skip" (after their turn has waited 60 s) or
     "Kick"; everyone seated sees Yes / No with a countdown.
@@ -256,23 +258,22 @@ deck as an input; tests pass fixed decks.
     dealer's tray (unlimited chips) makes change. Pot payouts use the largest
     chips first. All chip moves are one `chips` event (from, to, counts).
 *   **Bet sheet**: the dock is one row (your stack above your avatar, Call or
-    Check, Bet or Raise, emotes). Bet, Raise or Borrow opens a sheet whose felt
+    Check, Bet or Raise, emotes). Bet or Raise (or Telly's loan offer) opens a sheet whose felt
     shows the amount as a dropped pile of chips. It opens empty; presets rebuild the pile,
     chip buttons add to it, tapping a chip takes it off. The pile only sizes the
     amount: any chip can be tapped whatever your stack holds, the bet sends
     just the amount, and the chip bank picks the chips and makes change.
 *   **Next hand** starts automatically 6 seconds after a hand ends (12 after a
     showdown, so everyone can read the hands) if at least 2 active players
-    have chips; that pause is also the borrowing window. Once every active
-    player has voted to skip the wait, the next hand is dealt.
+    have chips (or can borrow). Once every active player has voted to skip
+    the wait, the next hand is dealt.
 *   **Showdown screen**: a showdown covers the whole screen: the board (the
     winning cards lit), then every shown hand ranked best first, starting
     right under the board. Each row is place, avatar, name, hand and the
     two hole cards; tied hands share a place. Winners' rows are gold with a
     crown and what they took; your row is cream like the cards (gold with a
     cream rim if you won). The bottom bar has Leave (asks first), the main
-    button (NEXT HAND votes to skip, then READY; BORROW when you are bust,
-    which drops you on the table with the borrow sheet open; SEE TABLE for
+    button (NEXT HAND votes to skip, then READY, bust or not; SEE TABLE for
     spectators and anyone who cannot vote) with the time left draining along
     its bottom, and reactions; above it, who is ready.
 *   **Hand evaluator**: best 5 of 7 by checking all 21 combinations; returns
@@ -280,8 +281,20 @@ deck as an input; tests pass fixed decks.
 
 ### Loans and the dealer
 
-*   **When**: between hands, at zero chips, by explicit tap. A broke player who
-    does not borrow sits out.
+*   **When**: before a hand. When the next hand is due and a seated player is
+    at zero chips with room under the cap (and a hand could follow), Telly
+    makes them an offer and the deal waits up to 10 seconds (`LOAN_OFFER_MS`).
+    Borrowing, sitting out or leaving answers it; once everyone has, the hand
+    is dealt. Whoever never answers sits out (I'm back brings the offer
+    again). The showdown has no loan button: a bust player votes like anyone.
+*   **Loan shark**: while the offer is open the lights drop, Telly's screen and
+    dots go red (scheming face, cha-ching now and then) and a red beam
+    dangles a stack of chips beside the broke player's seat, with a draining
+    red bar over it. On the broke player's phone he drops in close and big
+    over the table and the borrow sheet opens by itself: BROKE ALREADY?, the
+    terms as fine print with drawn icons (no boxes: they would read as
+    buttons), the amount and presets, SIT OUT and TAKE, the countdown along
+    its top. With low effects he holds still and the chips don't swing.
 *   **Cap**: outstanding debt at most one starting stack (360 by default).
 *   **Interest**: 2% of the debt per hand the borrower is dealt into, tracked
     exactly in hundredths of a chip and added to the debt in 5-chip steps.

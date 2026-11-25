@@ -25,6 +25,7 @@
 		rankShowdown
 	} from '#lib/rules/client.ts';
 	import BeamLayer from './table/BeamLayer.svelte';
+	import Bait from './table/Bait.svelte';
 	import Carry from './table/Carry.svelte';
 	import ChipPile from './table/ChipPile.svelte';
 	import { chipList, CHIP_COLOR, looksLike, pilesAround, seeded, without } from './table/chips';
@@ -132,6 +133,8 @@
 
 	let myFace = $state<HTMLElement>();
 	let myAvatar = $state<Pt>([36, STAGE_H + 60]);
+	/** Where the dock starts, on the stage: anything said about you floats above it. */
+	let dockTop = $state(STAGE_H);
 	$effect(() => {
 		void [boxW, boxH];
 		const frame = requestAnimationFrame(() => {
@@ -139,6 +142,8 @@
 			const a = myFace.getBoundingClientRect();
 			const r = stageEl.getBoundingClientRect();
 			myAvatar = [(a.left + a.width / 2 - r.left) / scale, (a.top + a.height / 2 - r.top) / scale];
+			const d = myFace.closest('.dock')?.getBoundingClientRect();
+			if (d) dockTop = (d.top - r.top) / scale;
 		});
 		return () => cancelAnimationFrame(frame);
 	});
@@ -272,19 +277,16 @@
 		play('tap', { volume: 0.5 });
 		call(api.games.act, { roomId, intent: { kind: 'skip' } });
 	}
-	const bust = $derived(!!seat?.loan.canBorrow && seat.loan.available > 0 && !seat.legal);
-	const showdownAction: ShowdownAction = $derived(
-		bust ? 'borrow' : canSkip ? (iSkipped ? 'ready' : 'next') : 'hide'
-	);
-	let dock = $state<ReturnType<typeof Dock>>();
+	const showdownAction: ShowdownAction = $derived(canSkip ? (iSkipped ? 'ready' : 'next') : 'hide');
 	function showdownGo() {
 		if (!result) return;
-		if (showdownAction === 'borrow') {
-			hiddenHand = result.handNo;
-			dock?.borrow();
-		} else if (showdownAction === 'hide') hiddenHand = result.handNo;
+		if (showdownAction === 'hide') hiddenHand = result.handNo;
 		else skipWait();
 	}
+	/** Telly's loan offer before the next hand: the lights drop and he dangles chips at the broke. */
+	const offer = $derived(view.phase === 'between' ? view.offer : null);
+	const offeredMe = $derived(!!me && !!offer?.userIds.includes(me.userId));
+	const tempted = $derived(offer ? (offeredMe ? me!.userId : offer.userIds[0]!) : null);
 	async function leave() {
 		await call(api.rooms.leaveRoom, { roomId });
 		goto('/');
@@ -436,7 +438,7 @@
 	let lifted = { by: 0, at: 0 };
 	const settling = () => (performance.now() - lifted.at < 500 ? lifted.by : 0);
 	function onsheet(sheet: HTMLElement | null) {
-		if (!sheet) {
+		if (!sheet || offeredMe) {
 			if (lift) lifted = { by: lift, at: performance.now() };
 			lift = 0;
 			return;
@@ -835,6 +837,11 @@
 	}
 
 	let labels = $state<{ id: number; text: string; at: Pt }[]>([]);
+	/** A label over a player; yours sits just above the dock, which would cover it. */
+	function labelAt(userId: string): Pt {
+		if (userId !== me?.userId) return avatarAt(userId);
+		return [Math.max(myAvatar[0], 64), dockTop + 14];
+	}
 	function say(at: Pt, text: string) {
 		const id = nextId++;
 		labels.push({ id, text, at });
@@ -921,6 +928,12 @@
 		const x = star ? avatarAt(star)[0] : null;
 		untrack(() => dealer.watch(x));
 	});
+	$effect(() => {
+		const at = tempted ? avatarAt(tempted) : null;
+		const close = offeredMe;
+		untrack(() => dealer.tempt(at, close));
+	});
+	$effect(() => () => dealer.tempt(null));
 	function handle(e: GameEvent) {
 		switch (e.t) {
 			case 'hand': {
@@ -1137,10 +1150,11 @@
 				say(deckPt(), `${DEALER_NAME} pockets ${e.amount}`);
 				break;
 			case 'loan':
-				say(avatarAt(e.userId), `+${e.amount} loan`);
+				dealer.show('smug', 1.8);
+				say(labelAt(e.userId), `+${e.amount} loan`);
 				break;
 			case 'bust':
-				say(avatarAt(e.userId), 'BUST!');
+				say(labelAt(e.userId), 'BUST!');
 				break;
 		}
 	}
@@ -1193,7 +1207,7 @@
 	data-thrown={tossed.length + flying.length}
 	data-allin={star ?? undefined}
 >
-	<div class="lights" class:down={!!star}></div>
+	<div class="lights" class:down={!!star || !!offer} class:half={!!offer && !offeredMe}></div>
 	<div
 		class="box"
 		bind:clientWidth={boxW}
@@ -1344,6 +1358,11 @@
 					/>
 				{/if}
 				<BeamLayer {dealer} height={stageH} {scale} />
+				{#if tempted}
+					{@const [tx, ty] = avatarAt(tempted)}
+					<!-- beside their seat, where their chips would be: the felt side -->
+					<Bait {dealer} target={[tx + (tx < STAGE_W / 2 ? 66 : -66), ty + 6]} close={offeredMe} />
+				{/if}
 				<Tv {dealer} />
 				<button
 					class="poke"
@@ -1476,6 +1495,24 @@
 						{EMOJI[b.emote] ?? ''}
 					</div>
 				{/each}
+				{#if offer}
+					{#each offer.userIds.filter((id) => id !== me?.userId) as id (id)}
+						{@const [x, y] = avatarAt(id)}
+						{#key offer.until}
+							<div
+								class="offerclock"
+								aria-label="{DEALER_NAME} is waiting on a loan"
+								style:left="{x}px"
+								style:top="{y - 48}px"
+								style:--ms="{Math.max(0, offer.until - Date.now())}ms"
+								in:fadeIn
+								out:fadeOut
+							>
+								<i></i>
+							</div>
+						{/key}
+					{/each}
+				{/if}
 				{#each labels as l (l.id)}
 					<div
 						class="label"
@@ -1528,7 +1565,6 @@
 
 	{#if me}
 		<Dock
-			bind:this={dock}
 			{view}
 			{seat}
 			{me}
@@ -1546,7 +1582,7 @@
 
 <div class="privacy" class:on={peeking} style:--px="{peekAt[0]}px" style:--py="{peekAt[1]}px"></div>
 
-{#if result && lineup.length && hiddenHand !== result.handNo}
+{#if result && lineup.length && hiddenHand !== result.handNo && !offer}
 	<Showdown
 		handNo={result.handNo}
 		board={view.board}
@@ -1717,6 +1753,9 @@
 	.lights.down {
 		opacity: 1;
 		transition: opacity 1.4s ease 0.6s;
+	}
+	.lights.down.half {
+		opacity: 0.6;
 	}
 	:global(.lounge:has(.lights)::before) {
 		transition: opacity 0.8s ease;
@@ -1961,6 +2000,29 @@
 		border: 7px solid transparent;
 		border-top-color: #fff;
 		border-bottom: 0;
+	}
+	.offerclock {
+		position: absolute;
+		width: 48px;
+		height: 6px;
+		margin-left: -24px;
+		border-radius: 3px;
+		overflow: hidden;
+		background: rgba(60, 6, 18, 0.85);
+		box-shadow: 0 0 0 2px rgba(22, 8, 24, 0.9);
+		pointer-events: none !important;
+	}
+	.offerclock i {
+		position: absolute;
+		inset: 0;
+		background: #ff5a6e;
+		transform-origin: left;
+		animation: offer-drain var(--ms) linear forwards;
+	}
+	@keyframes offer-drain {
+		to {
+			transform: scaleX(0);
+		}
 	}
 	.label {
 		position: absolute;

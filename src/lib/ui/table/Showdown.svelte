@@ -1,8 +1,8 @@
 <!--
 	The showdown, full screen: the board, then every shown hand ranked best
 	first. Winners are gold, your row is cream. The bottom bar leaves the
-	table, moves on (a skip vote, BORROW when you are bust, SEE TABLE when
-	you can't vote) and sends reactions.
+	table, moves on (a skip vote, SEE TABLE when you can't vote) and sends
+	reactions. A bust player votes too: Telly offers the loan before the next hand.
 -->
 <script lang="ts" module>
 	import type { Card } from '#lib/rules/client.ts';
@@ -18,8 +18,8 @@
 		me: boolean;
 	};
 	export type ShowdownVoter = { userId: string; name: string; photo: string | null; done: boolean };
-	/** next: vote to skip; ready: voted; borrow: bust, borrow first; hide: can't vote, just look */
-	export type ShowdownAction = 'next' | 'ready' | 'borrow' | 'hide';
+	/** next: vote to skip; ready: voted; hide: can't vote, just look */
+	export type ShowdownAction = 'next' | 'ready' | 'hide';
 </script>
 
 <script lang="ts">
@@ -162,13 +162,7 @@
 					aria-disabled={action === 'ready'}
 					onclick={onaction}
 				>
-					{action === 'borrow'
-						? 'BORROW'
-						: action === 'ready'
-							? 'READY'
-							: action === 'hide'
-								? 'SEE TABLE'
-								: 'NEXT HAND'}
+					{action === 'ready' ? 'READY' : action === 'hide' ? 'SEE TABLE' : 'NEXT HAND'}
 					{#key drainKey}
 						<span class="drain" style:--ms="{drainMs}ms"></span>
 					{/key}
