@@ -21,6 +21,7 @@
 		hidden,
 		canFold,
 		hint,
+		rise = 0,
 		lit,
 		scale,
 		toScreen,
@@ -41,6 +42,8 @@
 		canFold: boolean;
 		/** room for the fold hint */
 		hint: boolean;
+		/** raised this far (stage px) to float over the bet sheet's top edge */
+		rise?: number;
 		lit: (c: Card) => 'win' | 'lose' | null;
 		scale: number;
 		toScreen: (p: Pt) => Pt;
@@ -69,7 +72,7 @@
 
 	function down(e: PointerEvent) {
 		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-		peekAt = toScreen([x, y - 40]);
+		peekAt = toScreen([x, y - 40 - rise]);
 		const peek = setTimeout(() => {
 			peeking = true;
 			play('peek', { volume: 0.3 });
@@ -101,7 +104,7 @@
 		knowsFlick = true;
 		writeStored(FLICK_KEY, '1');
 		const [fx, fy] = project(...MY_CARDS);
-		flingAt = [fx - x, fy - (y - 50)];
+		flingAt = [fx - x, fy - (y - 50) + rise];
 		flung = true;
 		onfold().catch(() => {
 			flung = false;
@@ -118,7 +121,7 @@
 		class:hidden
 		class:dragging
 		class:flung
-		style:translate="{flingAt[0]}px {flingAt[1]}px"
+		style:translate="{flingAt[0]}px {flingAt[1] - rise}px"
 		style:left="{x}px"
 		style:top="{y}px"
 	>
@@ -142,7 +145,7 @@
 	</div>
 {/if}
 {#if canFold && hint && !knowsFlick}
-	<div class="hint" style:left="{x - 80}px" style:top="{y - 36}px" in:fadeIn out:fadeOut>
+	<div class="hint" style:left="{x - 80}px" style:top="{y - 36 - rise}px" in:fadeIn out:fadeOut>
 		<span class="up"><Icon name="up" size={14} stroke={2.6} /></span>FLICK CARDS UP TO FOLD
 	</div>
 {/if}
@@ -152,7 +155,7 @@
 	tabindex="-1"
 	aria-label="Hold to see your cards"
 	style:left="{x - 72}px"
-	style:top="{y - 86}px"
+	style:top="{y - 86 - rise}px"
 	onpointerdown={down}
 	onpointermove={move}
 	onpointerup={up}

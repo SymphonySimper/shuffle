@@ -196,36 +196,28 @@
 		});
 	}
 
-	// the bet sheet lifts the table so your cards stay in sight above it
-	let lift = $state(0);
-	let lifted = { by: 0, at: 0 };
-	/** how far the table is still coming back down, for chips thrown meanwhile */
-	const settling = () => (performance.now() - lifted.at < 500 ? lifted.by : 0);
+	/**
+	 * The bet sheet covers the bottom of the table, which stays put. Your cards
+	 * rise to float over the sheet's top edge (stage px), so you can still see
+	 * and peek at them; never up past the board.
+	 */
+	let rise = $state(0);
 	function onsheet(sheet: HTMLElement | null) {
-		if (!sheet || offeredMe) {
-			if (lift) lifted = { by: lift, at: performance.now() };
-			lift = 0;
-			return;
-		}
-		const dock = sheet.closest('.dock')?.getBoundingClientRect();
-		const mine = [...(stage.el?.querySelectorAll<HTMLElement>('.mine .hold') ?? [])].map((c) =>
+		// measured once as it opens: they are mid-rise after that
+		if (untrack(() => rise) && sheet) return;
+		const dock = sheet?.closest('.dock')?.getBoundingClientRect();
+		const held = [...(stage.el?.querySelectorAll<HTMLElement>('.mine .hold') ?? [])].map((c) =>
 			c.getBoundingClientRect()
 		);
-		if (!dock) return;
+		if (!sheet || !dock || offeredMe || !held.length) return void (rise = 0);
+		const top = Math.min(...held.map((c) => c.top));
 		const sheetTop = dock.bottom - sheet.offsetHeight;
-		const want = mine.length
-			? Math.min(...mine.map((c) => c.top)) +
-				Math.max(...mine.map((c) => c.height)) * 0.5 -
-				sheetTop
-			: sheetTop < dock.top
-				? dock.top - sheetTop
-				: 0;
-		const board = [...(stage.el?.querySelectorAll<HTMLElement>('.slot, .card.placed') ?? [])]
+		const want = top + Math.max(...held.map((c) => c.height)) * 0.5 - sheetTop;
+		const board = [...stage.el!.querySelectorAll<HTMLElement>('.slot, .card.placed')]
 			.map((c) => c.getBoundingClientRect().top)
 			.filter((t) => t > 0);
-		const bar = document.querySelector('header.top')?.getBoundingClientRect().bottom ?? 0;
-		const room = board.length ? Math.min(...board) - bar - 6 : 320;
-		lift = Math.round(Math.max(0, Math.min(320, room, want)));
+		const cap = board.length ? top - Math.min(...board) : want;
+		rise = Math.max(0, Math.min(want, cap)) / stage.scale;
 	}
 
 	// Telly follows the game
@@ -400,13 +392,7 @@
 	data-allin={star ?? undefined}
 >
 	<Lights down={!!star || !!offer} half={!!offer && !offeredMe} />
-	<div
-		class="box"
-		class:calm={quality.low}
-		bind:clientWidth={stage.boxW}
-		bind:clientHeight={stage.boxH}
-		style:transform={lift ? `translateY(${-lift}px)` : undefined}
-	>
+	<div class="box" bind:clientWidth={stage.boxW} bind:clientHeight={stage.boxH}>
 		<div
 			class="stage"
 			bind:this={stage.el}
@@ -572,7 +558,8 @@
 						shown={!!me.shown}
 						hidden={lineup.some((h) => h.userId === me?.userId)}
 						canFold={!!seat.legal}
-						hint={!lift}
+						hint={!rise}
+						{rise}
 						lit={cardState}
 						scale={stage.scale}
 						toScreen={(p) => stage.toScreen(p)}
@@ -635,7 +622,7 @@
 			{seat}
 			{me}
 			photo={avatars.get(me.userId) ?? null}
-			onthrow={(d, from) => chips.throwChip(d, from, settling())}
+			onthrow={(d, from) => chips.throwChip(d, from)}
 			{onsheet}
 			{send}
 			onemote={emote}
@@ -690,10 +677,6 @@
 		min-height: 0;
 		/* seat hit areas reach past the edge; clip so nothing can scroll the lounge sideways */
 		overflow-x: clip;
-		transition: transform 0.32s cubic-bezier(0.3, 0.7, 0.2, 1);
-	}
-	.box.calm {
-		transition: none;
 	}
 	.stage {
 		position: absolute;

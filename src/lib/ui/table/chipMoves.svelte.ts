@@ -160,7 +160,7 @@ export class ChipMoves {
 	}
 
 	/** A chip thrown from the bet sheet onto the felt in front of you. */
-	throwChip(d: number, from: DOMRect, settling: number) {
+	throwChip(d: number, from: DOMRect) {
 		play('throw', { volume: 0.7, delayMs: flyMs() - 40 });
 		const [u, v] = this.#landingSpot();
 		const id = uid();
@@ -173,7 +173,7 @@ export class ChipMoves {
 			kind: 'chip',
 			d,
 			from: [from.left + from.width / 2, from.top + from.height / 2],
-			to: [sx, sy + settling],
+			to: [sx, sy],
 			startScale: from.width / 40,
 			endScale: 0.75 * k * this.#stage.scale,
 			delay: 0,
