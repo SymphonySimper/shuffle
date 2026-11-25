@@ -1,3 +1,5 @@
+import { readStored, writeStored } from './stored.ts';
+
 const KEY = 'shuffle:sound';
 
 const BANK = {
@@ -20,21 +22,11 @@ const BANK = {
 } as const;
 export type Sound = keyof typeof BANK;
 
-function readMuted(): boolean {
-	try {
-		return localStorage.getItem(KEY) === 'off';
-	} catch {
-		return false;
-	}
-}
-
-export const sound = $state({ muted: readMuted() });
+export const sound = $state({ muted: readStored(KEY) === 'off' });
 
 export function setMuted(muted: boolean) {
 	sound.muted = muted;
-	try {
-		localStorage.setItem(KEY, muted ? 'off' : 'on');
-	} catch {}
+	writeStored(KEY, muted ? 'off' : 'on');
 }
 
 let ctx: AudioContext | null = null;

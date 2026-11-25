@@ -1,11 +1,6 @@
+import { readStored, writeStored } from './stored.ts';
 const KEY = 'shuffle:lowEffects';
-const read = () => {
-	try {
-		return localStorage.getItem(KEY) === '1';
-	} catch {
-		return false;
-	}
-};
+const read = () => readStored(KEY) === '1';
 
 const SLOW_FRAME_MS = 16.7 * 1.25;
 
@@ -16,9 +11,7 @@ export const quality = $state({
 
 export function setLowEffects(on: boolean) {
 	quality.low = on;
-	try {
-		localStorage.setItem(KEY, on ? '1' : '0');
-	} catch {}
+	writeStored(KEY, on ? '1' : '0');
 }
 
 let samples: number[] = [];

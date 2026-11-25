@@ -7,9 +7,11 @@
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import type { Auth } from '#lib/client/auth.svelte.ts';
 	import { call } from '#lib/client/call.svelte.ts';
+	import { readStored, writeStored } from '#lib/client/stored.ts';
 	import { knownRooms, ready } from '#lib/client/transition.svelte.ts';
 	import { normalizeCode, type PublicView, type SeatView, type Vote } from '#lib/rules/client.ts';
 	import CodeSign from '#lib/ui/kit/CodeSign.svelte';
+	import IconButton from '#lib/ui/kit/IconButton.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
 	import Notice from '#lib/ui/kit/Notice.svelte';
 	import LockMoment from '#lib/ui/LockMoment.svelte';
@@ -86,18 +88,12 @@
 	const seenKey = (id: string) => `shuffle:results:${id}`;
 	const showResults = $derived.by(() => {
 		if (!endedGame || resultsSeen === endedGame) return false;
-		try {
-			return localStorage.getItem(seenKey(endedGame)) === null;
-		} catch {
-			return true;
-		}
+		return readStored(seenKey(endedGame)) === null;
 	});
 	function closeResults() {
 		if (!endedGame) return;
 		resultsSeen = endedGame;
-		try {
-			localStorage.setItem(seenKey(endedGame), '1');
-		} catch {}
+		writeStored(seenKey(endedGame), '1');
 	}
 	let rulesTab = $state<'hands' | 'rules'>('hands');
 	const openRules = (tab: 'hands' | 'rules' = 'rules') => {
@@ -184,18 +180,7 @@
 					? `max(var(--sheet), ${tableWidth}px)`
 					: 'var(--column)'}
 			>
-				<a href="/" class="ib" aria-label="Back">
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="#fff"
-						stroke-width="2.6"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					>
-						<path d="M15 5l-7 7 7 7" />
-					</svg>
-				</a>
+				<IconButton href="/" label="Back" icon="back" stroke={2.6} />
 				<div class="mid"></div>
 				{#if r.room.vote?.status === 'open'}
 					<div class="ballot">
@@ -208,8 +193,10 @@
 						/>
 					</div>
 				{/if}
-				<button class="ib" aria-label="Hand rankings" onclick={() => openRules('hands')}>
+				<IconButton label="Hand rankings" onclick={() => openRules('hands')}>
 					<svg
+						width="20"
+						height="20"
 						viewBox="0 0 24 24"
 						fill="none"
 						stroke="#fff"
@@ -226,30 +213,14 @@
 							fill="#2a0e33"
 						/><path d="M15 9.5l1.6 2-1.6 2-1.6-2z" fill="#ff8a96" stroke="none" />
 					</svg>
-				</button>
-				<button class="ib" aria-label="How to play" onclick={() => openRules('rules')}>
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="#fff"
-						stroke-width="2.2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					>
-						<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z" /><path d="M8 7h6M8 11h6" />
-					</svg>
-				</button>
-				<button class="ib" aria-label="Menu" onclick={() => openMenu()}>
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="#fff"
-						stroke-width="2.4"
-						stroke-linecap="round"
-					>
-						<path d="M5 7h14M5 12h14M5 17h14" />
-					</svg>
-				</button>
+				</IconButton>
+				<IconButton
+					label="How to play"
+					icon="book"
+					stroke={2.2}
+					onclick={() => openRules('rules')}
+				/>
+				<IconButton label="Menu" icon="menu" onclick={() => openMenu()} />
 			</header>
 
 			{#if r.room.status === 'playing' && view && table.data}
@@ -396,19 +367,5 @@
 		top: calc(100% + 8px);
 		left: var(--gutter);
 		right: var(--gutter);
-	}
-	.ib {
-		width: 40px;
-		height: 40px;
-		flex: none;
-		border-radius: 13px;
-		background: rgba(22, 8, 24, 0.8);
-		display: grid;
-		place-items: center;
-		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
-	}
-	.ib svg {
-		width: 20px;
-		height: 20px;
 	}
 </style>

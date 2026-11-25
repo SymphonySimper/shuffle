@@ -125,9 +125,12 @@ async function stacks(p: Player) {
 	}, p.name);
 }
 
+/** Every screen shows every stack the same, once the chips in the air have landed (3 s at most). */
 async function agree(players: Player[], when: string) {
-	for (let attempt = 0; attempt < 4; attempt++) {
-		await players[0]!.page.waitForTimeout(attempt ? 900 : 300);
+	const until = Date.now() + 3_000;
+	for (;;) {
+		await players[0]!.page.waitForTimeout(250);
+		const last = Date.now() > until;
 		const seen = await Promise.all(players.map(stacks));
 		const truth: Record<string, number> = {};
 		for (let i = 0; i < players.length; i++) {
@@ -143,9 +146,11 @@ async function agree(players: Player[], when: string) {
 			bad.push(...s.shown.map((x) => `${players[i]!.name}: ${x}`));
 		});
 		if (!bad.length) return truth;
-		if (attempt === 3) for (const b of bad) report(`${when}: ${b}`);
+		if (last) {
+			for (const b of bad) report(`${when}: ${b}`);
+			return {};
+		}
 	}
-	return {};
 }
 
 async function whoseTurn(players: Player[]) {
@@ -341,7 +346,9 @@ async function game(size: number) {
 		if (now !== hand) {
 			if (now > HANDS) break;
 			hand = now;
-			console.log(`  hand ${hand}`);
+			// "stuck" means nobody moves during play, not the break between hands
+			idleSince = Date.now();
+			console.log(`  ${size} players: hand ${hand}`);
 			await host.page.waitForTimeout(1_800);
 			await Promise.all(
 				players.map((p, i) =>
@@ -368,7 +375,16 @@ async function game(size: number) {
 				.then(() => true)
 				.catch(() => false);
 			if (!passed) report(`hand ${hand}: ${actor.name}'s turn did not move on after "${did}"`);
-			await actor.page.waitForTimeout(700);
+			// the chips you threw from the bet sheet go with the bet, or come back
+			await actor.page
+				.waitForFunction(
+					() =>
+						document.querySelector<HTMLElement>('.wrap')?.dataset.thrown === '0' ||
+						!!document.querySelector('.dock .me.turn'),
+					null,
+					{ timeout: 1_500, polling: 50 }
+				)
+				.catch(() => {});
 			const stray = Number(
 				(await actor.page.locator('.wrap[data-thrown]').getAttribute('data-thrown')) ?? 0
 			);
@@ -386,6 +402,7 @@ async function game(size: number) {
 			.isVisible()
 			.catch(() => false);
 		if (showdown) {
+			idleSince = Date.now();
 			for (const p of players) await looks(p, `hand ${hand} showdown`);
 			await Promise.all(
 				players.map((p, i) =>
@@ -403,10 +420,10 @@ async function game(size: number) {
 			);
 			break;
 		}
-		await host.page.waitForTimeout(500);
+		await host.page.waitForTimeout(200);
 	}
 
-	console.log('  voting to end the game');
+	console.log(`  ${size} players: voting to end the game`);
 	await host.page.getByRole('button', { name: 'Menu' }).click();
 	await host.page.locator('.tile', { hasText: 'Vote' }).click();
 	await host.page.getByRole('button', { name: 'END', exact: true }).click();
@@ -433,10 +450,13 @@ async function game(size: number) {
 	for (const p of players) await p.page.context().close();
 }
 
+// the tables are separate games, so they all play at once
 try {
-	for (const size of SIZES) await game(size);
-} catch (e) {
-	report(`test: ${(e as Error).message.split('\n')[0]}`);
+	await Promise.all(
+		SIZES.map((size) =>
+			game(size).catch((e: Error) => report(`${size} players: ${e.message.split('\n')[0]}`))
+		)
+	);
 } finally {
 	await browser.close();
 }

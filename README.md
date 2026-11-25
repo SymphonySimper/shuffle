@@ -14,15 +14,15 @@ database, including everyone's cards. Tell your table.
 
 ## Layout
 
-| Path              | What lives there                                                                                                                                                                    |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/lib/rules/`  | Pure game rules (no Convex, no Svelte): cards, evaluator, chip bank, deck derivation, votes, the Hold'em reducer and views. Browser code may import only `src/lib/rules/client.ts`. |
-| `src/convex/`     | Convex schema and functions: rooms, games, votes, auth, crons.                                                                                                                      |
-| `src/lib/client/` | Browser helpers: auth wrapper, commit replay, quality, errors.                                                                                                                      |
-| `src/lib/ui/`     | Svelte components. `table/` holds the poker table: geometry, chips, cards, seats, dock, menu, vote bar.                                                                             |
-| `src/routes/`     | Pages: home, create, `/t/[code]` room.                                                                                                                                              |
-| `static/`         | Baked textures (`art/`, CC0 from ambientCG), sound effects (`sfx/`, CC0 from Kenney's Casino Audio and Interface Sounds) and the Lilita One / Nunito fonts (OFL).                   |
-| `e2e/`            | Headless Chromium smoke test.                                                                                                                                                       |
+| Path              | What lives there                                                                                                                                                                                                     |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/rules/`  | Pure game rules (no Convex, no Svelte): cards, evaluator, chip bank, deck derivation, votes, the Hold'em reducer and views. Browser code may import only `src/lib/rules/client.ts`.                                  |
+| `src/convex/`     | Convex schema and functions: rooms, games, votes, auth, crons.                                                                                                                                                       |
+| `src/lib/client/` | Browser helpers: auth wrapper, commit replay, quality, errors.                                                                                                                                                       |
+| `src/lib/ui/`     | Svelte components. `kit/` holds the shared pieces (sheets, buttons, icons), `home/` the home screen's parts, `table/` the poker table: `stage` (where things sit), `chipMoves`, `dealing`, `flights`, and its parts. |
+| `src/routes/`     | Pages: home, create, `/t/[code]` room.                                                                                                                                                                               |
+| `static/`         | Baked textures (`art/`, CC0 from ambientCG), sound effects (`sfx/`, CC0 from Kenney's Casino Audio and Interface Sounds) and the Lilita One / Nunito fonts (OFL).                                                    |
+| `e2e/`            | Headless Chromium smoke test.                                                                                                                                                                                        |
 
 ## Develop
 
@@ -34,9 +34,10 @@ just dev-local    # Vite + a local Convex backend, no account needed; dev sign-i
 just e2e          # headless Chromium smoke test (needs `just dev-local` running)
 just sizes        # screenshot the dev pages at every size in e2e/devices.ts
 just games        # play 2, 4 and 6 player games on mixed devices, checking every screen
-just test         # rules and backend tests
+just test         # rules and backend tests (property tests play a quick sample)
+just test-deep    # the same with the full property-test counts (DEEP=1)
 just check        # type check
-just ci           # check + test + build
+just ci           # check + test-deep + build
 just dev          # Vite + your cloud Convex dev deployment (needs `convex login`)
 ```
 

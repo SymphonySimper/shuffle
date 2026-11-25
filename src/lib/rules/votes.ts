@@ -3,8 +3,8 @@ export type VoteStatus = 'open' | 'passed' | 'failed' | 'cancelled';
 
 export const VOTE_MS = 60_000;
 export const SKIP_WAIT_MS = 60_000;
-export const CALLER_COOLDOWN_MS = 30_000;
-export const REPEAT_COOLDOWN_MS = 3 * 60_000;
+const CALLER_COOLDOWN_MS = 30_000;
+const REPEAT_COOLDOWN_MS = 3 * 60_000;
 
 export interface Vote {
 	type: VoteType;

@@ -51,7 +51,7 @@
 		top: 0;
 		width: 0;
 		height: 0;
-		pointer-events: none !important;
+		pointer-events: none;
 	}
 	.swing {
 		position: absolute;

@@ -12,6 +12,12 @@ import type { HoldemState, Intent, Player, Settings } from './types';
 // order, minimum bets and raises, when betting reopens) and checks the engine
 // against it after every action. Shared code is limited to card and chip data.
 
+// `pnpm test` plays a sample on every run (fast-check picks new cases each
+// time); `just test-deep` (DEEP=1) plays the full count and also checks that
+// the games reached every hard case often enough.
+const DEEP = !!process.env.DEEP;
+const GAMES = DEEP ? 400 : 50;
+
 const desc = (a: number[]) => [...a].sort((x, y) => y - x);
 
 function straightTop(ranks: number[]): number {
@@ -371,7 +377,7 @@ describe('referee', () => {
 			fc.property(fc.shuffledSubarray(fullDeck(), { minLength: 7, maxLength: 7 }), (cards) => {
 				expect(bestHand(cards).score).toEqual(score7(cards));
 			}),
-			{ numRuns: 20_000 }
+			{ numRuns: DEEP ? 20_000 : 2_000 }
 		);
 	});
 
@@ -383,7 +389,7 @@ describe('referee', () => {
 				fc.array(fc.tuple(fc.nat(), fc.nat(30)), { minLength: 40, maxLength: 300 }),
 				(n, seed, moves) => playGame(n, DEFAULT_SETTINGS, seed, moves)
 			),
-			{ numRuns: 400 }
+			{ numRuns: GAMES }
 		);
 	});
 
@@ -396,11 +402,13 @@ describe('referee', () => {
 				(n, seed, moves) =>
 					playGame(n, { ...DEFAULT_SETTINGS, blinds: { small: 5, big: 10 } }, seed, moves)
 			),
-			{ numRuns: 400 }
+			{ numRuns: GAMES }
 		);
 	});
 
-	it('those games reached the hard cases', () => {
+	// rare cases (a split pot with a remainder the dealer pockets) turn up a few
+	// times per hundred games, too seldom to count on in the everyday sample
+	it.runIf(DEEP)('those games reached the hard cases', () => {
 		for (const [what, n] of Object.entries(seen)) expect(n, what).toBeGreaterThan(20);
 	});
 });

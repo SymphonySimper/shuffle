@@ -34,7 +34,7 @@ the DOM, and widths come from `--column` / `--sheet` / `--gutter` in
 overflow.
 
 Every device gets the same layout: no sideways or tablet variants. A screen
-smaller than `MIN_SCREEN` (`table/geometry.ts`, about a phone held sideways)
+smaller than `MIN_SCREEN` (`table/screen.ts`, about a phone held sideways)
 gets the "Not enough room" notice from the root layout instead.
 
 ## The look (`tests/design.test.ts`)
@@ -68,5 +68,10 @@ style. The test fails when one does.
   numbers; Nunito (`--font-body`) for sentences. Headings yellow `#ffcf4a`
   with a `#a8650a` drop; body text cream at 75-85%; cards
   `rgba(24, 8, 30, 0.88)` with 20px corners.
+- **Styles stay scoped**: a component's CSS styles only its own markup. No
+  `:global` or `!important`: to change how a child looks, give it a prop or
+  read a `--custom-property` the parent sets (`Avatar`'s `--avatar-ring`).
+  Shared pieces live in `kit/` (`Sheet`, `MenuSheet` + `Tile`, `IconButton`,
+  `BottomBar`, `Faces`, `Switch`, `Icon`); reuse one before writing another.
 - **Motion**: animate only `transform` and `opacity`; every effect has a
   low-effects version (`quality.low`) that holds still.

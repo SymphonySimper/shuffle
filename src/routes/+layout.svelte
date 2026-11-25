@@ -13,7 +13,7 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import Notice from '#lib/ui/kit/Notice.svelte';
 	import NameSheet from '#lib/ui/NameSheet.svelte';
-	import { MIN_SCREEN } from '#lib/ui/table/geometry.ts';
+	import { MIN_SCREEN } from '#lib/ui/table/screen.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();

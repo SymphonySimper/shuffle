@@ -155,7 +155,7 @@
 <style>
 	.pc {
 		position: absolute;
-		pointer-events: none !important;
+		pointer-events: none;
 		transform-origin: 50% 100%;
 		filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45));
 	}

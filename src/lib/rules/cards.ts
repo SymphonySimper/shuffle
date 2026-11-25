@@ -1,11 +1,11 @@
 export type Card = number;
 
-export const SUITS = ['c', 'd', 'h', 's'] as const;
+const SUITS = ['c', 'd', 'h', 's'] as const;
 export type Suit = (typeof SUITS)[number];
 
 export const rankOf = (card: Card): number => (card % 13) + 2;
 export const suitOf = (card: Card): Suit => SUITS[Math.floor(card / 13)]!;
-export const makeCard = (rank: number, suit: Suit): Card => SUITS.indexOf(suit) * 13 + (rank - 2);
+const makeCard = (rank: number, suit: Suit): Card => SUITS.indexOf(suit) * 13 + (rank - 2);
 
 const RANK_LABELS: Record<number, string> = { 10: 'T', 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
 export const rankLabel = (rank: number): string => RANK_LABELS[rank] ?? String(rank);

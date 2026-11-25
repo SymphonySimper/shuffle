@@ -1,5 +1,7 @@
-export const STAGE_W = 412;
-export const STAGE_H = 650;
+import { MAX_SEATS } from '#lib/rules/client.ts';
+import { STAGE_H, STAGE_W } from './screen';
+
+export { STAGE_H, STAGE_W };
 export const TW = 320;
 export const TH = 560;
 export const TABLE_TOP = 336;
@@ -9,13 +11,13 @@ export const ORIGIN_X = 206;
 export const ORIGIN_Y = 160;
 
 const ANG = (TILT_DEG * Math.PI) / 180;
-export const SQUASH = Math.cos(ANG);
+const SQUASH = Math.cos(ANG);
 
 export type Pt = [number, number];
 
 export const TABLE_SCALE = 0.8;
 export const TABLE_CENTRE: Pt = [ORIGIN_X, TABLE_TOP];
-export const RAIL = 24;
+const RAIL = 24;
 
 export function project(u: number, v: number): [number, number, number] {
 	const dx = u - TW / 2;
@@ -46,7 +48,6 @@ export const ME_SLOT: Slot = {
 	bet: [160, 450],
 	stack: [110, 560]
 };
-export const MAX_SEATS = 8;
 
 const R = TW / 2;
 const QUARTER = (Math.PI * R) / 2;
@@ -81,7 +82,7 @@ function outside(r: Pt, n: Pt): Pt {
 	return [ax + ((bx - ax) / l) * SEAT_OUT, ay + ((by - ay) / l) * SEAT_OUT];
 }
 
-export function seatAt(s: number): Slot {
+function seatAt(s: number): Slot {
 	const { at, out } = rimAt(s);
 	const [ox, oy] = out;
 	const [tx, ty] = [-oy, ox];
@@ -227,13 +228,5 @@ export const HAND_FAN: [HeldCard, HeldCard] = [
 	{ x: -26, y: 32, rot: -9 },
 	{ x: 22, y: 28, rot: 7 }
 ];
-
-const TOP_BAR_H = 56;
-const DOCK_H = 170;
-const MIN_SCALE = 0.48;
-export const MIN_SCREEN = {
-	width: 320,
-	height: Math.ceil(TOP_BAR_H + DOCK_H + STAGE_H * MIN_SCALE)
-};
 
 export const clampX = (x: number, half = 62) => Math.min(STAGE_W - half, Math.max(half, x));

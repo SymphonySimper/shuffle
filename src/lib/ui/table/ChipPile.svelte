@@ -105,12 +105,8 @@
 		inset: 0;
 		border-radius: 50%;
 		transform: rotate(var(--r));
-		background: repeating-conic-gradient(
-			from 8deg,
-			rgba(255, 255, 255, 0.92) 0 18deg,
-			transparent 18deg 60deg
-		);
-		mask: radial-gradient(circle, transparent 60%, #000 62% 88%, transparent 90%);
+		background: var(--chip-stripes);
+		mask: var(--chip-rim);
 	}
 	.top::after {
 		content: '';

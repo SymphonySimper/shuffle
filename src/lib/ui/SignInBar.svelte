@@ -1,11 +1,12 @@
 <script lang="ts">
 	import type { Auth } from '#lib/client/auth.svelte.ts';
 	import DevLogin from './DevLogin.svelte';
+	import BottomBar from './kit/BottomBar.svelte';
 
 	let { auth, label = 'Sign in with Google' }: { auth: Auth; label?: string } = $props();
 </script>
 
-<div class="bottom">
+<BottomBar>
 	<DevLogin {auth} />
 	{#if auth.error}<p class="err">{auth.error}</p>{/if}
 	<button class="btn-white google" disabled={auth.starting} onclick={() => auth.signInWithGoogle()}>
@@ -26,31 +27,9 @@
 		</svg>
 		{auth.starting ? 'Off to Google…' : label}
 	</button>
-</div>
+</BottomBar>
 
 <style>
-	.bottom {
-		position: sticky;
-		bottom: 0;
-		display: flex;
-		flex-direction: column;
-		align-items: stretch;
-		gap: 12px;
-		padding: 14px 0 calc(16px + env(safe-area-inset-bottom));
-		isolation: isolate;
-	}
-	.bottom::before {
-		content: '';
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		left: 50%;
-		width: 100vw;
-		transform: translateX(-50%);
-		background: linear-gradient(180deg, rgba(30, 8, 48, 0), rgba(30, 8, 48, 0.92) 26px);
-		z-index: -1;
-		pointer-events: none;
-	}
 	.err {
 		margin: 0;
 		text-align: center;

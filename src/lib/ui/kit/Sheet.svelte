@@ -1,35 +1,34 @@
 <script lang="ts">
 	import { fadeIn, fadeOut, slideDown, slideUp } from '../motion';
 	import type { Snippet } from 'svelte';
+	import Icon from './Icon.svelte';
+
 	let {
 		title,
+		label,
 		onclose,
 		toolbar,
 		children
 	}: {
 		title?: string;
+		/** names a sheet that has no title */
+		label?: string;
 		onclose: () => void;
 		toolbar?: Snippet;
 		children: Snippet;
 	} = $props();
 </script>
 
+<svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
+
 <div class="scrim" role="presentation" onclick={onclose} in:fadeIn out:fadeOut></div>
-<div class="sheet" role="dialog" in:slideUp out:slideDown aria-label={title}>
+<div class="sheet" role="dialog" in:slideUp out:slideDown aria-label={title ?? label}>
 	<div class="grab"></div>
 	{#if title}
 		<header>
 			<h2>{title}</h2>
 			<button aria-label="Close" onclick={onclose}>
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="#fff"
-					stroke-width="2.6"
-					stroke-linecap="round"
-				>
-					<path d="M6 6l12 12M18 6L6 18" />
-				</svg>
+				<Icon name="close" size={18} stroke={2.6} />
 			</button>
 		</header>
 	{/if}
@@ -86,10 +85,6 @@
 		display: grid;
 		place-items: center;
 		background: rgba(255, 255, 255, 0.08);
-	}
-	header svg {
-		width: 18px;
-		height: 18px;
 	}
 	.toolbar {
 		flex: none;

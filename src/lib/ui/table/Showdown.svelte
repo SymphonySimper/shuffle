@@ -27,9 +27,9 @@
 	import Crown from '../kit/Crown.svelte';
 	import Icon from '../kit/Icon.svelte';
 	import LeaveSheet from '../kit/LeaveSheet.svelte';
-	import { driftOut, fadeIn, fadeOut, popIn, popOut } from '../motion';
+	import { driftOut, fadeIn, fadeOut, popIn } from '../motion';
 	import Avatar from './Avatar.svelte';
-	import { EMOJI } from './emotes';
+	import EmotePicker from './EmotePicker.svelte';
 	import PCard from './PCard.svelte';
 
 	let {
@@ -112,6 +112,7 @@
 							userId={r.userId}
 							photo={r.photo}
 							size={r.won > 0 ? (tight ? 40 : 44) : tight ? 34 : 38}
+							flat
 						/>
 						{#if bubble}
 							{#key bubble.id}
@@ -125,7 +126,9 @@
 					</span>
 					<span class="pair">
 						{#each r.cards as c (c)}
-							<PCard card={c} w={r.won > 0 ? pairW + 4 : pairW} win={r.won > 0 && lit.has(c)} />
+							<span class="held">
+								<PCard card={c} w={r.won > 0 ? pairW + 4 : pairW} win={r.won > 0 && lit.has(c)} />
+							</span>
 						{/each}
 					</span>
 					{#if r.won > 0}<span class="takes">+{r.won}</span>{/if}
@@ -139,7 +142,7 @@
 					<span class="faces">
 						{#each voters as v (v.userId)}
 							<span class="voter" class:done={v.done}>
-								<Avatar name={v.name} userId={v.userId} photo={v.photo} size={26} />
+								<Avatar name={v.name} userId={v.userId} photo={v.photo} size={26} flat />
 								{#if v.done}<i in:popIn>✓</i>{/if}
 							</span>
 						{/each}
@@ -170,11 +173,7 @@
 				{#if onemote}
 					<div class="emotes">
 						{#if picking}
-							<div class="picker" in:popIn={{ start: 0.6 }} out:popOut>
-								{#each Object.entries(EMOJI) as [k, v] (k)}
-									<button onclick={() => ((picking = false), onemote(k))}>{v}</button>
-								{/each}
-							</div>
+							<EmotePicker onpick={(k) => ((picking = false), onemote(k))} />
 						{/if}
 						<button
 							class="btn-ghost sq"
@@ -311,10 +310,6 @@
 		flex: none;
 		display: grid;
 	}
-	.avw :global(.avatar) {
-		border-width: 2px;
-		box-shadow: none;
-	}
 	.crown {
 		position: absolute;
 		z-index: 1;
@@ -368,10 +363,10 @@
 		display: flex;
 		padding-right: 2px;
 	}
-	.pair :global(.card:first-child) {
+	.held:first-child {
 		transform: rotate(-5deg);
 	}
-	.pair :global(.card + .card) {
+	.held + .held {
 		margin-left: -12px;
 		transform: rotate(6deg) translateY(1px);
 	}
@@ -428,8 +423,8 @@
 	.me .txt small {
 		color: rgba(42, 12, 56, 0.72);
 	}
-	.me .avw :global(.avatar) {
-		border-color: #2a0c38;
+	.me .avw {
+		--avatar-ring: #2a0c38;
 	}
 	/* you won: a gold row with a cream rim */
 	.rw.won.me {
@@ -448,8 +443,8 @@
 	.won.me .txt small {
 		color: #ffe39a;
 	}
-	.won.me .avw :global(.avatar) {
-		border-color: #fff3d6;
+	.won.me .avw {
+		--avatar-ring: #fff3d6;
 	}
 
 	.foot {
@@ -478,10 +473,6 @@
 	}
 	.voter.done {
 		opacity: 1;
-	}
-	.voter :global(.avatar) {
-		border-width: 2px;
-		box-shadow: none;
 	}
 	.voter i {
 		position: absolute;
@@ -538,23 +529,5 @@
 	}
 	.emotes {
 		position: relative;
-	}
-	.picker {
-		position: absolute;
-		transform-origin: 100% 100%;
-		right: 0;
-		bottom: 76px;
-		display: grid;
-		grid-template-columns: repeat(4, 44px);
-		gap: 4px;
-		padding: 8px;
-		border-radius: 16px;
-		background: rgba(24, 8, 30, 0.96);
-		z-index: 5;
-	}
-	.picker button {
-		font-size: 26px;
-		background: none;
-		border: 0;
 	}
 </style>

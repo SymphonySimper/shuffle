@@ -45,6 +45,17 @@ describe('the look', () => {
 		expect(bad).toEqual([]);
 	});
 
+	it('styles stay in their component: no :global or !important (style a child through its props or --custom properties)', () => {
+		const bad = all.flatMap((f) =>
+			[
+				...(readFileSync(f, 'utf8').match(/<style[\s\S]*?<\/style>/)?.[0] ?? '').matchAll(
+					/:global\b|!important/g
+				)
+			].map((m) => `${f}: ${m[0]}`)
+		);
+		expect(bad).toEqual([]);
+	});
+
 	it('big buttons come from the shared btn-* styles in layout.css, not page-made copies', () => {
 		const bad = all
 			.filter((f) => !f.endsWith('Dock.svelte'))

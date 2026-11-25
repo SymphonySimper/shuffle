@@ -5,11 +5,14 @@
 		type PublicView,
 		type SeatView
 	} from '#lib/rules/client.ts';
+	import Icon from '../kit/Icon.svelte';
 	import Num from '../kit/Num.svelte';
-	import { driftOut, popIn, popOut, slideDown, slideUp } from '../motion';
+	import { slideDown, slideUp } from '../motion';
 	import Avatar from './Avatar.svelte';
 	import BetSheet from './BetSheet.svelte';
-	import { EMOJI } from './emotes';
+	import DealerButton from './DealerButton.svelte';
+	import EmoteBubble from './EmoteBubble.svelte';
+	import EmotePicker from './EmotePicker.svelte';
 
 	let {
 		view,
@@ -95,11 +98,11 @@
 			<span class="face" bind:this={face}>
 				<Avatar name={me.name} userId={me.userId} {photo} size={42} />
 			</span>
-			{#if button}<span class="puck" aria-label="Dealer button">D</span>{/if}
+			{#if button}<span class="puck"><DealerButton /></span>{/if}
 			{#if emote}
-				{#key emote.id}
-					<span class="bubble" in:popIn out:driftOut>{emote.char}</span>
-				{/key}
+				<span class="said">
+					{#key emote.id}<EmoteBubble char={emote.char} />{/key}
+				</span>
 			{/if}
 		</div>
 
@@ -143,27 +146,10 @@
 
 		<div class="emotes">
 			{#if picking}
-				<div class="picker" in:popIn={{ start: 0.6 }} out:popOut>
-					{#each Object.entries(EMOJI) as [k, v] (k)}
-						<button onclick={() => ((picking = false), onemote(k))}>{v}</button>
-					{/each}
-				</div>
+				<EmotePicker onpick={(k) => ((picking = false), onemote(k))} />
 			{/if}
 			<button class="round" aria-label="Emotes" onclick={() => (picking = !picking)}>
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="#fff"
-					stroke-width="2.2"
-					stroke-linecap="round"
-				>
-					<circle cx="12" cy="12" r="9" /><path d="M8.5 14.5c1.8 2 5.2 2 7 0" /><circle
-						cx="9"
-						cy="10"
-						r=".6"
-						fill="#fff"
-					/><circle cx="15" cy="10" r=".6" fill="#fff" />
-				</svg>
+				<Icon name="smile" size={22} stroke={2.2} />
 			</button>
 		</div>
 	</div>
@@ -279,11 +265,8 @@
 		display: grid;
 		place-items: center;
 		flex: none;
+		color: #fff;
 		background: rgba(255, 255, 255, 0.1);
-	}
-	.round svg {
-		width: 22px;
-		height: 22px;
 	}
 	.me {
 		position: relative;
@@ -304,45 +287,18 @@
 		position: absolute;
 		bottom: 2px;
 		right: -6px;
-		width: 22px;
-		height: 22px;
-		border-radius: 50%;
-		background: #fff;
-		color: #1a0f14;
-		font: 13px/22px var(--font-chunky);
-		text-align: center;
-		box-shadow: 0 3px 0 #b6a789;
 	}
-	.bubble {
+	.said {
 		position: absolute;
 		left: 6px;
 		bottom: calc(100% + 6px);
 		z-index: 6;
-		padding: 4px 8px;
-		border-radius: 14px;
-		background: #fff;
-		font-size: 24px;
-		line-height: 1;
-		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3);
-		transform: rotate(-5deg);
-		pointer-events: none;
 	}
-	.bubble::after {
-		content: '';
-		position: absolute;
-		left: 12px;
-		bottom: -7px;
-		border: 7px solid transparent;
-		border-top-color: #fff;
-		border-bottom: 0;
-	}
-	.me.turn :global(.avatar) {
-		box-shadow:
-			0 0 0 3px #ffcf4a,
-			0 0 16px 4px rgba(255, 207, 74, 0.6);
+	.turn .face {
+		--avatar-shadow: 0 0 0 3px #ffcf4a, 0 0 16px 4px rgba(255, 207, 74, 0.6);
 		animation: pulse 1.4s ease-in-out infinite;
 	}
-	.out .me :global(.avatar) {
+	.out .face {
 		filter: grayscale(1);
 		opacity: 0.7;
 	}
@@ -359,24 +315,6 @@
 	.emotes {
 		position: relative;
 		margin-bottom: 6px;
-	}
-	.picker {
-		position: absolute;
-		transform-origin: 100% 100%;
-		right: 0;
-		bottom: 56px;
-		display: grid;
-		grid-template-columns: repeat(4, 44px);
-		gap: 4px;
-		padding: 8px;
-		border-radius: 16px;
-		background: rgba(24, 8, 30, 0.96);
-		z-index: 5;
-	}
-	.picker button {
-		font-size: 26px;
-		background: none;
-		border: 0;
 	}
 	.sheetwrap {
 		position: absolute;

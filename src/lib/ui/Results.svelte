@@ -15,6 +15,7 @@
 	import Crown from './kit/Crown.svelte';
 	import DealerAvatar from './table/DealerAvatar.svelte';
 	import Avatar from './table/Avatar.svelte';
+	import { signed } from './format';
 
 	let { players }: { players: ResultRow[] } = $props();
 
@@ -38,7 +39,6 @@
 	const dealerNote = $derived(
 		dealerNet > 0 ? 'interest and odd chips' : dealerNet < 0 ? 'got stiffed on loans' : 'broke even'
 	);
-	const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 	const podium = $derived(
 		[rows[1], rows[0], rows[2]]
 			.map((r, i) => (r ? { ...r, place: [2, 1, 3][i]! } : null))
@@ -59,14 +59,21 @@
 						<span class="twinkle t3" aria-hidden="true"></span>
 					{/if}
 				{/if}
-				{#if r.dealer}
-					<DealerAvatar face={dealerFace} size={r.place === 1 ? 58 : 46} />
-				{:else}
-					<Avatar name={r.name} userId={r.userId} photo={r.avatar} size={r.place === 1 ? 58 : 46} />
-				{/if}
+				<span class="pic">
+					{#if r.dealer}
+						<DealerAvatar face={dealerFace} size={r.place === 1 ? 58 : 46} />
+					{:else}
+						<Avatar
+							name={r.name}
+							userId={r.userId}
+							photo={r.avatar}
+							size={r.place === 1 ? 58 : 46}
+						/>
+					{/if}
+				</span>
 			</div>
 			<b class="nm">{r.name}</b>
-			<span class="net" class:up={r.net > 0} class:down={r.net < 0}>{sign(r.net)}</span>
+			<span class="net" class:up={r.net > 0} class:down={r.net < 0}>{signed(r.net, false)}</span>
 			<div class="plinth"><span>{r.place}</span></div>
 		</div>
 	{/each}
@@ -79,7 +86,7 @@
 			{#if r.dealer}
 				<DealerAvatar face={dealerFace} size={34} />
 			{:else}
-				<Avatar name={r.name} userId={r.userId} photo={r.avatar} size={34} />
+				<Avatar name={r.name} userId={r.userId} photo={r.avatar} size={34} flat />
 			{/if}
 			<span class="who">
 				<b>{r.name}</b>
@@ -89,7 +96,7 @@
 						: `${r.stack} chips${r.debt ? ` · owes ${r.debt}` : ''}`}
 				</small>
 			</span>
-			<span class="net" class:up={r.net > 0} class:down={r.net < 0}>{sign(r.net)}</span>
+			<span class="net" class:up={r.net > 0} class:down={r.net < 0}>{signed(r.net, false)}</span>
 		</li>
 	{/each}
 </ul>
@@ -115,7 +122,7 @@
 		display: grid;
 		place-items: center;
 	}
-	.face > :global(:is(.avatar, .dealer-avatar)) {
+	.pic {
 		position: relative;
 		z-index: 2;
 	}
@@ -268,10 +275,6 @@
 		padding: 8px 10px;
 		border-radius: 14px;
 		background: rgba(255, 255, 255, 0.04);
-	}
-	li :global(.avatar) {
-		border-width: 2px;
-		box-shadow: none;
 	}
 	.pos {
 		width: 16px;

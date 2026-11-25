@@ -6,6 +6,7 @@
 	import { SKIP_WAIT_MS, type PublicView } from '#lib/rules/client.ts';
 	import LeaveSheet, { type LeaveFrom } from '../kit/LeaveSheet.svelte';
 	import MenuSheet from '../kit/MenuSheet.svelte';
+	import Tile from '../kit/Tile.svelte';
 	import Avatar from './Avatar.svelte';
 
 	let {
@@ -111,99 +112,35 @@
 	/>
 {:else}
 	<MenuSheet label="Table menu" {onclose}>
-		<div class="tiles">
+		{#snippet tiles()}
 			{#if inLobby}
 				{#if isCreator}
-					<button class="tile" onclick={setLock}>
-						<svg
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2.2"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-						>
-							<rect x="5" y="11" width="14" height="10" rx="2" /><path
-								d={locked ? 'M8 11V7a4 4 0 0 1 8 0' : 'M8 11V7a4 4 0 0 1 7.5-2'}
-							/>
-						</svg>{locked ? 'Unlock door' : 'Lock door'}
-					</button>
+					<Tile icon={locked ? 'unlock' : 'lock'} onclick={setLock}>
+						{locked ? 'Unlock door' : 'Lock door'}
+					</Tile>
 				{/if}
 			{:else}
-				<button
-					class="tile"
-					class:on={showVotes}
+				<Tile
+					icon="vote"
+					on={showVotes}
 					onclick={() => ((showVotes = !showVotes), (voting = null))}
 				>
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2.2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					>
-						<path d="M9 11l3 3 8-8" /><path
-							d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"
-						/>
-					</svg>Vote
-				</button>
-				<button class="tile" disabled={!canBorrow} onclick={onclose}>
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2.2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					>
-						<ellipse cx="12" cy="6" rx="7" ry="3" /><path
-							d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"
-						/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6" />
-					</svg>{me && me.debt > 0 ? `Owe ${me.debt}` : 'Loan'}
-				</button>
-				<button
-					class="tile"
+					Vote
+				</Tile>
+				<Tile icon="coins" disabled={!canBorrow} onclick={onclose}>
+					{me && me.debt > 0 ? `Owe ${me.debt}` : 'Loan'}
+				</Tile>
+				<Tile
+					icon="pause"
 					disabled={!me}
 					onclick={() => act(me?.status === 'sitting_out' ? 'return' : 'sitOut')}
 				>
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2.2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					>
-						<circle cx="12" cy="12" r="9" /><path d="M10 9v6M14 9v6" />
-					</svg>{me?.status === 'sitting_out' ? "I'm back" : 'Sit out'}
-				</button>
-				<button class="tile" onclick={invite}>
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2.2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					>
-						<path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5" />
-					</svg>Invite
-				</button>
+					{me?.status === 'sitting_out' ? "I'm back" : 'Sit out'}
+				</Tile>
+				<Tile icon="share" onclick={invite}>Invite</Tile>
 			{/if}
-			<button class="tile red" onclick={() => (asking = true)}>
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2.2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				>
-					<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3" />
-				</svg>Leave
-			</button>
-		</div>
+			<Tile icon="leave" red onclick={() => (asking = true)}>Leave</Tile>
+		{/snippet}
 
 		{#if showVotes}
 			<div class="sub">
@@ -278,7 +215,7 @@
 	.person:disabled {
 		opacity: 0.3;
 	}
-	.person.pick :global(.avatar) {
-		box-shadow: 0 0 0 3px #ffcf4a;
+	.person.pick {
+		--avatar-shadow: 0 0 0 3px #ffcf4a;
 	}
 </style>

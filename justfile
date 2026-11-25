@@ -22,9 +22,13 @@ dev-local:
     pnpm exec convex env set SITE_ORIGINS http://localhost:5173 >/dev/null 2>&1 || true
     pnpm run "/^dev:/"
 
-# Unit, property and backend tests
+# Unit, property and backend tests (property tests play a quick sample)
 test:
     pnpm test
+
+# The same tests with the full property-test counts (what `just ci` runs)
+test-deep:
+    DEEP=1 pnpm test
 
 # Type check
 check:
@@ -51,7 +55,7 @@ games base="http://localhost:5173":
     BASE_URL={{base}} CHROMIUM="$(command -v chromium || command -v chromium-browser || command -v google-chrome)" node e2e/games.ts
 
 # Everything that should pass before a release
-ci: check test build
+ci: check test-deep build
 
 # Push .env.prod to the Convex production deployment, then deploy the backend
 deploy-convex:

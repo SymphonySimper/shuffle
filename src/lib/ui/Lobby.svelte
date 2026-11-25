@@ -6,6 +6,8 @@
 	import { call } from '#lib/client/call.svelte.ts';
 	import { MAX_SEATS, startingStack, type Settings } from '#lib/rules/client.ts';
 	import Avatar from './table/Avatar.svelte';
+	import BottomBar from './kit/BottomBar.svelte';
+	import Faces from './kit/Faces.svelte';
 
 	interface Member {
 		userId: string;
@@ -66,8 +68,8 @@
 </script>
 
 <div class="lobby">
-	<button class="codecard" class:copied onclick={share} aria-label="Share table code {code}">
-		<CodeSign {code} size={16} vt="felt" />
+	<button class="codecard" onclick={share} aria-label="Share table code {code}">
+		<CodeSign {code} size={16} vt="felt" flash={copied} />
 		<span class="meta">
 			<small>
 				TABLE CODE{#if locked}<span class="lk">
@@ -81,28 +83,10 @@
 			</span>
 			<em class:ok={copied}>
 				{#if copied}
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="3"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					>
-						<path d="M5 12l5 5 9-10" />
-					</svg>
+					<Icon name="check" size={13} stroke={3} />
 					LINK COPIED
 				{:else}
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2.4"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					>
-						<path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5" />
-					</svg>
+					<Icon name="share" size={13} />
 					SHARE
 				{/if}
 			</em>
@@ -127,23 +111,20 @@
 	<ul class="players" class:two={seated.length > 5} aria-label="Players, in seating order">
 		{#each seated as m (m.userId)}
 			<li class:me={m.userId === me.userId}>
-				<Avatar name={m.name} userId={m.userId} photo={m.avatar} size={40} />
+				<Avatar
+					name={m.name}
+					userId={m.userId}
+					photo={m.avatar}
+					size={seated.length > 5 ? 32 : 40}
+					flat
+				/>
 				<span class="nm">{m.name}</span>
 				{#if m.userId === me.userId}<span class="you">YOU</span>{/if}
 				<span class="state" class:ready={isReady(m)}>
 					{#if m.userId === host}
 						<span class="lbl">HOST</span>
 					{:else if m.ready}
-						<svg
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="3"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-						>
-							<path d="M5 12l5 5 9-10" />
-						</svg>
+						<Icon name="check" size={13} stroke={3} />
 						<span class="lbl">READY</span>
 					{:else}
 						<span class="lbl">WAITING</span><span class="dot"></span>
@@ -161,28 +142,13 @@
 
 	{#if watchers.length}
 		<div class="watchers">
-			<svg
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2.2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-			>
-				<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z" /><circle
-					cx="12"
-					cy="12"
-					r="3"
-				/>
-			</svg>
-			{#each watchers.slice(0, 6) as m (m.userId)}
-				<span class="w"><Avatar name={m.name} userId={m.userId} photo={m.avatar} size={26} /></span>
-			{/each}
+			<Icon name="watch" size={18} stroke={2.2} />
+			<Faces people={watchers.slice(0, 6).map((m) => ({ ...m, photo: m.avatar }))} />
 			<small>{watchers.length > 6 ? `+${watchers.length - 6} ` : ''}watching</small>
 		</div>
 	{/if}
 
-	<div class="bottom">
+	<BottomBar>
 		{#if me.seat !== null}
 			<div class="row">
 				<button
@@ -190,16 +156,7 @@
 					aria-label="Stand up"
 					onclick={() => call(api.rooms.standUp, { roomId })}
 				>
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2.4"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					>
-						<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3" />
-					</svg>
+					<Icon name="leave" size={22} />
 					<span>STAND</span>
 				</button>
 				{#if me.isCreator}
@@ -234,7 +191,7 @@
 				Table's full. You're watching.<small>A seat opens when someone stands up.</small>
 			</p>
 		{/if}
-	</div>
+	</BottomBar>
 </div>
 
 <style>
@@ -269,10 +226,10 @@
 		color: rgba(255, 255, 255, 0.55);
 	}
 	.lk {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
 		color: #ffcf4a;
-	}
-	.lk :global(svg) {
-		vertical-align: -1px;
 	}
 	.meta > span {
 		font: 800 13px var(--font-body);
@@ -308,26 +265,10 @@
 	.codecard:focus-visible {
 		box-shadow: 0 0 0 3px #ffcf4a;
 	}
-	.copied :global(.sign) {
-		animation: glow 0.6s ease-out;
-	}
 	@keyframes pop {
 		from {
 			transform: scale(0.8);
 		}
-	}
-	@keyframes glow {
-		30% {
-			box-shadow:
-				inset 0 0 0 0.12em rgba(255, 210, 140, 0.25),
-				inset 0 0 0 0.3em rgba(40, 16, 4, 0.5),
-				0 0.25em 0 #2a1406,
-				0 0 24px 8px rgba(63, 214, 138, 0.6);
-		}
-	}
-	.meta em svg {
-		width: 13px;
-		height: 13px;
 	}
 	.banner {
 		display: flex;
@@ -386,11 +327,6 @@
 	.players li.me {
 		background: rgba(255, 207, 74, 0.14);
 	}
-	.players :global(.avatar) {
-		border-width: 2px;
-		box-shadow: none;
-		flex: none;
-	}
 	.nm {
 		flex: 1;
 		min-width: 0;
@@ -424,10 +360,6 @@
 		color: #fff;
 		background: #159a5a;
 	}
-	.state svg {
-		width: 13px;
-		height: 13px;
-	}
 	.players.two {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
@@ -435,11 +367,6 @@
 	.two li {
 		gap: 8px;
 		padding: 6px 8px 6px 6px;
-	}
-	.two :global(.avatar) {
-		width: 32px !important;
-		height: 32px !important;
-		font-size: 14px !important;
 	}
 	.two .nm {
 		font-size: 15px;
@@ -486,49 +413,15 @@
 	.watchers {
 		align-self: center;
 		display: flex;
+		gap: 8px;
 		align-items: center;
 		padding: 5px 12px 5px 10px;
 		border-radius: 999px;
 		background: rgba(22, 8, 24, 0.75);
 		color: rgba(255, 255, 255, 0.7);
 	}
-	.watchers svg {
-		width: 18px;
-		height: 18px;
-		margin-right: 8px;
-	}
-	.watchers .w + .w {
-		margin-left: -7px;
-	}
-	.watchers :global(.avatar) {
-		border-width: 2px;
-		box-shadow: none;
-	}
 	.watchers small {
-		margin-left: 8px;
 		font: 800 12px var(--font-body);
-	}
-	.bottom {
-		position: sticky;
-		bottom: 0;
-		margin-top: auto;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		padding: 14px 0 calc(12px + env(safe-area-inset-bottom));
-		isolation: isolate;
-	}
-	.bottom::before {
-		content: '';
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		left: 50%;
-		width: 100vw;
-		transform: translateX(-50%);
-		background: linear-gradient(180deg, rgba(30, 8, 48, 0), rgba(30, 8, 48, 0.92) 26px);
-		z-index: -1;
-		pointer-events: none;
 	}
 	.row {
 		display: flex;
@@ -550,10 +443,6 @@
 		color: #fff;
 		background: rgba(22, 8, 24, 0.85);
 		box-shadow: 0 5px 0 rgba(0, 0, 0, 0.4);
-	}
-	.stand svg {
-		width: 22px;
-		height: 22px;
 	}
 	.stand span {
 		font: 12px var(--font-chunky);

@@ -563,7 +563,7 @@ describe('property: random play', () => {
 					);
 				}
 			),
-			{ numRuns: 150 }
+			{ numRuns: process.env.DEEP ? 150 : 25 }
 		);
 	});
 });

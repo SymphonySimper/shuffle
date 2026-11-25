@@ -212,6 +212,6 @@
 		width: 412px;
 		height: 200px;
 		overflow: visible;
-		pointer-events: none !important;
+		pointer-events: none;
 	}
 </style>

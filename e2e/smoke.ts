@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { chromium, type Page } from 'playwright-core';
 import { DEVICES } from './devices.ts';
+import { settle } from './settle.ts';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5173';
 const SHOTS = process.env.SHOTS ?? 'e2e/shots';
@@ -8,6 +9,12 @@ const executablePath = process.env.CHROMIUM ?? 'chromium';
 mkdirSync(SHOTS, { recursive: true });
 
 const errors: string[] = [];
+/** Your move went through: the turn has left you. */
+const passed = (p: Page) =>
+	p
+		.locator('.dock .me.turn')
+		.waitFor({ state: 'hidden', timeout: 3_000 })
+		.catch(() => {});
 const browser = await chromium.launch({ executablePath, headless: true });
 async function player(name: string, device: keyof typeof DEVICES): Promise<Page> {
 	const ctx = await browser.newContext(DEVICES[device]);
@@ -70,7 +77,7 @@ try {
 
 	await alice.locator('.mine').waitFor({ state: 'attached', timeout: 15_000 });
 	step('cards dealt');
-	await alice.waitForTimeout(2_500);
+	await settle(alice);
 	await alice.screenshot({ path: `${SHOTS}/2-table.png` });
 	await others[0]!.screenshot({ path: `${SHOTS}/2-table-small-phone.png` });
 	await others[1]!.screenshot({ path: `${SHOTS}/2-table-tablet-landscape.png` });
@@ -94,7 +101,7 @@ try {
 				if (!(await raise.isEnabled())) {
 					await p.locator('.dock .row1 button.call').click();
 					acted = true;
-					await p.waitForTimeout(400);
+					await passed(p);
 					continue;
 				}
 				await raise.click();
@@ -103,26 +110,48 @@ try {
 				if (await sheet.locator('.lay').count())
 					errors.push('the bet sheet opened with an amount already in it');
 				else step('the bet sheet opens empty');
-				const five = sheet.getByRole('button', { name: 'Add a 5', exact: true });
-				const owned = Number(await five.locator('em').innerText());
-				await five.click({ trial: true });
-				const at = (await five.boundingBox())!;
-				for (let i = 0; i < owned + 3; i++)
+				// the pile only sizes the amount: it can't grow past your stack
+				const stack = Number(
+					(await p.locator('.dock .stack').getAttribute('aria-label'))!.replace(/\D+/g, '')
+				);
+				const fifty = sheet.getByRole('button', { name: 'Add a 50', exact: true });
+				await fifty.click({ trial: true }); // waits for the sheet to stop sliding
+				const at = (await fifty.boundingBox())!;
+				const taps = Math.ceil(stack / 50) + 3;
+				for (let i = 0; i < taps; i++)
 					await p.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
-				await p.waitForTimeout(500);
-				const piled = await sheet.locator('.lay[data-d="5"]').count();
-				if (piled !== owned)
-					errors.push(`tapped a 5 ${owned + 3} times owning ${owned}: ${piled} on the felt`);
-				else step(`tapping a 5 more often than owned piled only the ${owned} owned`);
+				const lay = sheet.locator('.lay');
+				await p
+					.waitForFunction(
+						(n) => document.querySelectorAll('.betsheet .lay').length >= n,
+						Math.floor(stack / 50),
+						{ timeout: 3_000 }
+					)
+					.catch(() => {});
+				const piled = (
+					await lay.evaluateAll((els) => els.map((e) => Number((e as HTMLElement).dataset.d)))
+				).reduce((a, d) => a + d, 0);
+				if (piled > stack || piled <= stack - 50)
+					errors.push(`tapped a 50 ${taps} times with ${stack} chips: ${piled} on the felt`);
+				else step(`tapping a 50 past your stack piled ${piled} of ${stack}`);
 				await p.screenshot({ path: `${SHOTS}/4-bet-sheet.png` });
-				await sheet.locator('.lay').first().click();
-				if ((await sheet.locator('.lay').count()) !== owned - 1)
+				const before = await lay.count();
+				await lay.first().click({ force: true }); // chips stack: the tap takes whichever is on top
+				if ((await lay.count()) !== before - 1)
 					errors.push('tapping a chip on the felt did not take it off');
 				else step('tapping a chip on the felt takes it off');
 				await sheet.getByRole('button', { name: 'BACK' }).click();
 				await sheet.waitFor({ state: 'detached' });
 				await p.locator('.dock .row1 button.call').click();
-				await p.waitForTimeout(1_500);
+				await p
+					.waitForFunction(
+						() => document.querySelector<HTMLElement>('.wrap')?.dataset.thrown === '0',
+						null,
+						{
+							timeout: 1_500
+						}
+					)
+					.catch(() => {});
 				if (Number(await p.locator('.wrap').getAttribute('data-thrown')))
 					errors.push('chips stayed on the table after going back and calling');
 				else step('going back from the sheet leaves no chips on the table');
@@ -137,14 +166,14 @@ try {
 						.click();
 			}
 			acted = true;
-			await p.waitForTimeout(400);
+			await passed(p);
 		}
 		if (await alice.locator('[data-testid=showdown] .rw.won').isVisible()) break;
 		if (!acted) await alice.waitForTimeout(300);
 	}
 	await alice.locator('[data-testid=showdown] .rw.won').waitFor({ timeout: 5_000 });
 	step('a hand finished at showdown');
-	await alice.waitForTimeout(600);
+	await settle(alice);
 	await alice.screenshot({ path: `${SHOTS}/5-showdown.png` });
 	await alice.getByRole('button', { name: 'Menu' }).click();
 	await alice.screenshot({ path: `${SHOTS}/6-menu.png` });

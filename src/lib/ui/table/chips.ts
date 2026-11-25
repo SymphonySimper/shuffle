@@ -72,3 +72,14 @@ export function pilesAround(chips: number[], [cu, cv]: [number, number], seed = 
 		}
 	return piles;
 }
+
+/** A player's stack beside their seat: up to four short columns, one per denomination. */
+export function stackColumns(stack: Chips) {
+	const cols = DENOMS.map((d, i) => ({ d, n: Math.min(stack[i]!, 8) })).filter((c) => c.n > 0);
+	return cols.map((c, i) => ({
+		d: c.d,
+		chips: Array<number>(c.n).fill(c.d),
+		du: cols.length === 1 ? 0 : i % 2 ? 9 : -9,
+		dv: cols.length <= 2 ? 0 : i < 2 ? -9 : 9
+	}));
+}

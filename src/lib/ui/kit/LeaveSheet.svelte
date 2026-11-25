@@ -96,7 +96,4 @@
 		gap: 14px;
 		margin-top: 8px;
 	}
-	.actions :global(svg) {
-		flex: none;
-	}
 </style>

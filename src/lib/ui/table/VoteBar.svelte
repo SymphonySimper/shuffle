@@ -6,6 +6,7 @@
 	import type { Vote } from '#lib/rules/client.ts';
 	import Avatar from './Avatar.svelte';
 	import { onMount } from 'svelte';
+	import { ticking } from '#lib/client/clock.svelte.ts';
 	import { play } from '#lib/client/sound.svelte.ts';
 
 	let {
@@ -23,13 +24,9 @@
 	} = $props();
 
 	onMount(() => play('vote', { volume: 0.5 }));
-	let now = $state(Date.now());
-	$effect(() => {
-		const t = setInterval(() => (now = Date.now()), 500);
-		return () => clearInterval(t);
-	});
+	const clock = ticking(500);
 	const total = $derived(vote.expiresAt - vote.createdAt);
-	const left = $derived(Math.max(0, vote.expiresAt - now));
+	const left = $derived(Math.max(0, vote.expiresAt - clock.now));
 	const target = $derived(vote.target ? (names.get(vote.target) ?? 'them') : '');
 	const question = $derived(
 		{
@@ -103,25 +100,14 @@
 			aria-label="Vote no"
 			onclick={() => call(api.votes.cast, { roomId, yes: false })}
 		>
-			<svg viewBox="0 0 24 24" fill="none" stroke="#ff8a96" stroke-width="3" stroke-linecap="round">
-				<path d="M6 6l12 12M18 6L6 18" />
-			</svg>
+			<Icon name="close" stroke={3} />
 		</button>
 		<button
 			class="vbtn yes"
 			aria-label="Vote yes"
 			onclick={() => call(api.votes.cast, { roomId, yes: true })}
 		>
-			<svg
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="#fff"
-				stroke-width="3"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-			>
-				<path d="M5 12l5 5 9-10" />
-			</svg>
+			<Icon name="check" stroke={3} />
 		</button>
 	{/if}
 </div>
@@ -225,15 +211,12 @@
 		flex: none;
 		border: 0;
 	}
-	.vbtn svg {
-		width: 20px;
-		height: 20px;
-	}
 	.vbtn.yes {
 		background: #159a5a;
 		box-shadow: 0 3px 0 #0c5a33;
 	}
 	.vbtn.no {
+		color: #ff8a96;
 		background: rgba(255, 255, 255, 0.08);
 	}
 </style>

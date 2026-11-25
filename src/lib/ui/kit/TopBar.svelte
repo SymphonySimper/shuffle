@@ -1,12 +1,12 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import Icon from './Icon.svelte';
+	import IconButton from './IconButton.svelte';
 
 	let { title, children }: { title: string; children?: Snippet } = $props();
 </script>
 
 <header>
-	<a href="/" class="back" aria-label="Back"><Icon name="back" stroke={2.6} /></a>
+	<IconButton href="/" label="Back" icon="back" stroke={2.6} />
 	<h1>{title}</h1>
 	{@render children?.()}
 </header>
@@ -24,20 +24,5 @@
 		color: #ffcf4a;
 		letter-spacing: 1px;
 		text-shadow: 0 3px 0 #a8650a;
-	}
-	.back {
-		flex: none;
-		width: 40px;
-		height: 40px;
-		border-radius: 13px;
-		color: #fff;
-		background: rgba(22, 8, 24, 0.8);
-		display: grid;
-		place-items: center;
-		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
-	}
-	.back:active {
-		transform: translateY(2px);
-		box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
 	}
 </style>

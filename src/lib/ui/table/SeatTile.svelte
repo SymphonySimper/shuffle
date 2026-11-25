@@ -9,6 +9,7 @@
 	import { backOut } from 'svelte/easing';
 	import { scale } from 'svelte/transition';
 	import { quality } from '#lib/client/quality.svelte.ts';
+	import Icon from '../kit/Icon.svelte';
 	import Avatar from './Avatar.svelte';
 
 	let {
@@ -85,16 +86,7 @@
 			{#if idle}<span class="zz">z z</span>{/if}
 			{#if ready}
 				<span class="voted" class:outer-left={side === -1} in:pop aria-label="ready">
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="#062012"
-						stroke-width="4"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					>
-						<path d="M5 12.5l4.5 4.5L19 7.5" />
-					</svg>
+					<Icon name="check" size={13} stroke={4} />
 				</span>
 			{/if}
 			{#if move}
@@ -108,26 +100,9 @@
 							: `${move.kind} ${move.amount}`}
 					>
 						{#if move.kind === 'check'}
-							<svg
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="#fff"
-								stroke-width="3.4"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-							>
-								<path d="M5 12l5 5 9-10" />
-							</svg>
+							<Icon name="check" size={14} stroke={3.4} />
 						{:else if move.kind === 'fold'}
-							<svg
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="#fff"
-								stroke-width="3.4"
-								stroke-linecap="round"
-							>
-								<path d="M6 6l12 12M18 6L6 18" />
-							</svg>
+							<Icon name="close" size={14} stroke={3.4} />
 						{:else if move.kind === 'allIn'}
 							<svg viewBox="0 0 24 24" fill="#fff">
 								<ellipse cx="12" cy="6" rx="7" ry="3" />
@@ -153,10 +128,8 @@
 		transform: translate(-50%, -50%);
 		width: 118px;
 		text-align: center;
-		background: none;
-		border: 0;
-		padding: 0;
-		color: inherit;
+		/* the overlay it sits in lets taps through; a seat takes them */
+		pointer-events: auto;
 	}
 	/* all in: the others hop, then lean toward the player; the player grows a little */
 	.lean {
@@ -313,6 +286,7 @@
 		border-radius: 50%;
 		display: grid;
 		place-items: center;
+		color: #062012;
 		background: #3ddc84;
 		box-shadow: 0 0 0 3px rgba(20, 6, 26, 0.95);
 	}
@@ -320,10 +294,7 @@
 		right: auto;
 		left: -7px;
 	}
-	.voted svg {
-		width: 13px;
-		height: 13px;
-	}
+
 	.zz {
 		position: absolute;
 		right: -10px;

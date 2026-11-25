@@ -2,14 +2,11 @@
 	import type { FunctionReturnType } from 'convex/server';
 	import type { api } from '#convex/_generated/api.js';
 	import CodeSign from './kit/CodeSign.svelte';
-	import Avatar from './table/Avatar.svelte';
+	import Faces from './kit/Faces.svelte';
+	import { ordinal, signed } from './format';
 
 	type Game = NonNullable<FunctionReturnType<typeof api.users.history>>[number];
 	let { game, when, onclick }: { game: Game; when: string; onclick: () => void } = $props();
-
-	const ORDINAL = ['1st', '2nd', '3rd'];
-	const place = $derived(ORDINAL[game.place - 1] ?? `${game.place}th`);
-	const signed = (n: number) => (n > 0 ? '+' : '') + n.toLocaleString('en-IN');
 </script>
 
 <button class="row" {onclick} aria-label="Results of the game at {game.code ?? 'a table'}, {when}">
@@ -20,19 +17,21 @@
 			{#if game.place === 1 && game.net > 0}<i class="crown" aria-label="Top of the table"></i>{/if}
 		</b>
 		<small>
-			{when} · {game.net === 0 ? `${game.others + 1} players` : `${place} of ${game.field}`}
+			{when} · {game.net === 0
+				? `${game.others + 1} players`
+				: `${ordinal(game.place)} of ${game.field}`}
 		</small>
 	</div>
-	<div class="faces">
-		{#each game.players as p (p.userId)}
-			<Avatar name={p.name} userId={p.userId} photo={p.avatar} size={24} />
-		{/each}
-		{#if game.others > game.players.length}<em>+{game.others - game.players.length}</em>{/if}
-	</div>
+	<Faces
+		people={game.players.map((p) => ({ ...p, photo: p.avatar }))}
+		size={24}
+		more={game.others - game.players.length}
+	/>
 </button>
 
 <style>
 	.row {
+		width: 100%;
 		display: flex;
 		align-items: center;
 		gap: 12px;
@@ -81,23 +80,5 @@
 		background: #ffcf4a;
 		clip-path: polygon(0 100%, 0 20%, 27% 55%, 50% 0, 73% 55%, 100% 20%, 100% 100%);
 		filter: drop-shadow(0 0 3px rgba(255, 207, 74, 0.6));
-	}
-	.faces {
-		flex: none;
-		display: flex;
-		align-items: center;
-	}
-	.faces :global(.avatar) {
-		border-width: 2px;
-		box-shadow: none;
-	}
-	.faces :global(.avatar + .avatar) {
-		margin-left: -7px;
-	}
-	.faces em {
-		margin-left: 5px;
-		font: 12px var(--font-chunky);
-		font-style: normal;
-		color: rgba(255, 255, 255, 0.7);
 	}
 </style>

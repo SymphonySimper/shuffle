@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Switch from '#lib/ui/kit/Switch.svelte';
 	import TopBar from '#lib/ui/kit/TopBar.svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '#convex/_generated/api.js';
@@ -86,7 +87,7 @@
 			</div>
 			<label class="line">
 				<span class="lbl">Blinds<small>Two players post a forced bet instead</small></span>
-				<input type="checkbox" class="switch" bind:checked={useBlinds} />
+				<Switch bind:checked={useBlinds} />
 			</label>
 			{#if useBlinds}
 				<div class="line">
@@ -115,7 +116,7 @@
 			{/if}
 			<label class="line">
 				<span class="lbl">Lock the door<small>Only people already in can join</small></span>
-				<input type="checkbox" class="switch" bind:checked={locked} />
+				<Switch bind:checked={locked} />
 			</label>
 		</section>
 
@@ -197,34 +198,6 @@
 		text-align: center;
 		font: 22px var(--font-chunky);
 		color: #ffcf4a;
-	}
-	.switch {
-		appearance: none;
-		width: 54px;
-		height: 32px;
-		border-radius: 999px;
-		background: rgba(255, 255, 255, 0.15);
-		position: relative;
-		transition: background 0.2s;
-		flex: none;
-	}
-	.switch::after {
-		content: '';
-		position: absolute;
-		left: 3px;
-		top: 3px;
-		width: 26px;
-		height: 26px;
-		border-radius: 50%;
-		background: #fff;
-		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
-		transition: transform 0.2s;
-	}
-	.switch:checked {
-		background: #3fd68a;
-	}
-	.switch:checked::after {
-		transform: translateX(22px);
 	}
 	.summary {
 		padding: 0 6px;

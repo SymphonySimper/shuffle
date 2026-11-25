@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { gsap } from 'gsap';
 	import { onMount } from 'svelte';
-	import { CHIP_COLOR } from './chips';
+	import TrayChip from '../kit/TrayChip.svelte';
 	import type { Dealer } from './dealer.svelte';
 	import type { Pt } from './geometry';
 
@@ -98,7 +98,7 @@
 
 <div class="carry" class:shown aria-hidden="true">
 	<div class="shade" bind:this={shadowEl}></div>
-	<span class="chip" bind:this={chipEl} style:--c={CHIP_COLOR[chip]}>{chip}</span>
+	<span class="chip" bind:this={chipEl}><TrayChip d={chip} size={26} /></span>
 </div>
 
 <style>
@@ -106,7 +106,7 @@
 		position: absolute;
 		left: 0;
 		top: 0;
-		pointer-events: none !important;
+		pointer-events: none;
 		visibility: hidden;
 	}
 	.carry.shown {
@@ -128,25 +128,5 @@
 	}
 	.chip {
 		display: grid;
-		place-items: center;
-		width: 26px;
-		height: 26px;
-		border-radius: 50%;
-		background: var(--chip-line), var(--c);
-		color: #fff;
-		font: 10px var(--font-chunky);
-		box-shadow: 0 2.5px 0 rgba(0, 0, 0, 0.45);
-	}
-	.chip::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		border-radius: 50%;
-		background: repeating-conic-gradient(
-			from 8deg,
-			rgba(255, 255, 255, 0.92) 0 18deg,
-			transparent 18deg 60deg
-		);
-		mask: radial-gradient(circle, transparent 60%, #000 62% 88%, transparent 90%);
 	}
 </style>

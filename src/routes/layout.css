@@ -29,6 +29,13 @@
 		rgba(10, 4, 6, 0.55) 55% 58.5%,
 		transparent 59.5%
 	);
+	/* a chip's white edge stripes, and the ring they show in (use as the mask) */
+	--chip-stripes: repeating-conic-gradient(
+		from 8deg,
+		rgba(255, 255, 255, 0.92) 0 18deg,
+		transparent 18deg 60deg
+	);
+	--chip-rim: radial-gradient(circle, transparent 60%, #000 62% 88%, transparent 90%);
 }
 
 @layer reset {
@@ -238,11 +245,6 @@ html {
 		transition-duration: 1ms !important;
 	}
 }
-.low-effects .ambient {
-	animation: none !important;
-	display: none;
-}
-
 .lounge {
 	background: radial-gradient(
 		ellipse 80% 55% at 50% 42%,
@@ -266,6 +268,17 @@ html {
 		transparent 5deg 15deg
 	);
 	mask: radial-gradient(circle at 50% 42%, transparent 18%, #000 40%, transparent 85%);
+}
+/* the table's lights going down (table/Lights.svelte) dim the rays too */
+.lounge:has([data-lights])::before {
+	transition: opacity 0.8s ease;
+}
+.lounge:has([data-lights='down'])::before {
+	opacity: 0.05;
+	transition: opacity 1.4s ease 0.6s;
+}
+.lounge:has([data-lights][data-calm])::before {
+	transition: none;
 }
 
 .column {

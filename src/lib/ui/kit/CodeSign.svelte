@@ -5,12 +5,15 @@
 		code,
 		size = 12,
 		vt = null,
-		dim = false
+		dim = false,
+		flash = false
 	}: {
 		code: string | null;
 		size?: number;
 		vt?: string | null;
 		dim?: boolean;
+		/** a green flash round the sign: its link was just copied */
+		flash?: boolean;
 	} = $props();
 
 	const text = $derived((code ?? '').padEnd(5).slice(0, Math.max(5, code?.length ?? 0)));
@@ -23,6 +26,7 @@
 <span
 	class="sign"
 	class:dim
+	class:flash
 	style:font-size="{size}px"
 	style:view-transition-name={vt}
 	role="img"
@@ -54,6 +58,18 @@
 			inset 0 0 0 0.3em rgba(40, 16, 4, 0.5),
 			0 0.25em 0 #2a1406,
 			0 0.5em 0.9em rgba(0, 0, 0, 0.45);
+	}
+	.flash {
+		animation: flash 0.6s ease-out;
+	}
+	@keyframes flash {
+		30% {
+			box-shadow:
+				inset 0 0 0 0.12em rgba(255, 210, 140, 0.25),
+				inset 0 0 0 0.3em rgba(40, 16, 4, 0.5),
+				0 0.25em 0 #2a1406,
+				0 0 24px 8px rgba(63, 214, 138, 0.6);
+		}
 	}
 	.screen {
 		width: 100%;

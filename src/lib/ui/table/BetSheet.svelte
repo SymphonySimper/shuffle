@@ -170,12 +170,14 @@
 		</div>
 		<div class="terms">
 			<p>
-				<Icon name="rising" size={18} /><span>
+				<span class="ic"><Icon name="rising" size={18} /></span><span>
 					<b>{INTEREST_PERCENT}% a hand</b> added to what you owe
 				</span>
 			</p>
 			<p>
-				<Icon name="payback" size={18} /><span><b>Half</b> of every pot you win pays it back</span>
+				<span class="ic"><Icon name="payback" size={18} /></span><span>
+					<b>Half</b> of every pot you win pays it back
+				</span>
 			</p>
 		</div>
 	{:else}
@@ -337,8 +339,8 @@
 		font: 800 clamp(11.5px, 3.3vw, 12.5px) / 1.3 var(--font-body);
 		color: rgba(255, 246, 230, 0.72);
 	}
-	.terms :global(svg) {
-		flex: none;
+	.ic {
+		display: grid;
 		color: #ff8a96;
 	}
 	.terms b {
@@ -450,12 +452,8 @@
 		inset: 0;
 		border-radius: 50%;
 		transform: rotate(var(--r));
-		background: repeating-conic-gradient(
-			from 8deg,
-			rgba(255, 255, 255, 0.92) 0 18deg,
-			transparent 18deg 60deg
-		);
-		mask: radial-gradient(circle, transparent 60%, #000 62% 88%, transparent 90%);
+		background: var(--chip-stripes);
+		mask: var(--chip-rim);
 	}
 	.face span {
 		position: relative;
