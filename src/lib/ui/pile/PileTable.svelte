@@ -333,6 +333,8 @@
 			if (fresh.length) cards.arrive(fresh);
 		});
 	});
+	/** your turn waits until the cards flying into your hand have all landed */
+	const landing = $derived(cards.incoming.size > 0);
 	/** a pile-up stays on the felt while its cards are taken, counting down */
 	const pendingShown = $derived(view.pending || cards.takingLeft);
 
@@ -438,7 +440,7 @@
 					<Hand
 						hand={hand.filter((c) => !cards.hidden.has(c) && !cards.incoming.has(c))}
 						playable={legal?.playable ?? []}
-						turn={!!legal && !legal.pick && colorFor === null && swapWith === null}
+						turn={!!legal && !landing && !legal.pick && colorFor === null && swapWith === null}
 						bind:selected
 						{hint}
 						onplay={playCard}
@@ -465,8 +467,8 @@
 			photo={avatars.get(me.userId) ?? null}
 			count={hand.filter((c) => !cards.incoming.has(c)).length}
 			outAt={view.settings.outAt}
-			legal={legal && colorFor === null && swapWith === null ? legal : null}
-			colors={!!legal?.pick || colorFor !== null}
+			legal={legal && !landing && colorFor === null && swapWith === null ? legal : null}
+			colors={!landing && (!!legal?.pick || colorFor !== null)}
 			swapping={swapWith !== null}
 			between={result && me.status === 'active' ? (iSkipped ? 'ready' : 'next') : null}
 			away={me.status === 'sitting_out'}

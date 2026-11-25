@@ -48,6 +48,15 @@
 		p.hand = [...cards];
 	}
 	const num = (c: (typeof COLORS)[number], v: number, k = 0) => find('number', c, v, k);
+	/** Put these cards on the discard pile, taking them from wherever they are. */
+	function pile(s: PileState, cards: number[]) {
+		for (const c of cards) {
+			for (const q of s.players) q.hand = q.hand.filter((x) => x !== c);
+			s.draw = s.draw.filter((x) => x !== c);
+		}
+		s.draw.push(...s.discard.filter((c) => !cards.includes(c)));
+		s.discard = [...cards];
+	}
 
 	function staged(): PileState {
 		let s = createGame(
@@ -69,10 +78,15 @@
 			num('green', 1)
 		];
 		give(s, 'p0', mine);
-		s.discard = [num('red', 7, 1)];
+		pile(s, [num('red', 7, 1)]);
 		s.color = 'red';
 		s.toAct = 'p0';
-		s.players.forEach((p, i) => i && (p.hand = p.hand.slice(0, [0, 16, 6, 11, 3, 1, 9, 5][i])));
+		s.players.forEach((p, i) => {
+			if (!i) return;
+			const keep = [0, 16, 6, 11, 3, 1, 9, 5][i]!;
+			s.draw.push(...p.hand.slice(keep));
+			p.hand = p.hand.slice(0, keep);
+		});
 		if (at === 'pileup') {
 			give(s, 'p0', [
 				num('blue', 2),
@@ -84,17 +98,17 @@
 				num('red', 0),
 				find('draw', 'green', 2)
 			]);
-			s.discard = [
+			pile(s, [
 				find('draw', 'green', 2, 1),
 				find('draw', 'blue', 4, 1),
 				find('draw', 'gold', 4, 1)
-			];
+			]);
 			s.color = 'gold';
 			s.pending = 14;
 			s.lastDraw = 4;
 		}
 		if (at === 'pick') {
-			s.discard = [num('red', 7, 1), find('spin', null)];
+			pile(s, [num('red', 7, 1), find('spin', null)]);
 			s.color = null;
 			s.stage = 'pick';
 		}

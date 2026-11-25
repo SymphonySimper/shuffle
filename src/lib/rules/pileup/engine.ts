@@ -136,14 +136,27 @@ function endRound(s: PileState, winner: string | null, now: number, events: Pile
 	events.push({ t: 'roundEnd', roundNo: s.roundNo, winner });
 }
 
-/** One player left in: they take the round. Nobody left to play: nobody does. */
+/**
+ * After every move: one player left in takes the round, nobody left to play
+ * ends it, and whoever's turn it is with nothing they could play draws
+ * straight away (no button for a choice they don't have), till someone can.
+ */
 function settle(s: PileState, now: number, events: PileEvent[]) {
-	if (s.phase !== 'playing') return;
-	const left = s.players.filter(alive);
-	if (left.length <= 1) endRound(s, left[0]?.userId ?? null, now, events);
-	else if (!s.players.some(takesTurns)) endRound(s, null, now, events);
-	else if (s.toAct === null || !takesTurns(findPlayer(s, s.toAct)!))
-		advance(s, s.starter ?? 0, 1, now);
+	for (let guard = 0; guard < 4 * MAX_SEATS; guard++) {
+		if (s.phase !== 'playing') return;
+		const left = s.players.filter(alive);
+		if (left.length <= 1) return endRound(s, left[0]?.userId ?? null, now, events);
+		if (!s.players.some(takesTurns)) return endRound(s, null, now, events);
+		if (s.toAct === null || !takesTurns(findPlayer(s, s.toAct)!)) {
+			advance(s, s.starter ?? 0, 1, now);
+			continue;
+		}
+		const p = findPlayer(s, s.toAct)!;
+		const stuck = s.stage === 'play' && s.pending === 0 && !p.hand.some((c) => matches(s, c));
+		const cards = s.draw.length + Math.max(0, s.discard.length - 1);
+		if (!stuck || cards === 0) return;
+		drawUntil(s, p, now, events);
+	}
 }
 
 export const canStartRound = (s: PileState): boolean =>
@@ -179,7 +192,11 @@ export function startRound(state: PileState, deck: number[], now: number): PileR
 	s.discard = [top];
 	s.color = cardOf(top).color;
 	setTurn(s, first.userId, now);
-	return ok(s, [{ t: 'round', roundNo: s.roundNo, dealt: order.map((p) => p.userId), top }]);
+	const events: PileEvent[] = [
+		{ t: 'round', roundNo: s.roundNo, dealt: order.map((p) => p.userId), top }
+	];
+	settle(s, now, events);
+	return ok(s, events);
 }
 
 /** A card goes on the pile: matches the colour, or the face on top, or is wild. */
@@ -388,7 +405,6 @@ function drawUntil(s: PileState, p: PilePlayer, now: number, events: PileEvent[]
 		s.stage = 'drawn';
 		s.drawn = last;
 	}
-	settle(s, now, events);
 }
 
 /** The colour most of a hand is, for a pick nobody made. */
@@ -408,7 +424,7 @@ function forcedMove(s: PileState, p: PilePlayer, now: number, events: PileEvent[
 	} else if (s.stage === 'drawn') events.push({ t: 'keep', userId: p.userId });
 	else {
 		drawUntil(s, p, now, events);
-		if (s.toAct !== p.userId) return;
+		if (s.toAct !== p.userId) return settle(s, now, events);
 		events.push({ t: 'keep', userId: p.userId });
 	}
 	advance(s, seat, 1, now);
@@ -469,6 +485,7 @@ export function act(
 		case 'draw':
 			if (!legal.draw) return fail('ILLEGAL_ACTION');
 			drawUntil(s, p, now, events);
+			settle(s, now, events);
 			break;
 		case 'take': {
 			if (!legal.take) return fail('ILLEGAL_ACTION');
@@ -483,6 +500,7 @@ export function act(
 			if (!legal.keep) return fail('ILLEGAL_ACTION');
 			events.push({ t: 'keep', userId });
 			advance(s, p.seat!, 1, now);
+			settle(s, now, events);
 			break;
 		case 'pick':
 			if (!legal.pick || !COLORS.includes(intent.color)) return fail('ILLEGAL_ACTION');
