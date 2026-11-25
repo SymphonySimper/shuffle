@@ -405,9 +405,9 @@ describe('a referee', () => {
 				let moves = 0;
 				while (s.phase === 'playing' && moves++ < 3000) {
 					expect(cardsInPlay(s)).toBe(DECK_SIZE);
-					expect(
-						new Set([...s.draw, ...s.discard, ...s.players.flatMap((q) => q.hand)]).size
-					).toBe(DECK_SIZE);
+					expect(new Set([...s.draw, ...s.discard, ...s.players.flatMap((q) => q.hand)]).size).toBe(
+						DECK_SIZE
+					);
 					const who = s.toAct!;
 					const p = s.players.find((q) => q.userId === who)!;
 					expect(p.inRound && !p.out && p.status === 'active').toBe(true);

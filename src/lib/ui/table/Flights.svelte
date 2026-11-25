@@ -75,5 +75,7 @@
 	}
 	.fly {
 		position: absolute;
+		/* its own layer: moved every frame, never redrawn (AGENTS.md, "Smooth on old phones") */
+		will-change: transform;
 	}
 </style>

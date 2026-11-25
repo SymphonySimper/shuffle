@@ -59,6 +59,8 @@ export class CardWork {
 		return id === this.#me() ? this.incoming.size : (this.owed[id] ?? 0);
 	}
 
+	/** how many deliveries are taking cards off the deck right now */
+	holdingDeck = $state(0);
 	/** when the card being thrown lands: cards dealt meanwhile wait for it */
 	#landsAt = 0;
 	/** where your next new cards come from, when not the deck (a swapped hand) */
@@ -214,10 +216,10 @@ export class CardWork {
 			: (DRAW_W / FLIGHT_W) * project(...DRAW_AT)[2] * stage.scale;
 		gsap.delayedCall(wait / 1000, () => {
 			if (!stage.el) return cards.forEach((c) => c.landed());
-			const beam = dealer.grab(from, {
-				halo: 16,
-				hold: source ? undefined : () => stage.el?.querySelectorAll('[data-tag="deck"]') ?? []
-			});
+			// the deck glows while the beam holds it (FlatPiles), as a fade, not the beam's
+			// per-frame filter: in Pile-Up the beam is at the deck nearly all the time
+			const beam = dealer.grab(from, { halo: 16 });
+			if (!source) this.holdingDeck += 1;
 			let lookedAt = '';
 			cards.forEach((c, i) => {
 				const at = this.handAt(c.userId);
@@ -240,6 +242,7 @@ export class CardWork {
 				}
 			});
 			gsap.delayedCall((cards.length * gap + dealFlyMs()) / 1000, () => {
+				if (!source) this.holdingDeck = Math.max(0, this.holdingDeck - 1);
 				dealer.release(beam);
 				if (!dealer.busy) dealer.rest();
 			});

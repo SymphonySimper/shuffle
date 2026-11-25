@@ -1,52 +1,30 @@
 <!--
-	What lies on the felt in Pile-Up: the draw pile under Telly, the discard
-	pile in the middle (thrown on any old how, glowing in the colour to match),
-	the dotted ring that shows which way play goes, a pile-up's running total,
-	and the cards a spin flipped. Placed in felt coordinates, inside table/Felt.
-	A card Telly's beam is still carrying in (`hidden`) isn't on the pile yet.
+	What lies on the felt in Pile-Up: the glow in the colour to match under
+	the discard pile (the draw and discard piles themselves are drawn flat
+	above the table, FlatPiles.svelte), the line round the felt that shows
+	which way play goes, a pile-up's running total, and the cards a spin
+	flipped. Placed in felt coordinates, inside table/Felt.
 -->
 <script lang="ts">
 	import { quality } from '#lib/client/quality.svelte.ts';
 	import type { Color } from '#lib/rules/client.ts';
-	import PCard from '../table/PCard.svelte';
 	import Face, { SWATCH } from './Face.svelte';
-	import {
-		DISCARD_AT,
-		DRAW_AT,
-		DRAW_W,
-		FLIPS_AT,
-		messy,
-		PENDING_AT,
-		PILE_CARD_W,
-		TRACK,
-		TRACK_LEN,
-		trackAt
-	} from './geometry';
+	import { DISCARD_AT, FLIPS_AT, PENDING_AT, TRACK, TRACK_LEN, trackAt } from './geometry';
 
 	let {
-		top,
-		under,
 		color,
 		direction,
-		drawCount,
 		pending,
-		flips = null,
-		hidden = new Set()
+		flips = null
 	}: {
-		top: number | null;
-		under: number[];
 		color: Color | null;
 		direction: 1 | -1;
-		drawCount: number;
 		pending: number;
 		/** the cards a spin just flipped */
 		flips?: { cards: number[]; color: Color } | null;
-		/** cards still on their way to the pile */
-		hidden?: Set<number>;
 	} = $props();
 
 	const ring = $derived(color ? SWATCH[color] : '#f6ead2');
-	const pile = $derived([...under, ...(top === null ? [] : [top])].filter((c) => !hidden.has(c)));
 	/** arrowheads round the track, none at the top (the deck) or the bottom middle */
 	const heads = Array.from({ length: 8 }, (_, k) => trackAt(((k + 0.5) / 8) * TRACK_LEN));
 </script>
@@ -84,31 +62,6 @@
 	style:top="{DISCARD_AT[1]}px"
 	style:--glow={color ? SWATCH[color] : 'rgba(255, 255, 255, 0.5)'}
 ></div>
-
-{#each [0, 1, 2, 3].slice(0, Math.min(4, Math.ceil(drawCount / 20) + (drawCount ? 1 : 0))) as i (i)}
-	<PCard
-		card={null}
-		w={DRAW_W}
-		u={DRAW_AT[0] + i * 2}
-		v={DRAW_AT[1] - i * 3}
-		rot={i * 3}
-		tag="deck"
-	/>
-{/each}
-
-{#each pile as c, i (c)}
-	{@const m = messy(c)}
-	<div
-		class="placed"
-		class:top={i === pile.length - 1}
-		data-tag={i === pile.length - 1 ? 'top' : undefined}
-		style:left="{DISCARD_AT[0] + m.du}px"
-		style:top="{DISCARD_AT[1] + m.dv}px"
-		style:transform="translate(-50%, -50%) rotate({m.rot}deg)"
-	>
-		<Face card={c} w={PILE_CARD_W} />
-	</div>
-{/each}
 
 {#if flips}
 	{@const n = flips.cards.length}

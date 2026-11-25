@@ -56,6 +56,13 @@ a browser.
   perspective included. Inside a flat picture detail is free (gradients,
   masks, SVG): it is drawn once and reused. `tests/design.test.ts` keeps
   `preserve-3d` to `Felt`, `ChipPile` and `MyCards`.
+- **Things that move every frame get their own layer** (`will-change:
+transform`: Telly, flying cards), or everything they overlap is redrawn
+  with them. Telly without one held an 8-player Pile-Up table to 55 fps.
+- **No per-frame filters on what stays put.** The beam's glow (`hold`)
+  rewrites a blurred `filter` every frame; fine for a moment (poker's deal),
+  but Pile-Up's beam is at the deck all the time, so its deck fades a glow in
+  with `opacity` instead (30 -> 59 fps during play).
 - **Give a flat picture a box round all of it.** When it has a 3D transform,
   headless Chromium clips it to its own box (a 0x0 box drew chips as lines).
 - **Measure.** `just gpu` counts the layers on each screen (needs
