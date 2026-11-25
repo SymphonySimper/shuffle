@@ -261,6 +261,16 @@
 	let peekAt = $state<Pt>([0, 0]);
 	const [myX, myY] = HAND;
 
+	const FLICK_KEY = 'shuffle:flick-fold';
+	let knowsFlick = $state(
+		(() => {
+			try {
+				return localStorage.getItem(FLICK_KEY) === '1';
+			} catch {
+				return false;
+			}
+		})()
+	);
 	let fling: { y0: number; t0: number; peek: ReturnType<typeof setTimeout> } | null = null;
 	let flingAt = $state<Pt>([0, 0]);
 	let dragging = $state(false);
@@ -294,6 +304,12 @@
 		dragging = false;
 		const flick = dy < -70 * scale || (dy < -24 && speed < -0.45);
 		if (flick && seat?.legal) {
+			knowsFlick = true;
+			try {
+				localStorage.setItem(FLICK_KEY, '1');
+			} catch {
+				/* private mode: the hint just comes back */
+			}
 			const [fx, fy] = project(...MY_CARDS);
 			flingAt = [fx - myX, fy - (myY - 50)];
 			flung = true;
@@ -329,9 +345,6 @@
 	};
 	let committed: { at: number; chips: Tossed[] } | null = null;
 	let nextId = 1;
-	const staged = $derived(
-		DENOMS.map((d) => [...tossed, ...flying].filter((t) => t.d === d).length) as unknown as Chips
-	);
 	$effect(() => {
 		void view.turnNo;
 		untrack(() => {
@@ -358,11 +371,12 @@
 		const chip = { id, d, u, v };
 		flying.push(chip);
 		const [x, y, k] = project(u, v);
+		const [sx, sy] = toScreen([x, y]);
 		flyFlat(
 			d,
 			[from.left + from.width / 2, from.top + from.height / 2],
-			toScreen([x, y]),
-			TRAY_K,
+			[sx, sy + settling()],
+			from.width / 40,
 			0.75 * k * scale,
 			() => {
 				if (round !== tossRound) return;
@@ -371,27 +385,40 @@
 			}
 		);
 	}
-	function trayChip(d: number): Pt | null {
-		const el = document.querySelector<HTMLElement>(`.tray .chip[aria-label="Throw a ${d}"]`);
-		const r = el?.getBoundingClientRect();
+	function myStack(): Pt | null {
+		const r = myFace?.getBoundingClientRect();
 		return r ? [r.left + r.width / 2, r.top + r.height / 2] : null;
 	}
-	function takeBack(t: Tossed) {
-		play('throw', { volume: 0.5, delayMs: FLY_MS - 40 });
-		tossed = tossed.filter((x) => x !== t);
-		const chip = document.querySelector<HTMLElement>(`.tray .chip[aria-label="Throw a ${t.d}"]`);
-		const r = chip?.getBoundingClientRect();
-		const [x, y, k] = project(t.u, t.v);
-		if (r)
-			flyFlat(
-				t.d,
-				toScreen([x, y]),
-				[r.left + r.width / 2, r.top + r.height / 2],
-				0.75 * k * scale,
-				TRAY_K
-			);
+
+	let lift = $state(0);
+	let lifted = { by: 0, at: 0 };
+	const settling = () => (performance.now() - lifted.at < 500 ? lifted.by : 0);
+	function onsheet(sheet: HTMLElement | null) {
+		if (!sheet) {
+			if (lift) lifted = { by: lift, at: performance.now() };
+			lift = 0;
+			return;
+		}
+		const dock = sheet.closest('.dock')?.getBoundingClientRect();
+		const cards = [...document.querySelectorAll<HTMLElement>('.mine .hold')].map((c) =>
+			c.getBoundingClientRect()
+		);
+		if (!dock) return;
+		const sheetTop = dock.bottom - sheet.offsetHeight;
+		const want = cards.length
+			? Math.min(...cards.map((c) => c.top)) +
+				Math.max(...cards.map((c) => c.height)) * 0.5 -
+				sheetTop
+			: sheetTop < dock.top
+				? dock.top - sheetTop
+				: 0;
+		const board = [...document.querySelectorAll<HTMLElement>('.wrap .slot, .wrap .card.placed')]
+			.map((c) => c.getBoundingClientRect().top)
+			.filter((t) => t > 0);
+		const bar = document.querySelector('header.top')?.getBoundingClientRect().bottom ?? 0;
+		const room = board.length ? Math.min(...board) - bar - 6 : 320;
+		lift = Math.round(Math.max(0, Math.min(320, room, want)));
 	}
-	let preview = $state<number | null>(null);
 
 	interface Flight {
 		id: number;
@@ -411,7 +438,7 @@
 	let flights = $state<Flight[]>([]);
 	const FLY_MS = quality.low ? 180 : 360;
 	const DEAL_FLY_MS = quality.low ? 180 : 420;
-	const TRAY_K = 46 / 40;
+	const MINE_K = 0.6;
 	const BET_K = 0.7;
 	const LIE = 0.72;
 	const FLIP_GAP = 200;
@@ -508,7 +535,7 @@
 			},
 			ondrop: () => {
 				play('pot', { volume: 0.8 });
-				if (to === me?.userId) toTray(toScreen(dest), chips);
+				if (to === me?.userId) toMe(toScreen(dest), chips);
 			}
 		});
 		return true;
@@ -657,8 +684,8 @@
 			to,
 			startScale,
 			endScale,
-			startSq: startScale === TRAY_K ? 1 : LIE,
-			endSq: endScale === TRAY_K ? 1 : LIE,
+			startSq: LIE,
+			endSq: LIE,
 			delay: 0,
 			done
 		});
@@ -707,24 +734,24 @@
 		if (!card && !calm && !f.slide) tl.to(st, { hop: 1, duration: 0.16, ease: 'sine.out' });
 		return { destroy: () => void tl.kill() };
 	}
-	function toTray(src: Pt, chips: Chips, startScale = 0.75 * scale) {
+	function toMe(src: Pt, chips: Chips, startScale = 0.75 * scale) {
+		const r = myStack();
+		if (!r) return;
 		chipList(chips)
 			.slice(0, 5)
-			.forEach((d, i) => {
-				const r = trayChip(d);
-				if (r)
-					flights.push({
-						id: nextId++,
-						kind: 'chip',
-						d,
-						from: src,
-						to: r,
-						startScale,
-						endScale: TRAY_K,
-						endSq: 1,
-						delay: i * 60
-					});
-			});
+			.forEach((d, i) =>
+				flights.push({
+					id: nextId++,
+					kind: 'chip',
+					d,
+					from: src,
+					to: r,
+					startScale,
+					endScale: MINE_K,
+					endSq: 1,
+					delay: i * 60
+				})
+			);
 	}
 	function flyStage(
 		kind: 'chip' | 'card',
@@ -965,30 +992,30 @@
 							});
 						});
 					} else {
-						chipList(e.chips)
-							.slice(0, 5)
-							.forEach((d, i) => {
-								const r = trayChip(d);
-								if (r)
+						const r = myStack();
+						if (r)
+							chipList(e.chips)
+								.slice(0, 5)
+								.forEach((d, i) =>
 									flights.push({
 										id: nextId++,
 										kind: 'chip',
 										d,
 										from: r,
 										to: dest,
-										startScale: TRAY_K,
+										startScale: MINE_K,
 										startSq: 1,
 										endScale: 0.75 * bk * scale,
 										delay: i * 60
-									});
-							});
+									})
+								);
 						if (flights.length > before) flights.at(-1)!.done = land;
 					}
 					if (flights.length === before) land();
 					break;
 				}
 				if (me && e.to === me.userId && stageEl) {
-					toTray(
+					toMe(
 						fromSpot
 							? toScreen(project(...fromSpot).slice(0, 2) as Pt)
 							: toScreen(avatarAt(e.from)),
@@ -1102,6 +1129,13 @@
 	async function send(intent: Intent) {
 		await call(api.games.act, { roomId, turnNo: view.turnNo, intent: intent as never });
 	}
+	async function sendThrown(intent: Intent) {
+		await call(
+			api.games.act,
+			{ roomId, turnNo: view.turnNo, intent: intent as never },
+			{ onError: () => (clearTossed(), false) }
+		);
+	}
 	const sceneStyle = `perspective:${PERSPECTIVE}px;perspective-origin:${ORIGIN_X}px ${ORIGIN_Y}px;transform-origin:${TABLE_CENTRE[0]}px ${TABLE_CENTRE[1]}px;transform:scale(${TABLE_SCALE})`;
 	const tableStyle = `top:${TABLE_TOP}px;width:${TW}px;height:${TH}px;margin:${-TH / 2}px 0 0 ${-TW / 2}px;transform:rotateX(${TILT_DEG}deg)`;
 </script>
@@ -1112,8 +1146,14 @@
 	style:view-transition-name="felt"
 	data-hand={view.handNo}
 	data-turn={view.turnNo}
+	data-thrown={tossed.length + flying.length}
 >
-	<div class="box" bind:clientWidth={boxW} bind:clientHeight={boxH}>
+	<div
+		class="box"
+		bind:clientWidth={boxW}
+		bind:clientHeight={boxH}
+		style:transform={lift ? `translateY(${-lift}px)` : undefined}
+	>
 		<div
 			class="stage"
 			bind:this={stageEl}
@@ -1229,14 +1269,6 @@
 							{/if}
 						{/each}
 						{#each tossed as t (t.id)}<ChipPile u={t.u} v={t.v} chips={[t.d]} seed={t.id} />{/each}
-						{#if preview}
-							<ChipPile
-								u={(STAGE_AREA.u0 + STAGE_AREA.u1) / 2}
-								v={STAGE_AREA.v0 + 24}
-								chips={looksLike(preview).slice(0, 8)}
-								seed={7}
-							/>
-						{/if}
 						{#if me && me.inHand && !me.folded && onFelt(me.userId)}
 							{#each feltPair(me.userId).slice(0, cardsShown(me.userId)) as c, i (i)}
 								<PCard card={null} w={c.w} u={c.u} v={c.v} rot={c.rot} />
@@ -1486,16 +1518,26 @@
 						{l.text}
 					</div>
 				{/each}
-				{#each tossed as t (t.id)}
-					{@const [x, y] = project(t.u, t.v)}
-					<button
-						class="hit"
-						aria-label="Take back a {t.d}"
-						style:left="{x - 22}px"
-						style:top="{y - 22}px"
-						onclick={() => takeBack(t)}
-					></button>
-				{/each}
+				{#if me && seat?.legal && seat.hole.length === 2 && !knowsFlick && !lift}
+					<div
+						class="foldhint"
+						style:left="{myX - 80}px"
+						style:top="{myY - 36}px"
+						in:fadeIn
+						out:fadeOut
+					>
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="#ff8a96"
+							stroke-width="2.6"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						>
+							<path d="M12 19V5M6 11l6-6 6 6" />
+						</svg>FLICK CARDS UP TO FOLD
+					</div>
+				{/if}
 				{#if me && seat?.hole.length === 2 && me.inHand && !me.folded}
 					<div
 						class="peekzone"
@@ -1521,16 +1563,12 @@
 			{seat}
 			{me}
 			photo={avatars.get(me.userId) ?? null}
-			{staged}
-			{peeking}
 			onthrow={throwChip}
-			onclear={clearTossed}
-			onpreview={(a) => (preview = a && a > 0 ? a : null)}
-			{send}
+			{onsheet}
+			send={sendThrown}
 			onemote={(emote) => call(api.social.emote, { roomId, emote })}
 			emote={myBubble ? { id: String(myBubble.id), char: EMOJI[myBubble.emote] ?? '' } : null}
 			button={!!me && buttonHolder?.userId === me.userId}
-			showdown={!!lineup.length && hiddenHand !== result?.handNo}
 			bind:face={myFace}
 		/>
 	{/if}
@@ -1564,6 +1602,12 @@
 		flex: 1;
 		min-width: 0;
 		min-height: 0;
+		/* seat hit areas and flames reach past the edge; clip so nothing can scroll the lounge sideways */
+		overflow-x: clip;
+		transition: transform 0.32s cubic-bezier(0.3, 0.7, 0.2, 1);
+	}
+	.low-effects .box {
+		transition: none;
 	}
 	.stage {
 		position: absolute;
@@ -1850,7 +1894,8 @@
 	}
 	.hush {
 		position: absolute;
-		inset: -2000px;
+		/* the stage sits on the box's bottom edge: reaching further down only lets the room scroll */
+		inset: -2000px -2000px 0;
 		border: 0;
 		background: radial-gradient(
 			ellipse 300px 360px at 50% calc(50% + 10px),
@@ -2047,13 +2092,24 @@
 		height: 0;
 		pointer-events: none !important;
 	}
-	.hit {
+	.foldhint {
 		position: absolute;
-		width: 44px;
-		height: 40px;
-		background: none;
-		border: 0;
-		padding: 0;
+		transform: translate(-100%, -50%);
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		padding: 6px 10px 6px 8px;
+		border-radius: 12px;
+		background: rgba(24, 8, 30, 0.88);
+		font: 800 11px/1 var(--font-body);
+		letter-spacing: 0.5px;
+		color: rgba(255, 246, 230, 0.85);
+		white-space: nowrap;
+		pointer-events: none !important;
+	}
+	.foldhint svg {
+		width: 14px;
+		height: 14px;
 	}
 	.peekzone {
 		position: absolute;

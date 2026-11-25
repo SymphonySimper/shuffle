@@ -106,11 +106,13 @@ Two constraints shape the solution:
 2.  **Join from a link**: open the link, sign in with Google (an in-app
     browser that blocks Google shows "Open in your browser"), land back in the
     room; take a seat, or spectate until the next hand if one is running.
-3.  **Bet with chips**: tap chips into the tray; the tray offers "Call 15
-    (35 change)" or "Raise to 50"; confirm; the dealer slides change back. One-
-    tap Call / Bet buttons pick the chips for you.
-4.  **Borrow**: at zero chips between hands, see the cap and the interest,
-    tap Borrow; a debt badge appears; half of each pot's profit repays it.
+3.  **Bet with chips**: Call and Check are one tap. Bet or Raise opens the bet
+    sheet, which opens empty: pick a preset (min, ½ pot, pot, all in) or tap
+    chips onto its felt, then send; the pile is thrown onto the table. Fold by
+    flicking your cards up.
+4.  **Borrow**: at zero chips between hands, tap Borrow; the same sheet shows
+    the cap and the interest; pick how much (¼, ½, ¾, max or chip taps) and
+    send; a debt badge appears; half of each pot's profit repays it.
 5.  **Refresh mid-hand**: the table, your cards and the turn come back.
 6.  **Vote**: tap a seat, call "Skip" (after their turn has waited 60 s) or
     "Kick"; everyone seated sees Yes / No with a countdown.
@@ -164,7 +166,7 @@ Two constraints shape the solution:
  Phone (SvelteKit SPA)                       Convex
  ┌──────────────────────────┐   intents    ┌──────────────────────────────┐
  │ table UI + animation     │ ───────────▶ │ public functions (thin):     │
- │ queue + staging tray     │              │  auth + membership check ->  │
+ │ queue + bet sheet        │              │  auth + membership check ->  │
  │ subscribes: room,        │ ◀─────────── │  load secret state ->        │
  │ tableView, mySeat        │ live queries │  holdem rules -> write views │
  └──────────────────────────┘              │ internal action: room seed   │
@@ -204,8 +206,8 @@ argument) and goes through one wrapper that checks room membership.
 
 ### How a move flows
 
-1.  The player builds an intent on the phone (for example tapping chips into
-    the tray). Nothing is sent until they confirm.
+1.  The player builds an intent on the phone (for example piling chips on
+    the bet sheet). Nothing is sent until they confirm.
 2.  `games.act({ roomId, turnNo?, intent, clientBuild })`: the server checks
     sign-in, membership, seat, client build and, for betting intents, that
     `turnNo` matches. Seat-only intents (borrow, sit out, return, show) are
@@ -252,8 +254,11 @@ deck as an input; tests pass fixed decks.
     player's stack with the fewest chips, otherwise the smallest overpay; the
     dealer's tray (unlimited chips) makes change. Pot payouts use the largest
     chips first. All chip moves are one `chips` event (from, to, counts).
-*   **Staging tray**: shows "need X more", Check, Bet X, Call, or "Call X (Y
-    change)" and "Raise to Z" when the tossed chips exceed the call. The server
+*   **Bet sheet**: the dock is one row (your stack above your avatar, Call or
+    Check, Bet or Raise, emotes). Bet, Raise or Borrow opens a sheet whose felt
+    shows the amount as a dropped pile of chips. It opens empty; presets rebuild the pile,
+    chip buttons add to it, tapping a chip takes it off. The bet sends those
+    chips when they pay it exactly, otherwise the chip bank picks. The server
     re-checks everything.
 *   **Next hand** starts automatically 6 seconds after a hand ends (12 after a
     showdown, so everyone can read the hands) if at least 2 active players
@@ -495,7 +500,7 @@ backend commit.
 2.  Pure rules with unit and property tests.
 3.  Convex schema and functions with `convex-test` tests, including leak
     tests.
-4.  Table UI, animation queue, staging tray, session restore.
+4.  Table UI, animation queue, bet sheet, session restore.
 5.  Votes, loans, results, rules sheet, system notices.
 6.  SVG art, dealer, effects.
 7.  Performance pass on an older budget Android phone (including a 60–90

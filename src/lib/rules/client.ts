@@ -31,10 +31,4 @@ export {
 	startingStack,
 	validateSettings
 } from './holdem/settings';
-export {
-	effectTier,
-	rulesSummary,
-	describeTray,
-	type EffectTier,
-	type TrayLabel
-} from './holdem/presentation';
+export { effectTier, rulesSummary, type EffectTier } from './holdem/presentation';

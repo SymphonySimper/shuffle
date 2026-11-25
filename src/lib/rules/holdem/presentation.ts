@@ -8,7 +8,6 @@ import {
 	startingStack
 } from './settings';
 import type { GameEvent, Settings } from './types';
-import type { LegalActions } from './engine';
 
 export type EffectTier = 'none' | 'flourish' | 'moment' | 'takeover';
 
@@ -107,48 +106,4 @@ export function rulesSummary(s: Settings): RulesSection[] {
 			]
 		}
 	];
-}
-
-export type TrayLabel =
-	| { kind: 'empty' }
-	| { kind: 'needMore'; amount: number }
-	| { kind: 'check' }
-	| { kind: 'bet'; amount: number; allowed: boolean; reason?: string }
-	| { kind: 'call'; amount: number }
-	| {
-			kind: 'callOrRaise';
-			call: number;
-			change: number;
-			raiseTo: number;
-			raiseAllowed: boolean;
-			reason?: string;
-	  }
-	| { kind: 'allIn'; amount: number };
-
-export function describeTray(tossed: number, legal: LegalActions, streetBet: number): TrayLabel {
-	if (tossed === 0) return legal.canCheck ? { kind: 'check' } : { kind: 'empty' };
-	if (tossed === legal.stack) return { kind: 'allIn', amount: tossed };
-	if (legal.canCheck) {
-		const allowed = streetBet + tossed >= legal.minTo;
-		return allowed
-			? { kind: 'bet', amount: streetBet + tossed, allowed }
-			: {
-					kind: 'bet',
-					amount: streetBet + tossed,
-					allowed,
-					reason: `Minimum bet is ${legal.minTo}`
-				};
-	}
-	if (tossed < legal.toCall) return { kind: 'needMore', amount: legal.toCall - tossed };
-	if (tossed === legal.toCall) return { kind: 'call', amount: legal.toCall };
-	const raiseTo = streetBet + tossed;
-	const raiseAllowed = legal.canRaise && raiseTo >= legal.minTo;
-	return {
-		kind: 'callOrRaise',
-		call: legal.toCall,
-		change: tossed - legal.toCall,
-		raiseTo,
-		raiseAllowed,
-		reason: raiseAllowed ? undefined : `Minimum raise is to ${legal.minTo}`
-	};
 }

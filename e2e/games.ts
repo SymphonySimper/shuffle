@@ -81,8 +81,8 @@ async function looks(p: Player, when: string) {
 		const must = [
 			'header.top button',
 			'.dock .me',
-			'.dock .tray',
 			'.dock .row1',
+			'.sheetwrap:not([data-closing]) .betsheet',
 			'.seat .tile',
 			'.mine'
 		];
@@ -95,12 +95,6 @@ async function looks(p: Player, when: string) {
 						`${sel} "${el.closest('[aria-label]')?.getAttribute('aria-label') ?? ''}" off screen`
 					);
 			}
-		const lineup = document.querySelector('.lineup');
-		const strip = document.querySelector('.dock .strip');
-		if (lineup && strip) {
-			const [a, b] = [lineup.getBoundingClientRect(), strip.getBoundingClientRect()];
-			if (a.bottom > b.top && a.top < b.bottom) out.push('the loan panel covers the showdown');
-		}
 		return out;
 	});
 	for (const f of found) report(`${p.name} (${p.device}) ${when}: ${f}`);
@@ -180,52 +174,52 @@ async function move(p: Player): Promise<string> {
 	const roll = rand();
 	const free = (await text(call)) === 'CHECK';
 	if (roll < 0.1 && !free) {
-		await step('fold', () => page.getByRole('button', { name: 'Fold' }).click());
-		return 'fold';
+		const zone = page.getByRole('button', { name: 'Hold to see your cards' });
+		const box = await step('find my cards', async () => (await zone.boundingBox())!);
+		const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		for (let i = 1; i <= 6; i++) await page.mouse.move(x, y - i * 25);
+		await page.mouse.up();
+		return 'fold (flicked the cards)';
 	}
-	if (roll < 0.34 && (await raise.isEnabled()) && /^(BET|RAISE)$/.test(await text(raise))) {
-		await step('open the raise slider', () => raise.click());
-		const preset = pickOne(['MIN', 'MIN', '½ POT', 'POT', rand() < 0.3 ? 'ALL IN' : 'MIN']);
-		await step(`pick ${preset}`, () =>
-			page.locator('.strip .presets button').getByText(preset, { exact: true }).click()
-		);
-		const label = await text(raise);
-		await step(`confirm ${label}`, () => raise.click());
-		return `${label} (${preset})`;
-	}
-	if (roll < 0.5) {
-		const hurry = rand() < 0.3;
-		const thrown: string[] = [];
-		for (let i = 0; i < 1 + Math.floor(rand() * 2); i++) {
-			const chips = page.locator('.tray .chip:not(.empty)');
-			const n = await chips.count();
-			if (!n) break;
-			const c = chips.nth(Math.floor(rand() * n));
-			const d = (await c.getAttribute('aria-label'))!.replace('Throw a ', '');
-			await step(`throw a ${d}`, () => c.click());
-			thrown.push(d);
-			await page.waitForTimeout(150);
-		}
-		if (hurry && (await call.isEnabled()) && /^(CHECK|CALL \d+)$/.test(await text(call))) {
-			const label = await text(call);
-			await step(`press ${label} while chips fly`, () => call.click());
-			return `threw ${thrown.join('+')}, pressed ${label} before they landed`;
-		}
-		await page.waitForFunction(() => !document.querySelector('.flights .fly'));
-		await page.waitForTimeout(150);
-		for (const b of [raise, call])
-			if ((await b.isEnabled()) && /\d/.test(await text(b))) {
-				const label = await text(b);
-				await step(`pay with thrown chips: ${label}`, () => b.click());
-				return `threw ${thrown.join('+')}, ${label}`;
+	if (roll < 0.5 && (await raise.isEnabled())) {
+		const sheet = page.locator('.betsheet');
+		const send = sheet.locator('button.send');
+		await step(`open the bet sheet (${await text(raise)})`, () => raise.click());
+		await step('see the bet sheet', () => sheet.waitFor());
+		let how: string;
+		if (roll < 0.34) {
+			const preset = pickOne(['MIN', 'MIN', '½ POT', 'POT', rand() < 0.3 ? 'ALL IN' : 'MIN']);
+			await step(`pick ${preset}`, () =>
+				sheet
+					.locator('.presets button')
+					.filter({ hasText: new RegExp(`^${preset}`) })
+					.click()
+			);
+			how = preset;
+		} else {
+			const added: string[] = [];
+			for (let i = 0; i < 1 + Math.floor(rand() * 3); i++) {
+				const chips = sheet.locator('button.add:not(:disabled)');
+				const n = await chips.count();
+				if (!n) break;
+				const c = chips.nth(Math.floor(rand() * n));
+				const d = (await c.getAttribute('aria-label'))!.replace('Add a ', '');
+				await step(`add a ${d}`, () => c.click());
+				added.push(d);
 			}
-		const backs = page.getByRole('button', { name: /^Take back/ });
-		while (await backs.count()) {
-			await step('take a chip back', () => backs.last().click());
-			await page.waitForTimeout(450);
+			how = added.join('+') || 'nothing';
 		}
-		thrown.length &&
-			console.log(`    ${p.name} threw ${thrown.join('+')} (${await text(call)}), took them back`);
+		if (!(await send.isEnabled())) {
+			console.log(`    ${p.name} built ${how} (${await text(send)}), went back`);
+			await step('go back', () => sheet.getByRole('button', { name: 'BACK' }).click());
+			await sheet.waitFor({ state: 'detached' });
+		} else {
+			const label = await text(send);
+			await step(`send ${label}`, () => send.click());
+			return `${label} (${how})`;
+		}
 	}
 	const label = await text(call);
 	await step(`press ${label}`, () => call.click());
@@ -236,14 +230,23 @@ async function betweenHands(players: Player[]) {
 	for (const p of players) {
 		const borrow = p.page.locator('.dock .row1 button', { hasText: /^BORROW/ });
 		if ((await borrow.count()) && (await borrow.isEnabled())) {
-			const ok = await borrow
+			const sheet = p.page.locator('.sheetwrap:not([data-closing]) .betsheet');
+			const how = pickOne(['½', 'MAX', '¼']);
+			const label = await borrow
 				.click()
-				.then(() => true)
-				.catch(() => false);
-			if (!ok) {
+				.then(() =>
+					sheet
+						.locator('.presets button')
+						.filter({ hasText: new RegExp(`^${how}`) })
+						.click()
+				)
+				.then(() => sheet.locator('button.send').innerText())
+				.then(async (l) => (await sheet.locator('button.send').click(), l))
+				.catch(() => null);
+			if (!label) {
 				await p.page.screenshot({ path: `${SHOTS}/failed-borrow-${p.device}-${Date.now()}.png` });
-				report(`${p.name} could not press BORROW`);
-			} else console.log(`    ${p.name} borrows`);
+				report(`${p.name} could not borrow from the sheet`);
+			} else console.log(`    ${p.name}: ${label.replace(/\s+/g, ' ')} (${how})`);
 		}
 		const hush = p.page.getByRole('button', { name: 'Skip to the next hand' });
 		if (rand() < 0.7 && (await hush.count()) && (await hush.isVisible()))
@@ -319,7 +322,9 @@ async function game(size: number) {
 				.catch(() => false);
 			if (!passed) report(`hand ${hand}: ${actor.name}'s turn did not move on after "${did}"`);
 			await actor.page.waitForTimeout(700);
-			const stray = await actor.page.getByRole('button', { name: /^Take back/ }).count();
+			const stray = Number(
+				(await actor.page.locator('.wrap[data-thrown]').getAttribute('data-thrown')) ?? 0
+			);
 			if (stray && !(await actor.page.locator('.dock .me.turn').count()))
 				report(`hand ${hand}: ${actor.name} has ${stray} thrown chip(s) left after "${did}"`);
 			if (moves % 4 === 0)

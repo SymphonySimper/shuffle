@@ -83,38 +83,50 @@ try {
 	await alice.screenshot({ path: `${SHOTS}/3-peek.png` });
 	await alice.mouse.up();
 
-	let usedTray = false;
+	let triedSheet = false;
 	const deadline = Date.now() + 60_000;
 	while (Date.now() < deadline) {
 		let acted = false;
 		for (const p of all) {
 			if (!(await p.locator('.me.turn').isVisible())) continue;
-			if (!usedTray) {
-				const five = p.locator('.tray .chip[aria-label="Throw a 5"]');
+			if (!triedSheet) {
+				const raise = p.locator('.dock .row1 button.raise');
+				if (!(await raise.isEnabled())) {
+					await p.locator('.dock .row1 button.call').click();
+					acted = true;
+					await p.waitForTimeout(400);
+					continue;
+				}
+				await raise.click();
+				const sheet = p.locator('.betsheet');
+				await sheet.waitFor();
+				if (await sheet.locator('.lay').count())
+					errors.push('the bet sheet opened with an amount already in it');
+				else step('the bet sheet opens empty');
+				const five = sheet.getByRole('button', { name: 'Add a 5', exact: true });
 				const owned = Number(await five.locator('em').innerText());
+				await five.click({ trial: true });
 				const at = (await five.boundingBox())!;
 				for (let i = 0; i < owned + 3; i++)
 					await p.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
-				await p.waitForTimeout(1_200);
-				const backs = p.getByRole('button', { name: /^Take back/ });
-				const thrown = await backs.count();
-				if (thrown !== owned)
-					errors.push(`tapped a 5 ${owned + 3} times owning ${owned}: ${thrown} thrown`);
-				else step(`tapping a 5 more often than owned threw only the ${owned} owned`);
-				await p.screenshot({ path: `${SHOTS}/4-thrown.png` });
-				while (await backs.count()) {
-					await backs.last().click();
-					await p.waitForTimeout(300);
-				}
-
-				const ten = p.locator('.tray .chip[aria-label="Throw a 10"]');
-				await ten.click();
+				await p.waitForTimeout(500);
+				const piled = await sheet.locator('.lay[data-d="5"]').count();
+				if (piled !== owned)
+					errors.push(`tapped a 5 ${owned + 3} times owning ${owned}: ${piled} on the felt`);
+				else step(`tapping a 5 more often than owned piled only the ${owned} owned`);
+				await p.screenshot({ path: `${SHOTS}/4-bet-sheet.png` });
+				await sheet.locator('.lay').first().click();
+				if ((await sheet.locator('.lay').count()) !== owned - 1)
+					errors.push('tapping a chip on the felt did not take it off');
+				else step('tapping a chip on the felt takes it off');
+				await sheet.getByRole('button', { name: 'BACK' }).click();
+				await sheet.waitFor({ state: 'detached' });
 				await p.locator('.dock .row1 button.call').click();
 				await p.waitForTimeout(1_500);
-				if (await p.getByRole('button', { name: /^Take back/ }).count())
-					errors.push('a chip thrown just before CHECK stayed on the table');
-				else step('a chip thrown just before CHECK did not stay behind');
-				usedTray = true;
+				if (Number(await p.locator('.wrap').getAttribute('data-thrown')))
+					errors.push('chips stayed on the table after going back and calling');
+				else step('going back from the sheet leaves no chips on the table');
+				triedSheet = true;
 			} else {
 				const check = p.getByRole('button', { name: 'CHECK', exact: true });
 				if (await check.isVisible()) await check.click();
