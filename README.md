@@ -34,6 +34,7 @@ just dev-local    # Vite + a local Convex backend, no account needed; dev sign-i
 just e2e          # headless Chromium smoke test (needs `just dev-local` running)
 just sizes        # screenshot the dev pages at every size in e2e/devices.ts
 just games        # play 2, 4 and 6 player games on mixed devices, checking every screen
+just pile         # the same for Pile-Up
 just gpu          # composited layers per screen; PHONE=1 measures fps on an adb-attached phone
 just test         # rules and backend tests (property tests play a quick sample)
 just test-deep    # the same with the full property-test counts (DEEP=1)
@@ -77,7 +78,7 @@ CHECK), votes the game over from the smallest phone and saves screenshots to
 ## Release checklist
 
 1. No game is running on `prod` (check `games` with status `playing`).
-2. `just ci`, and `just e2e` and `just games` against `just dev-local`.
+2. `just ci`, and `just e2e`, `just games` and `just pile` against `just dev-local`.
 3. `just release` from an up-to-date `main`: it runs `just ci`, deploys Convex,
    then fast-forwards `release`, the only branch Vercel builds.
 4. If old open tabs must not talk to the new backend, bump `CLIENT_BUILD` in

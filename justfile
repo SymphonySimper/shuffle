@@ -58,6 +58,10 @@ games base="http://localhost:5173":
 gpu base="http://localhost:5173":
     BASE_URL={{base}} CHROMIUM="$(command -v chromium || command -v chromium-browser || command -v google-chrome)" node e2e/gpu.ts
 
+# The same for Pile-Up: real games on mixed devices, every screen checked after every move
+pile base="http://localhost:5173":
+    BASE_URL={{base}} CHROMIUM="$(command -v chromium || command -v chromium-browser || command -v google-chrome)" node e2e/pile.ts
+
 # Everything that should pass before a release
 ci: check test-deep build
 

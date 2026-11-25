@@ -4,7 +4,14 @@
 	import { api } from '#convex/_generated/api.js';
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import { call } from '#lib/client/call.svelte.ts';
-	import { MAX_SEATS, startingStack, type Settings } from '#lib/rules/client.ts';
+	import {
+		gameOf,
+		MAX_SEATS,
+		startingStack,
+		type PileSettings,
+		type RoomSettings,
+		type Settings
+	} from '#lib/rules/client.ts';
 	import Avatar from './table/Avatar.svelte';
 	import BottomBar from './kit/BottomBar.svelte';
 	import Faces from './kit/Faces.svelte';
@@ -28,7 +35,7 @@
 	}: {
 		roomId: Id<'rooms'>;
 		code: string;
-		settings: Settings;
+		settings: RoomSettings;
 		locked: boolean;
 		seedReady: boolean;
 		members: Member[];
@@ -77,9 +84,14 @@
 					</span>{/if}
 			</small>
 			<span>
-				{startingStack(settings)} chips · {settings.blinds
-					? `blinds ${settings.blinds.small}/${settings.blinds.big}`
-					: `ante ${settings.ante}`}
+				{#if gameOf(settings) === 'pileup'}
+					Pile-Up · out at {(settings as PileSettings).outAt}
+				{:else}
+					{@const s = settings as Settings}
+					{startingStack(s)} chips · {s.blinds
+						? `blinds ${s.blinds.small}/${s.blinds.big}`
+						: `ante ${s.ante}`}
+				{/if}
 			</span>
 			<em class:ok={copied}>
 				{#if copied}

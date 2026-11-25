@@ -30,6 +30,12 @@ export const even = (p: Pt) => 1 / project(...p)[2];
 /** The deck, on the stage. */
 export const DECK_PT = flat(...DECK);
 
+/** Anyone with (or without) a place at the table, whatever the game. */
+export interface Seated {
+	userId: string;
+	seat: number | null;
+}
+
 /** What the table's moving parts (chipMoves, dealing) work with. */
 export interface TableParts {
 	view: () => PublicView;
@@ -60,8 +66,8 @@ export class Stage {
 	/** where the dock starts: anything said about you floats above it */
 	dockTop = $state(STAGE_H);
 
-	#players: () => PublicPlayer[];
-	#me: () => PublicPlayer | null;
+	#players: () => Seated[];
+	#me: () => Seated | null;
 
 	/** a spectator has no dock, so the table gets its room */
 	readonly height = $derived.by(() => (this.#me?.() ? STAGE_H : STAGE_H + 64));
@@ -77,7 +83,7 @@ export class Stage {
 		)
 	);
 
-	constructor(players: () => PublicPlayer[], me: () => PublicPlayer | null) {
+	constructor(players: () => Seated[], me: () => Seated | null) {
 		this.#players = players;
 		this.#me = me;
 		$effect(() => {

@@ -7,15 +7,36 @@
 	import { call } from '#lib/client/call.svelte.ts';
 	import {
 		DEFAULT_SETTINGS,
+		OUT_MAX,
+		OUT_MIN,
+		PILE_DEFAULTS,
+		pileSummary,
 		rulesSummary,
 		START_MAX,
 		START_MIN,
 		startingChipsFor,
 		startingStack,
 		validateSettings,
+		type GameKind,
+		type PileSettings,
 		type Settings
 	} from '#lib/rules/client.ts';
+	import Face from '#lib/ui/pile/Face.svelte';
 	import SwitchTable from '#lib/ui/SwitchTable.svelte';
+	import PCard from '#lib/ui/table/PCard.svelte';
+
+	let game = $state<GameKind>('holdem');
+	let pileUps = $state(PILE_DEFAULTS.pileUps);
+	let sevenZero = $state(PILE_DEFAULTS.sevenZero);
+	let spinVictimPicks = $state(PILE_DEFAULTS.spinVictimPicks);
+	let outAt = $state(PILE_DEFAULTS.outAt);
+	const pile: PileSettings = $derived({
+		game: 'pileup',
+		pileUps,
+		sevenZero,
+		spinVictimPicks,
+		outAt
+	});
 
 	let start = $state(startingStack(DEFAULT_SETTINGS));
 	let ante = $state(DEFAULT_SETTINGS.ante);
@@ -30,8 +51,12 @@
 		ante,
 		blinds: useBlinds ? { small, big } : null
 	});
-	const problem = $derived(validateSettings(settings));
-	const summary = $derived(rulesSummary(settings).find((s) => s.title === 'This table'));
+	const problem = $derived(game === 'holdem' ? validateSettings(settings) : null);
+	const summary = $derived(
+		game === 'holdem'
+			? (rulesSummary(settings).find((s) => s.title === 'This table')?.lines ?? [])
+			: pileSummary(pile)
+	);
 
 	let switching = $state<{ from: string; playing: boolean } | null>(null);
 
@@ -39,7 +64,7 @@
 		busy = true;
 		const r = await call(
 			api.rooms.create,
-			{ settings, locked, leaveOthers },
+			{ settings: game === 'holdem' ? settings : pile, locked, leaveOthers },
 			{
 				onError: (code, data) => {
 					if (code !== 'IN_ANOTHER_TABLE') return false;
@@ -69,61 +94,136 @@
 	<div class="col column">
 		<TopBar title="NEW TABLE" />
 
-		<section>
-			<div class="line">
-				<span class="lbl">Starting chips<small>What everyone sits down with</small></span>
-				<div class="step">
-					<button aria-label="Fewer chips" onclick={() => (start = stepStart(false))}>−</button>
-					<span class="num">{start}</span>
-					<button aria-label="More chips" onclick={() => (start = stepStart(true))}>+</button>
-				</div>
-			</div>
-			<div class="line">
-				<span class="lbl">Ante<small>Everyone puts this in each hand</small></span>
-				<div class="step">
-					<button aria-label="Lower ante" onclick={() => (ante = step(ante, -5, 0, 50))}>−</button>
-					<span class="num">{ante}</span>
-					<button aria-label="Raise ante" onclick={() => (ante = step(ante, 5, 0, 50))}>+</button>
-				</div>
-			</div>
-			<label class="line">
-				<span class="lbl">Blinds<small>Two players post a forced bet instead</small></span>
-				<Switch bind:checked={useBlinds} />
-			</label>
-			{#if useBlinds}
+		<div class="games" role="radiogroup" aria-label="Game">
+			<button
+				class="game"
+				class:on={game === 'holdem'}
+				role="radio"
+				aria-checked={game === 'holdem'}
+				onclick={() => (game = 'holdem')}
+			>
+				<span class="art">
+					<span class="tilt l"><PCard card={null} w={34} /></span>
+					<span class="tilt r"><PCard card={null} w={34} /></span>
+				</span>
+				<b>POKER</b><small>Texas hold'em</small>
+			</button>
+			<button
+				class="game"
+				class:on={game === 'pileup'}
+				role="radio"
+				aria-checked={game === 'pileup'}
+				onclick={() => (game = 'pileup')}
+			>
+				<span class="art">
+					<span class="tilt l"><Face card={{ kind: 'draw', color: 'green', n: 2 }} w={32} /></span>
+					<span class="tilt m"><Face card={{ kind: 'draw', color: 'blue', n: 4 }} w={32} /></span>
+					<span class="tilt r">
+						<Face card={{ kind: 'wildDraw', color: null, n: 10 }} w={34} />
+					</span>
+				</span>
+				<b>PILE-UP</b><small>Shed your hand. No mercy.</small>
+			</button>
+		</div>
+
+		{#if game === 'pileup'}
+			<section>
+				<label class="line">
+					<span class="lbl">Pile-ups<small>Stack a draw card on a draw card</small></span>
+					<Switch bind:checked={pileUps} />
+				</label>
+				<label class="line">
+					<span class="lbl">
+						7 swaps, 0 passes<small>Trade hands with someone, or everyone</small>
+					</span>
+					<Switch bind:checked={sevenZero} />
+				</label>
+				<label class="line">
+					<span class="lbl">Spin: they pick<small>Whoever gets spun names the colour</small></span>
+					<Switch bind:checked={spinVictimPicks} />
+				</label>
 				<div class="line">
-					<span class="lbl">Small {small} · Big {big}</span>
+					<span class="lbl">Out at<small>Hold this many cards and you're out</small></span>
 					<div class="step">
 						<button
-							aria-label="Smaller blinds"
-							onclick={() => {
-								small = step(small, -5, 5, 50);
-								big = Math.max(big, small);
-							}}
+							aria-label="Fewer cards"
+							onclick={() => (outAt = step(outAt, -5, OUT_MIN, OUT_MAX))}
 						>
 							−
 						</button>
+						<span class="num">{outAt}</span>
 						<button
-							aria-label="Bigger blinds"
-							onclick={() => {
-								small = step(small, 5, 5, 50);
-								big = Math.max(small * 2, big);
-							}}
+							aria-label="More cards"
+							onclick={() => (outAt = step(outAt, 5, OUT_MIN, OUT_MAX))}
 						>
 							+
 						</button>
 					</div>
 				</div>
-			{/if}
-			<label class="line">
-				<span class="lbl">Lock the door<small>Only people already in can join</small></span>
-				<Switch bind:checked={locked} />
-			</label>
-		</section>
+				<label class="line">
+					<span class="lbl">Lock the door<small>Only people already in can join</small></span>
+					<Switch bind:checked={locked} />
+				</label>
+			</section>
+		{:else}
+			<section>
+				<div class="line">
+					<span class="lbl">Starting chips<small>What everyone sits down with</small></span>
+					<div class="step">
+						<button aria-label="Fewer chips" onclick={() => (start = stepStart(false))}>−</button>
+						<span class="num">{start}</span>
+						<button aria-label="More chips" onclick={() => (start = stepStart(true))}>+</button>
+					</div>
+				</div>
+				<div class="line">
+					<span class="lbl">Ante<small>Everyone puts this in each hand</small></span>
+					<div class="step">
+						<button aria-label="Lower ante" onclick={() => (ante = step(ante, -5, 0, 50))}>
+							−
+						</button>
+						<span class="num">{ante}</span>
+						<button aria-label="Raise ante" onclick={() => (ante = step(ante, 5, 0, 50))}>+</button>
+					</div>
+				</div>
+				<label class="line">
+					<span class="lbl">Blinds<small>Two players post a forced bet instead</small></span>
+					<Switch bind:checked={useBlinds} />
+				</label>
+				{#if useBlinds}
+					<div class="line">
+						<span class="lbl">Small {small} · Big {big}</span>
+						<div class="step">
+							<button
+								aria-label="Smaller blinds"
+								onclick={() => {
+									small = step(small, -5, 5, 50);
+									big = Math.max(big, small);
+								}}
+							>
+								−
+							</button>
+							<button
+								aria-label="Bigger blinds"
+								onclick={() => {
+									small = step(small, 5, 5, 50);
+									big = Math.max(small * 2, big);
+								}}
+							>
+								+
+							</button>
+						</div>
+					</div>
+				{/if}
+				<label class="line">
+					<span class="lbl">Lock the door<small>Only people already in can join</small></span>
+					<Switch bind:checked={locked} />
+				</label>
+			</section>
+		{/if}
 
-		{#if summary}
+		{#if summary.length}
 			<div class="summary">
-				{#each summary.lines as line, i (i)}<p>{line}</p>{/each}
+				{#each summary as line, i (i)}<p>{line}</p>{/each}
 			</div>
 		{/if}
 
@@ -155,6 +255,54 @@
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
+	}
+	.games {
+		display: flex;
+		gap: 10px;
+	}
+	.game {
+		flex: 1;
+		min-width: 0;
+		padding: 10px 12px 12px;
+		border-radius: 20px;
+		text-align: left;
+		color: #fff;
+		background: rgba(24, 8, 30, 0.88);
+		transition: box-shadow 0.2s;
+	}
+	.game.on {
+		box-shadow:
+			0 0 0 3px #ffcf4a,
+			0 0 18px rgba(255, 200, 60, 0.35);
+	}
+	.game b {
+		display: block;
+		font: clamp(16px, 4.6vw, 19px) var(--font-chunky);
+		letter-spacing: 0.6px;
+	}
+	.game small {
+		display: block;
+		font: 700 12px/1.2 var(--font-body);
+		color: rgba(246, 234, 210, 0.7);
+	}
+	.art {
+		display: flex;
+		justify-content: center;
+		align-items: flex-end;
+		height: 58px;
+		margin-bottom: 6px;
+	}
+	.tilt {
+		margin: 0 -7px;
+	}
+	.tilt.l {
+		rotate: -12deg;
+	}
+	.tilt.m {
+		translate: 0 -4px;
+	}
+	.tilt.r {
+		rotate: 10deg;
 	}
 	section {
 		padding: 6px 14px;

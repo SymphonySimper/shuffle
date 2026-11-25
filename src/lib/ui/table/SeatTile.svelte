@@ -31,6 +31,10 @@
 		ready = false,
 		move = null,
 		side = 1,
+		count = null,
+		out = false,
+		pickable = false,
+		outAt = 25,
 		onclick
 	}: {
 		x: number;
@@ -55,6 +59,13 @@
 		ready?: boolean;
 		move?: Move | null;
 		side?: -1 | 1;
+		/** Pile-Up: cards in hand, warming up as it nears `outAt` */
+		count?: number | null;
+		/** Pile-Up: knocked out of the round */
+		out?: boolean;
+		/** Pile-Up: tap to choose this player (who a 7 swaps hands with) */
+		pickable?: boolean;
+		outAt?: number;
 		onclick?: () => void;
 	} = $props();
 	const pop = (node: Element) =>
@@ -71,6 +82,8 @@
 	class:hopping={hop}
 	class:still={quality.low}
 	class:winner
+	class:knocked={out}
+	class:pickable
 	style:left="{x}px"
 	style:top="{y}px"
 	style:--lx="{lean?.x ?? 0}px"
@@ -84,6 +97,20 @@
 		<div class="tile">
 			<div class="frame"><Avatar {name} {userId} {photo} /></div>
 			{#if idle}<span class="zz">z z</span>{/if}
+			{#if out}
+				<span class="stamp" in:pop>OUT</span>
+			{:else if count !== null && count > 0}
+				{#if count === 1}<span class="last" in:pop>LAST CARD</span>{/if}
+				<span
+					class="count"
+					class:inner-left={side === 1}
+					class:warm={count >= outAt * 0.56}
+					class:hot={count >= outAt * 0.8}
+					aria-label="{count} cards"
+				>
+					{count}
+				</span>
+			{/if}
 			{#if ready}
 				<span class="voted" class:outer-left={side === -1} in:pop aria-label="ready">
 					<Icon name="check" size={13} stroke={4} />
@@ -295,6 +322,81 @@
 		left: -7px;
 	}
 
+	.knocked .frame {
+		filter: grayscale(1) brightness(0.6);
+	}
+	.knocked .plate {
+		opacity: 0.55;
+	}
+	.stamp {
+		position: absolute;
+		z-index: 3;
+		left: 50%;
+		top: 50%;
+		translate: -50% -50%;
+		rotate: -14deg;
+		padding: 3px 7px 2px;
+		border: 3px solid #ff5a6a;
+		border-radius: 9px;
+		color: #ff6b78;
+		background: rgba(40, 4, 14, 0.85);
+		font: 16px/1 var(--font-chunky);
+		letter-spacing: 1px;
+	}
+	.pickable .frame {
+		box-shadow:
+			0 0 0 3px #ffcf4a,
+			0 0 0 7px rgba(255, 207, 74, 0.28),
+			0 0 22px 8px rgba(255, 190, 60, 0.45);
+		animation: pulse 1.4s ease-in-out infinite;
+	}
+	.count {
+		position: absolute;
+		z-index: 2;
+		bottom: -8px;
+		right: -12px;
+		min-width: 26px;
+		height: 26px;
+		padding: 0 6px;
+		border-radius: 13px;
+		display: grid;
+		place-items: center;
+		font: 15px/1 var(--font-chunky);
+		color: #fff;
+		background: #2a1036;
+		box-shadow:
+			0 2px 0 rgba(0, 0, 0, 0.35),
+			0 0 0 2.5px rgba(20, 6, 26, 0.95);
+	}
+	.count.inner-left {
+		right: auto;
+		left: -12px;
+	}
+	.count.warm {
+		background: linear-gradient(#ffb43c, #e07a10);
+		color: #3a1d00;
+	}
+	.count.hot {
+		background: linear-gradient(#ff5a6a, #d0213a);
+		color: #fff;
+	}
+	.last {
+		position: absolute;
+		z-index: 3;
+		top: -13px;
+		left: 50%;
+		translate: -50% 0;
+		padding: 3px 6px 2px;
+		border-radius: 8px;
+		white-space: nowrap;
+		color: #3a1d00;
+		background: linear-gradient(#ffe066, #ffb21e);
+		box-shadow:
+			0 2px 0 #a8650a,
+			0 0 14px rgba(255, 200, 60, 0.65);
+		font: 10px/1 var(--font-chunky);
+		letter-spacing: 0.8px;
+	}
 	.zz {
 		position: absolute;
 		right: -10px;
