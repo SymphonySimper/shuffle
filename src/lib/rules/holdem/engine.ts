@@ -9,8 +9,7 @@ import {
 	SMALLEST,
 	sub,
 	takeFrom,
-	valueOf,
-	type Chips
+	valueOf
 } from '../chips';
 import { bestHand, compareScores, type HandValue } from '../evaluator';
 import {
@@ -186,10 +185,9 @@ function commit(
 	amount: number,
 	reason: 'ante' | 'blind' | 'bet',
 	events: GameEvent[],
-	tossed?: Chips,
 	countsTowardBet = true
 ): boolean {
-	const payment = pay(p.stack, amount, tossed);
+	const payment = pay(p.stack, amount);
 	if (!payment) return false;
 	const over = valueOf(payment.change);
 	const inPot = over > 0 ? choosePayment(s.pot, over) : null;
@@ -280,7 +278,7 @@ export function startHand(state: HoldemState, deck: Card[], now: number): Result
 	if (ante > 0)
 		for (const p of order) {
 			const amt = Math.min(ante, valueOf(p.stack));
-			commit(s, p, amt, 'ante', events, undefined, false);
+			commit(s, p, amt, 'ante', events, false);
 		}
 
 	s.phase = 'preflop';
@@ -387,10 +385,9 @@ export function act(
 	const events: GameEvent[] = [];
 	const stack = legal.stack;
 
-	const putIn = (to: number, kind: string, tossed?: Chips): Result<HoldemState> | null => {
+	const putIn = (to: number, kind: string): Result<HoldemState> | null => {
 		const amount = to - p.streetBet;
-		if (tossed && valueOf(tossed) < amount) return fail('CHIPS_MISMATCH');
-		if (!commit(s, p, amount, 'bet', events, tossed)) return fail('CHIPS_MISMATCH');
+		if (!commit(s, p, amount, 'bet', events)) return fail('INSUFFICIENT_CHIPS');
 		const raisedBy = p.streetBet - s.currentBet;
 		if (raisedBy > 0) {
 			const full = raisedBy >= s.minRaise;
@@ -424,26 +421,26 @@ export function act(
 			break;
 		case 'call':
 			if (legal.toCall === 0) return fail('ILLEGAL_ACTION');
-			err = putIn(p.streetBet + legal.toCall, 'call', intent.chips);
+			err = putIn(p.streetBet + legal.toCall, 'call');
 			break;
 		case 'bet':
 			if (!legal.canBet) return fail('ILLEGAL_ACTION');
 			if (!isValidAmount(intent.amount) || intent.amount > stack) return fail('INSUFFICIENT_CHIPS');
 			if (intent.amount < legal.minTo) return fail('BELOW_MIN_BET');
-			err = putIn(intent.amount, 'bet', intent.chips);
+			err = putIn(intent.amount, 'bet');
 			break;
 		case 'raise':
 			if (!legal.canRaise) return fail('ILLEGAL_ACTION');
 			if (!isValidAmount(intent.to) || intent.to > legal.maxTo) return fail('INSUFFICIENT_CHIPS');
 			if (intent.to < legal.minTo) return fail('BELOW_MIN_RAISE');
-			err = putIn(intent.to, 'raise', intent.chips);
+			err = putIn(intent.to, 'raise');
 			break;
 		case 'allIn': {
 			const to = legal.maxTo;
 			if (to > s.currentBet && s.currentBet > 0 && !p.canRaise) {
 				return fail('ILLEGAL_ACTION');
 			}
-			err = putIn(to, 'allIn', clone(p.stack));
+			err = putIn(to, 'allIn');
 			break;
 		}
 	}

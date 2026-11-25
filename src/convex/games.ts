@@ -4,7 +4,6 @@ import { internalMutation } from './_generated/server';
 import { act as applyIntent, everyoneSkipped } from '../lib/rules/holdem/engine';
 import { IDLE_END_MS, nextHandDelay } from '../lib/rules/holdem/settings';
 import type { HoldemState, Intent } from '../lib/rules/holdem/types';
-import { vChips } from './schema';
 import { userMutation, userQuery } from './model/fn';
 import { finishGame, loadGame, must, tryNextHand, writeGame } from './model/game';
 import { checkBuild, fail, getMember, getRoom, requireMember } from './model/util';
@@ -12,9 +11,9 @@ import { checkBuild, fail, getMember, getRoom, requireMember } from './model/uti
 const vIntent = v.union(
 	v.object({ kind: v.literal('fold') }),
 	v.object({ kind: v.literal('check') }),
-	v.object({ kind: v.literal('call'), chips: v.optional(vChips) }),
-	v.object({ kind: v.literal('bet'), amount: v.number(), chips: v.optional(vChips) }),
-	v.object({ kind: v.literal('raise'), to: v.number(), chips: v.optional(vChips) }),
+	v.object({ kind: v.literal('call') }),
+	v.object({ kind: v.literal('bet'), amount: v.number() }),
+	v.object({ kind: v.literal('raise'), to: v.number() }),
 	v.object({ kind: v.literal('allIn') }),
 	v.object({ kind: v.literal('borrow'), amount: v.number() }),
 	v.object({ kind: v.literal('sitOut') }),

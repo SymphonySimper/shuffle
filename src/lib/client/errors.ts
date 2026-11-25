@@ -16,7 +16,6 @@ const MESSAGES: Record<string, string> = {
 	BELOW_MIN_BET: 'That bet is too small.',
 	BELOW_MIN_RAISE: 'That raise is too small.',
 	INSUFFICIENT_CHIPS: "You don't have that many chips.",
-	CHIPS_MISMATCH: "Those chips don't cover it.",
 	LOAN_NOT_ALLOWED: 'Loans only between hands, when you are broke.',
 	LOAN_OVER_CAP: `${DEALER_NAME} will not lend you that much.`,
 	VOTE_ACTIVE: 'A vote is already running.',

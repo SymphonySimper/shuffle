@@ -231,8 +231,9 @@ deck as an input; tests pass fixed decks.
 
 ### Poker rules (v1)
 
-*   **Chips**: denominations fixed at 5, 10, 25 and 50. Starting counts are a
-    room setting (default 4 of each = 360). Amounts are whole chips; every
+*   **Chips**: denominations fixed at 5, 10, 25 and 50. The host picks only the
+    starting amount (50 to 2000, default 360); everyone gets an even mix of
+    every chip for it (360 is 4 of each). Amounts are whole chips; every
     amount is a multiple of 5.
 *   **Forced bets**: ante 5 from every dealt player by default (room setting,
     0 to 50). Blinds optional (default 5 and 10 when on); the ante is taken
@@ -257,9 +258,9 @@ deck as an input; tests pass fixed decks.
 *   **Bet sheet**: the dock is one row (your stack above your avatar, Call or
     Check, Bet or Raise, emotes). Bet, Raise or Borrow opens a sheet whose felt
     shows the amount as a dropped pile of chips. It opens empty; presets rebuild the pile,
-    chip buttons add to it, tapping a chip takes it off. The bet sends those
-    chips when they pay it exactly, otherwise the chip bank picks. The server
-    re-checks everything.
+    chip buttons add to it, tapping a chip takes it off. The pile only sizes the
+    amount: any chip can be tapped whatever your stack holds, the bet sends
+    just the amount, and the chip bank picks the chips and makes change.
 *   **Next hand** starts automatically 6 seconds after a hand ends (12 after a
     showdown, so everyone can read the hands) if at least 2 active players
     have chips; that pause is also the borrowing window. After a showdown a

@@ -65,9 +65,9 @@ export interface HoldemState {
 export type Intent =
 	| { kind: 'fold' }
 	| { kind: 'check' }
-	| { kind: 'call'; chips?: Chips }
-	| { kind: 'bet'; amount: number; chips?: Chips }
-	| { kind: 'raise'; to: number; chips?: Chips }
+	| { kind: 'call' }
+	| { kind: 'bet'; amount: number }
+	| { kind: 'raise'; to: number }
 	| { kind: 'allIn' }
 	| { kind: 'borrow'; amount: number }
 	| { kind: 'sitOut' }

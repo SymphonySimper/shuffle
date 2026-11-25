@@ -18,7 +18,13 @@ import {
 	sitDown,
 	startHand
 } from './engine';
-import { DEFAULT_SETTINGS } from './settings';
+import {
+	DEFAULT_SETTINGS,
+	START_MAX,
+	START_MIN,
+	startingChipsFor,
+	validateSettings
+} from './settings';
 import type { HoldemState, Intent, Settings } from './types';
 import { publicView, seatView } from './views';
 
@@ -121,8 +127,9 @@ describe('a hand with antes only', () => {
 	it('makes change out of the pot, keeping the thrown chip in it', () => {
 		let s = game(3);
 		s = ok(startHand(s, deriveDeck('c'.repeat(64), 1, 1), T));
-		s = play(s, s.toAct!, { kind: 'bet', amount: 5, chips: [1, 0, 0, 0] });
-		const r = act(s, s.toAct!, { kind: 'call', chips: [0, 1, 0, 0] }, T);
+		s = play(s, s.toAct!, { kind: 'bet', amount: 5 });
+		s.players.find((p) => p.userId === s.toAct)!.stack = [0, 3, 5, 4];
+		const r = act(s, s.toAct!, { kind: 'call' }, T);
 		expect(r.ok).toBe(true);
 		if (!r.ok) return;
 		expect(r.value.pot).toEqual([3, 1, 0, 0]);
@@ -132,23 +139,20 @@ describe('a hand with antes only', () => {
 		});
 	});
 
-	it('pays with tossed chips and returns change', () => {
+	it('overpays with the chips it has and gets change from the dealer', () => {
 		let s = game(2);
 		s = ok(startHand(s, deriveDeck('c'.repeat(64), 1, 1), T));
 		const first = s.toAct!;
 		s = play(s, first, { kind: 'bet', amount: 15 });
 		const other = s.toAct!;
-		const r = act(s, other, { kind: 'call', chips: [0, 0, 0, 1] }, T);
+		s.players.find((p) => p.userId === other)!.stack = [1, 0, 0, 7];
+		const r = act(s, other, { kind: 'call' }, T);
 		expect(r.ok).toBe(true);
 		if (!r.ok) return;
 		expect(r.events).toContainEqual(
-			expect.objectContaining({ t: 'chips', reason: 'change', to: other })
+			expect.objectContaining({ t: 'chips', reason: 'change', from: 'dealer', to: other })
 		);
 		expect(conservationGap(r.value)).toBe(0);
-		expect(act(s, other, { kind: 'call', chips: [1, 0, 0, 0] }, T)).toEqual({
-			ok: false,
-			code: 'CHIPS_MISMATCH'
-		});
 	});
 });
 
@@ -479,5 +483,16 @@ describe('property: random play', () => {
 			),
 			{ numRuns: 150 }
 		);
+	});
+});
+
+describe('starting chips', () => {
+	it('mixes every chip for any amount the host can pick', () => {
+		expect(startingChipsFor(360)).toEqual(DEFAULT_SETTINGS.startingChips);
+		for (let amount = START_MIN; amount <= START_MAX; amount += 50) {
+			const chips = startingChipsFor(amount);
+			expect(valueOf(chips)).toBe(amount);
+			expect(validateSettings({ ...DEFAULT_SETTINGS, startingChips: chips })).toBeNull();
+		}
 	});
 });

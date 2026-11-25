@@ -28,6 +28,9 @@ export {
 	nextHandDelay,
 	loanCap,
 	minBet,
+	START_MAX,
+	START_MIN,
+	startingChipsFor,
 	startingStack,
 	validateSettings
 } from './holdem/settings';

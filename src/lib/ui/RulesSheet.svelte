@@ -1,5 +1,6 @@
 <script lang="ts">
 	import {
+		DEALER_NAME,
 		IDLE_END_MS,
 		INTEREST_PERCENT,
 		loanCap,
@@ -92,7 +93,8 @@
 					<div><span class="pill raise">RAISE</span>bet more</div>
 				</div>
 				<p>
-					Hold your cards to peek. Tap or flick chips to throw them; overpay and you get change.
+					Hold your cards to peek; flick them away to fold. Bet or Raise opens the bet sheet: pick
+					an amount or tap chips, and {DEALER_NAME} makes change.
 				</p>
 			</section>
 

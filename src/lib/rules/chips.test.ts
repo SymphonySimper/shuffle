@@ -5,13 +5,14 @@ import {
 	choosePayment,
 	countOf,
 	fromAmount,
-	isSubset,
 	pay,
 	sub,
 	takeFrom,
 	valueOf,
 	type Chips
 } from './chips';
+
+const isSubset = (part: Chips, of: Chips) => part.every((n, i) => n >= 0 && n <= of[i]!);
 
 const chips = fc.tuple(
 	fc.integer({ min: 0, max: 12 }),
@@ -46,11 +47,6 @@ describe('chip bank', () => {
 		expect(valueOf(r.change)).toBe(35);
 		expect(valueOf(r.received)).toBe(15);
 		expect(valueOf(r.stackAfter)).toBe(35);
-	});
-
-	it('pay rejects tossed chips not in the stack or worth too little', () => {
-		expect(pay([1, 0, 0, 0], 5, [0, 1, 0, 0])).toBeNull();
-		expect(pay([2, 0, 0, 0], 10, [1, 0, 0, 0])).toBeNull();
 	});
 
 	it('property: paying conserves value and never exceeds the stack', () => {

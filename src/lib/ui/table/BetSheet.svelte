@@ -2,15 +2,15 @@
 	The bet sheet: every bet, raise and loan is sized here. The amount sits on a
 	patch of felt as the chips you'd push (or that Telly spots you), dropped the
 	way a hand drops them. It opens empty; presets or chip taps build the pile,
-	and sending a bet throws those chips onto the table.
+	and sending a bet throws those chips onto the table. The pile only sizes the
+	amount: any chip can be tapped, and the server picks which chips leave your
+	stack (and makes change when it has to).
 -->
 <script lang="ts">
 	import {
 		DEALER_NAME,
 		DENOMS,
 		INTEREST_PERCENT,
-		valueOf,
-		type Chips,
 		type Intent,
 		type LegalActions,
 		type PublicPlayer,
@@ -65,37 +65,14 @@
 				].map((p) => ({ ...p, to: Math.min(p.to, legal!.maxTo) }))
 	);
 
-	function fromStack(amount: number): number[] | null {
-		const left = [...me.stack];
-		const out: number[] = [];
-		for (let i = DENOMS.length - 1; i >= 0; i--)
-			while (amount >= DENOMS[i]! && left[i]! > 0) {
-				out.push(DENOMS[i]!);
-				left[i]!--;
-				amount -= DENOMS[i]!;
-			}
-		return amount === 0 ? out : null;
-	}
-
 	let pile = $state<{ id: number; d: number }[]>([]);
-	let own = $state(true);
 	let nextId = 0;
 	const lay = (ds: number[]) => ds.map((d) => ({ id: nextId++, d }));
-	function setTo(to: number) {
-		const need = to - base;
-		const chips = loan ? null : fromStack(need);
-		own = !!chips;
-		pile = lay(chips ?? looksLike(need));
-	}
+	const setTo = (to: number) => (pile = lay(looksLike(to - base)));
 
 	const added = $derived(pile.reduce((s, c) => s + c.d, 0));
 	const to = $derived(base + added);
 	const allIn = $derived(!loan && added >= cap);
-	const left = $derived(
-		loan
-			? DENOMS.map(() => null)
-			: DENOMS.map((d, i) => Math.max(0, me.stack[i]! - pile.filter((c) => c.d === d).length))
-	);
 	const ok = $derived(loan ? added > 0 : allIn || (added > 0 && to >= legal!.minTo));
 	const what = $derived(loan ? 'Borrow' : allIn ? 'All in' : legal!.canBet ? 'Bet' : 'Raise to');
 	const label = $derived.by(() => {
@@ -166,16 +143,8 @@
 			d: Number(c.dataset.d),
 			from: c.getBoundingClientRect()
 		}));
-		const chips = own
-			? (DENOMS.map((d) => pile.filter((c) => c.d === d).length) as unknown as Chips)
-			: undefined;
-		const paid = chips && valueOf(chips) === added ? chips : undefined;
 		onsend(
-			allIn
-				? { kind: 'allIn' }
-				: l.canBet
-					? { kind: 'bet', amount: to, chips: paid }
-					: { kind: 'raise', to, chips: paid },
+			allIn ? { kind: 'allIn' } : l.canBet ? { kind: 'bet', amount: to } : { kind: 'raise', to },
 			thrown
 		);
 	}
@@ -234,14 +203,14 @@
 	</div>
 
 	<div class="adds">
-		{#each DENOMS as d, i (d)}
+		{#each DENOMS as d (d)}
 			<button
 				class="add"
 				aria-label="Add a {d}"
-				disabled={busy || left[i] === 0 || added + d > cap}
+				disabled={busy || added + d > cap}
 				onclick={() => add(d)}
 			>
-				<TrayChip {d} size={44} count={left[i]} />
+				<TrayChip {d} size={44} />
 			</button>
 		{/each}
 		<button class="clear" disabled={busy || !added} onclick={() => (pile = [])}> CLEAR </button>

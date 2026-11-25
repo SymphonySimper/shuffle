@@ -5,17 +5,17 @@
 	import { call } from '#lib/client/call.svelte.ts';
 	import {
 		DEFAULT_SETTINGS,
-		DENOMS,
 		rulesSummary,
+		START_MAX,
+		START_MIN,
+		startingChipsFor,
 		startingStack,
 		validateSettings,
-		type Chips,
 		type Settings
 	} from '#lib/rules/client.ts';
-	import TrayChip from '#lib/ui/kit/TrayChip.svelte';
 	import SwitchTable from '#lib/ui/SwitchTable.svelte';
 
-	let counts = $state<Chips>([...DEFAULT_SETTINGS.startingChips] as Chips);
+	let start = $state(startingStack(DEFAULT_SETTINGS));
 	let ante = $state(DEFAULT_SETTINGS.ante);
 	let useBlinds = $state(false);
 	let small = $state(5);
@@ -24,7 +24,7 @@
 	let busy = $state(false);
 
 	const settings: Settings = $derived({
-		startingChips: [...counts] as Chips,
+		startingChips: startingChipsFor(start),
 		ante,
 		blinds: useBlinds ? { small, big } : null
 	});
@@ -55,6 +55,12 @@
 
 	const step = (n: number, d: number, min: number, max: number) =>
 		Math.min(max, Math.max(min, n + d));
+	/** Starting chips move in 50s, landing on round amounts. */
+	const stepStart = (up: boolean) =>
+		Math.min(
+			START_MAX,
+			Math.max(START_MIN, up ? Math.floor(start / 50) * 50 + 50 : Math.ceil(start / 50) * 50 - 50)
+		);
 </script>
 
 <main class="lounge min-h-dvh">
@@ -62,30 +68,14 @@
 		<TopBar title="NEW TABLE" />
 
 		<section>
-			<div class="head">
-				<h2>Starting chips</h2>
-				<b>{startingStack(settings)} each</b>
-			</div>
-			{#each DENOMS as d, i (d)}
-				<div class="line">
-					<TrayChip {d} size={40} />
-					<span class="x">× {counts[i]}</span>
-					<div class="step">
-						<button
-							aria-label="Fewer {d}s"
-							onclick={() => (counts[i] = step(counts[i]!, -1, 0, 40))}
-						>
-							−
-						</button>
-						<button aria-label="More {d}s" onclick={() => (counts[i] = step(counts[i]!, 1, 0, 40))}>
-							+
-						</button>
-					</div>
+			<div class="line">
+				<span class="lbl">Starting chips<small>What everyone sits down with</small></span>
+				<div class="step">
+					<button aria-label="Fewer chips" onclick={() => (start = stepStart(false))}>−</button>
+					<span class="num">{start}</span>
+					<button aria-label="More chips" onclick={() => (start = stepStart(true))}>+</button>
 				</div>
-			{/each}
-		</section>
-
-		<section>
+			</div>
 			<div class="line">
 				<span class="lbl">Ante<small>Everyone puts this in each hand</small></span>
 				<div class="step">
@@ -169,34 +159,11 @@
 		border-radius: 20px;
 		background: rgba(24, 8, 30, 0.88);
 	}
-	.head {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		padding: 8px 0 4px;
-	}
-	h2 {
-		margin: 0;
-		font: 18px var(--font-chunky);
-		color: #fff;
-	}
-	.head b {
-		font: 18px var(--font-chunky);
-		color: #ffcf4a;
-	}
 	.line {
 		display: flex;
 		align-items: center;
 		gap: 12px;
 		padding: 10px 0;
-	}
-	.head + .line,
-	section > .line:first-child {
-		border-top: 0;
-	}
-	.x {
-		font: 22px var(--font-chunky);
-		color: #fff;
 	}
 	.lbl {
 		flex: 1;
@@ -226,7 +193,7 @@
 		transform: scale(0.92);
 	}
 	.num {
-		min-width: 30px;
+		min-width: 56px;
 		text-align: center;
 		font: 22px var(--font-chunky);
 		color: #ffcf4a;

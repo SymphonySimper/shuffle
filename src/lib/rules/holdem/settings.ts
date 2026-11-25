@@ -1,4 +1,12 @@
-import { DEFAULT_STARTING_CHIPS, isValidAmount, valueOf, type Chips } from '../chips';
+import {
+	add,
+	DEFAULT_STARTING_CHIPS,
+	DENOMS,
+	fromAmount,
+	isValidAmount,
+	valueOf,
+	type Chips
+} from '../chips';
 import type { Settings } from './types';
 
 export const DEALER_NAME = 'Telly';
@@ -18,6 +26,17 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 export const startingStack = (s: Settings): number => valueOf(s.startingChips);
+
+/** The host picks only how much everyone starts with. */
+export const START_MIN = 50;
+export const START_MAX = 2000;
+
+/** An even mix of every chip for a starting amount, topped up with the fewest chips. */
+export function startingChipsFor(amount: number): Chips {
+	const set = DENOMS.reduce((a, d) => a + d, 0);
+	const each = Math.floor(amount / set);
+	return add(DENOMS.map(() => each) as Chips, fromAmount(amount - each * set));
+}
 export const minBet = (s: Settings): number => (s.blinds ? s.blinds.big : 5);
 export const loanCap = (s: Settings): number => startingStack(s);
 

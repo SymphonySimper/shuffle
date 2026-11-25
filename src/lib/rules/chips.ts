@@ -13,8 +13,6 @@ export function sub(a: Chips, b: Chips): Chips {
 	return out;
 }
 
-export const isSubset = (part: Chips, of: Chips): boolean =>
-	part.every((n, i) => n >= 0 && n <= of[i]!);
 export const isValidAmount = (amount: number): boolean =>
 	Number.isInteger(amount) && amount >= 0 && amount % SMALLEST === 0;
 
@@ -63,10 +61,10 @@ export interface Payment {
 	received: Chips;
 }
 
-export function pay(stack: Chips, amount: number, tossed?: Chips): Payment | null {
+export function pay(stack: Chips, amount: number): Payment | null {
 	if (!isValidAmount(amount)) return null;
-	const chosen = tossed ?? choosePayment(stack, amount);
-	if (!chosen || !isSubset(chosen, stack) || valueOf(chosen) < amount) return null;
+	const chosen = choosePayment(stack, amount);
+	if (!chosen) return null;
 	const over = valueOf(chosen) - amount;
 	const change = fromAmount(over);
 	const stackAfter = add(sub(stack, chosen), change);
