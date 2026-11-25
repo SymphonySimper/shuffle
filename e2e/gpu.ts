@@ -1,0 +1,203 @@
+/**
+ * How hard each screen is on a phone's GPU.
+ *
+ * Headless (default): counts the composited layers on each page and fails
+ * when one has more than LAYERS (default 120). Every layer is a texture the
+ * compositor sorts and draws again on every frame anything moves; a pile of
+ * chips built from 3D slices once made 815 of them, which held a 2022 phone
+ * (Moto G52, Adreno 610) to 10 fps. Prints what makes the layers, by class.
+ *
+ * PHONE=1: the same pages on an Android phone attached over adb (`adb
+ * devices`; Chrome, or PHONE_BROWSER=com.brave.browser), measuring real frame
+ * rates while each page plays for SECONDS (default 5). Fails when a page's
+ * median frame is slower than 20 ms. Keep the phone unlocked; its screen
+ * timeout is raised for the run and put back.
+ */
+import { execFileSync } from 'node:child_process';
+import { chromium, type CDPSession, type Page } from 'playwright-core';
+import { open, track } from './settle.ts';
+
+const BASE = process.env.BASE_URL ?? 'http://localhost:5173';
+const PAGES = (
+	process.env.PAGES ??
+	[
+		'/',
+		'/dev/loading',
+		'/dev/results',
+		'/dev/table?n=2&at=preflop',
+		'/dev/table?n=6&at=flop&bets',
+		'/dev/table?n=6&live&pace=900',
+		'/dev/table?n=6&allin=2',
+		'/dev/table?n=8&at=river&spec',
+		'/dev/table?n=8&at=show',
+		'/dev/table?n=4&at=show&spec&ready=2',
+		'/dev/table?n=4&offer=you'
+	].join(',')
+).split(',');
+const LAYERS = Number(process.env.LAYERS ?? 120);
+const SECONDS = Number(process.env.SECONDS ?? 5);
+const SLOW_MS = 20;
+const problems: string[] = [];
+
+/** Composited layers on the page now, grouped by the element that makes them. */
+async function layers(page: Page, cdp: CDPSession) {
+	let list: { backendNodeId?: number }[] = [];
+	cdp.on('LayerTree.layerTreeDidChange', (e) => (list = e.layers ?? list));
+	// The tree is only sent when it changes: nudge it, then listen.
+	await page.evaluate(() => {
+		const d = document.createElement('div');
+		d.style.cssText = 'position:fixed;width:1px;height:1px;will-change:transform';
+		document.body.append(d);
+		requestAnimationFrame(() => requestAnimationFrame(() => d.remove()));
+	});
+	await cdp.send('LayerTree.enable');
+	for (let i = 0; i < 60 && !list.length; i++) await page.waitForTimeout(50);
+	await page.waitForTimeout(300);
+	await cdp.send('LayerTree.disable');
+	await cdp.send('DOM.getDocument', { depth: -1 });
+	const by = new Map<string, number>();
+	for (const l of list) {
+		let name = '(page)';
+		if (l.backendNodeId)
+			try {
+				const { node } = await cdp.send('DOM.describeNode', { backendNodeId: l.backendNodeId });
+				const a = node.attributes ?? [];
+				const cls = a[a.indexOf('class') + 1] ?? '';
+				const own = cls.split(' ').filter((c) => c && !c.startsWith('svelte-'));
+				name = node.localName + (a.includes('class') && own.length ? '.' + own.join('.') : '');
+			} catch {
+				name = '(gone)';
+			}
+		by.set(name, (by.get(name) ?? 0) + 1);
+	}
+	const top = [...by].sort((a, b) => b[1] - a[1]).slice(0, 4);
+	return { count: list.length, top: top.map(([k, n]) => `${n} ${k}`).join(', ') };
+}
+
+/** Frame times while a page runs for `ms`; an expression for the page to evaluate. */
+const frames = (ms: number) => `new Promise((done) => {
+	const s = [];
+	let last = performance.now();
+	const end = last + ${ms};
+	const tick = (now) => {
+		s.push(now - last);
+		last = now;
+		if (now < end) return requestAnimationFrame(tick);
+		const a = s.sort((x, y) => x - y);
+		const q = (p) => Math.round(a[Math.floor(a.length * p)]);
+		done({ fps: Math.round(s.length / ${ms / 1000}), p50: q(0.5), p95: q(0.95) });
+	};
+	requestAnimationFrame(tick);
+})`;
+
+/**
+ * A bare DevTools connection to a tab. Playwright is not used on the phone:
+ * attached, it slows the phone's own drawing (16 fps where the page runs at 60).
+ */
+async function devtools(ws: string) {
+	const socket = new WebSocket(ws);
+	await new Promise((ok, fail) => {
+		socket.onopen = ok;
+		socket.onerror = fail;
+	});
+	let id = 0;
+	const waiting = new Map<number, (r: { result?: { result?: { value?: unknown } } }) => void>();
+	socket.onmessage = (m) => {
+		const d = JSON.parse(String(m.data));
+		waiting.get(d.id)?.(d);
+		waiting.delete(d.id);
+	};
+	const send = (method: string, params = {}) =>
+		new Promise<{ result?: { result?: { value?: unknown } } }>((ok) => {
+			waiting.set(++id, ok);
+			socket.send(JSON.stringify({ id, method, params }));
+		});
+	return {
+		go: (url: string) => send('Page.navigate', { url }),
+		run: async <T>(expression: string) =>
+			(await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }))
+				.result?.result?.value as T,
+		close: () => socket.close()
+	};
+}
+
+async function headless() {
+	const executablePath = process.env.CHROMIUM ?? 'chromium';
+	const browser = await chromium.launch({ executablePath, headless: true });
+	const ctx = await browser.newContext({
+		viewport: { width: 390, height: 844 },
+		deviceScaleFactor: 3,
+		isMobile: true,
+		hasTouch: true
+	});
+	const page = await ctx.newPage();
+	track(page);
+	const cdp = await ctx.newCDPSession(page);
+	await cdp.send('DOM.enable');
+	try {
+		for (const path of PAGES) {
+			await open(page, BASE + path);
+			await page.waitForTimeout(2500);
+			const { count, top } = await layers(page, cdp);
+			console.log(
+				`${count > LAYERS ? '✗' : '•'} ${String(count).padStart(4)} layers  ${path}  (${top})`
+			);
+			if (count > LAYERS) problems.push(`${path}: ${count} layers (budget ${LAYERS}): ${top}`);
+		}
+	} finally {
+		await browser.close();
+	}
+}
+
+async function phone() {
+	const adb = (...args: string[]) => execFileSync('adb', args, { encoding: 'utf8' }).trim();
+	const pkg = process.env.PHONE_BROWSER ?? 'com.android.chrome';
+	const port = new URL(BASE).port || '80';
+	const timeout = adb('shell', 'settings', 'get', 'system', 'screen_off_timeout');
+	for (const p of [port, '3210', '3211']) adb('reverse', `tcp:${p}`, `tcp:${p}`);
+	adb('shell', 'settings', 'put', 'system', 'screen_off_timeout', '600000');
+	adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
+	adb('shell', `am start -a android.intent.action.VIEW -d '${BASE}/' -p ${pkg}`);
+	await new Promise((r) => setTimeout(r, 4000));
+	adb('forward', 'tcp:9333', 'localabstract:chrome_devtools_remote');
+	const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+	try {
+		const tabs: { type: string; url: string; webSocketDebuggerUrl: string }[] = await (
+			await fetch('http://localhost:9333/json/list')
+		).json();
+		const tab = tabs.find((t) => t.type === 'page' && t.url.startsWith(BASE));
+		if (!tab) throw new Error(`no ${BASE} tab in ${pkg}`);
+		const page = await devtools(tab.webSocketDebuggerUrl);
+		console.log(`${adb('shell', 'getprop', 'ro.product.model')}, ${pkg}`);
+		for (const path of PAGES) {
+			await page.go(BASE + path);
+			for (let i = 0; i < 100; i++) {
+				await sleep(100);
+				if (await page.run<boolean>(`!!document.querySelector('main, .wrap')`)) break;
+			}
+			await sleep(2500);
+			const f = await page.run<{ fps: number; p50: number; p95: number }>(frames(SECONDS * 1000));
+			const slow = f.p50 > SLOW_MS;
+			console.log(
+				`${slow ? '✗' : '•'} ${String(f.fps).padStart(3)} fps  median ${f.p50} ms, p95 ${f.p95} ms  ${path}`
+			);
+			if (slow) problems.push(`${path}: ${f.fps} fps, median frame ${f.p50} ms`);
+		}
+		page.close();
+	} finally {
+		adb('shell', 'settings', 'put', 'system', 'screen_off_timeout', timeout);
+		adb('forward', '--remove', 'tcp:9333');
+		adb('reverse', '--remove-all');
+	}
+}
+
+await (process.env.PHONE ? phone() : headless());
+if (problems.length) {
+	console.error(
+		`✗ ${problems.length} page(s) too heavy for a phone's GPU:\n${problems.join('\n')}`
+	);
+	process.exit(1);
+}
+console.log(
+	process.env.PHONE ? '✓ every page keeps up on the phone' : `✓ every page under ${LAYERS} layers`
+);

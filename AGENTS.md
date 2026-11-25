@@ -18,6 +18,8 @@ for how the game, the dealer and the backend are meant to work.
   (each file's top comment lists its options).
 - Table, rules or backend change: `just games` plays real 2, 4 and 6 player
   games on mixed devices and checks every screen after every move.
+- Anything drawn on the table or animated: `just gpu` (see "Smooth on old
+  phones").
 
 ## Boundaries (`tests/boundaries.test.ts`)
 
@@ -36,6 +38,33 @@ overflow.
 Every device gets the same layout: no sideways or tablet variants. A screen
 smaller than `MIN_SCREEN` (`table/screen.ts`, about a phone held sideways)
 gets the "Not enough room" notice from the root layout instead.
+
+## Smooth on old phones
+
+The bar is 60 fps on a 2022 budget phone (a Moto G52, Adreno 610 GPU). What
+drops frames there is the GPU, not JavaScript, and it is the same in every
+Chromium browser (Chrome, Brave, ...): compare on one device before blaming
+a browser.
+
+- **No 3D parts.** Inside the tilted table (`preserve-3d`) every element
+  with a 3D transform is its own layer, depth-sorted and redrawn on every
+  frame anything moves, and something always moves (Telly floats). Chips
+  built from 3D slices made 815 layers and held the table to 10 fps. Draw
+  what sits on the table as one flat picture standing upright: `ChipPile`
+  asks `upright()` (`table/geometry.ts`) where the camera sees each point,
+  perspective included. Inside a flat picture detail is free (gradients,
+  masks, SVG): it is drawn once and reused. `tests/design.test.ts` keeps
+  `preserve-3d` to `Felt`, `ChipPile` and `MyCards`.
+- **Give a flat picture a box round all of it.** When it has a 3D transform,
+  headless Chromium clips it to its own box (a 0x0 box drew chips as lines).
+- **Measure.** `just gpu` counts the layers on each screen (needs
+  `just dev-local`; fails over 120, prints what makes them). With an Android
+  phone on adb (`adb devices`, unlocked), `PHONE=1 just gpu` measures real
+  frame rates (`PHONE_BROWSER=com.brave.browser` for Brave). Measure play on
+  the production build (`pnpm build`, `pnpm exec vite preview`, then
+  `PHONE=1 just gpu http://localhost:4173`): the dev build drops frames of
+  its own. Never drive the phone through Playwright to measure: attached, it
+  slows the phone's drawing (16 fps where the page runs at 60).
 
 ## The look (`tests/design.test.ts`)
 

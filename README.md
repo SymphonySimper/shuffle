@@ -34,6 +34,7 @@ just dev-local    # Vite + a local Convex backend, no account needed; dev sign-i
 just e2e          # headless Chromium smoke test (needs `just dev-local` running)
 just sizes        # screenshot the dev pages at every size in e2e/devices.ts
 just games        # play 2, 4 and 6 player games on mixed devices, checking every screen
+just gpu          # composited layers per screen; PHONE=1 measures fps on an adb-attached phone
 just test         # rules and backend tests (property tests play a quick sample)
 just test-deep    # the same with the full property-test counts (DEEP=1)
 just check        # type check

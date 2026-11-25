@@ -19,16 +19,49 @@ export const TABLE_SCALE = 0.8;
 export const TABLE_CENTRE: Pt = [ORIGIN_X, TABLE_TOP];
 const RAIL = 24;
 
-export function project(u: number, v: number): [number, number, number] {
+/** Where a point on the felt (`h` above it) lands on the stage, and its perspective scale. */
+export function project(u: number, v: number, h = 0): [number, number, number] {
 	const dx = u - TW / 2;
 	const dy = v - TH / 2;
-	const y = dy * Math.cos(ANG);
-	const z = dy * Math.sin(ANG);
+	const y = dy * Math.cos(ANG) - h * Math.sin(ANG);
+	const z = dy * Math.sin(ANG) + h * Math.cos(ANG);
 	const k = PERSPECTIVE / (PERSPECTIVE - z);
 	const x0 = ORIGIN_X + dx * k;
 	const y0 = ORIGIN_Y + (TABLE_TOP + y - ORIGIN_Y) * k;
 	const [cx, cy] = TABLE_CENTRE;
 	return [cx + (x0 - cx) * TABLE_SCALE, cy + (y0 - cy) * TABLE_SCALE, k * TABLE_SCALE];
+}
+
+/**
+ * How the camera sees a small thing on the felt at (`u`, `v`), for drawing it
+ * as one flat picture that stands upright `front` in front of it, facing you
+ * (a 3D layer per part is far too slow on phones: see `ChipPile`). `at` gives
+ * where a point (`x`, `y` across the felt from (u, v), `h` up) lands in the
+ * picture; `m` is the 2D matrix that turns a flat circle there into the ellipse
+ * the camera sees; `eye` is the way to the camera across the felt, so the
+ * side of something round that faces you is known. Units are the thing's own
+ * at `size`.
+ */
+export function upright(u: number, v: number, front: number, size: number) {
+	const [px, py, pk] = project(u, v + front * size);
+	const k = pk * size;
+	const at = (x: number, y: number, h = 0): Pt => {
+		const [sx, sy] = project(u + x * size, v + y * size, h * size);
+		return [(sx - px) / k, (sy - py) / k];
+	};
+	const [ax, ay] = at(1, 0);
+	const [bx, by] = at(0, 1);
+	const [ox, oy] = at(0, 0);
+	// Which way the camera lies across the felt from here (x across, y towards you).
+	const dx = u - TW / 2;
+	const dy = v - TH / 2;
+	const toEye = [
+		-dx,
+		ORIGIN_Y - (TABLE_TOP + dy * Math.cos(ANG)),
+		PERSPECTIVE - dy * Math.sin(ANG)
+	] as const;
+	const eye: Pt = [toEye[0], toEye[1] * Math.cos(ANG) + toEye[2] * Math.sin(ANG)];
+	return { at, m: [ax - ox, ay - oy, bx - ox, by - oy] as const, eye };
 }
 
 export interface Slot {

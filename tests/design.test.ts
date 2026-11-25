@@ -102,6 +102,15 @@ describe('the look', () => {
 		expect(bad).toEqual([]);
 	});
 
+	it('3D stays in the few places that need it (each 3D part is a layer a phone redraws every frame: draw it flat, like ChipPile; AGENTS.md "Smooth on old phones")', () => {
+		const allowed = ['Felt.svelte', 'ChipPile.svelte', 'MyCards.svelte'];
+		const bad = all
+			.filter((f) => !allowed.some((a) => f.endsWith(a)))
+			.filter((f) => readFileSync(f, 'utf8').includes('preserve-3d'))
+			.map((f) => `${f}: preserve-3d`);
+		expect(bad).toEqual([]);
+	});
+
 	it('big buttons come from the shared btn-* styles in layout.css, not page-made copies', () => {
 		const bad = all
 			.filter((f) => !f.endsWith('Dock.svelte'))
