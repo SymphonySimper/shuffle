@@ -1,7 +1,8 @@
 <!--
 	Your Pile-Up hand, fanned along the bottom of the stage. On your turn the
 	cards you can play stand up and the rest dim. Tap one to lift it, then tap
-	it again or flick it up to play it.
+	it again or flick it up to play it. With a mouse, the cards under it grow
+	like the macOS Dock (magnify.ts).
 -->
 <script lang="ts" module>
 	import { cardOf, COLORS } from '#lib/rules/client.ts';
@@ -50,7 +51,9 @@
 	import Icon from '../kit/Icon.svelte';
 	import { fadeIn, fadeOut } from '../motion';
 	import Face from './Face.svelte';
+	import { STAGE_W } from '../table/geometry';
 	import { fan, HAND_CARD_W, HAND_Y } from './geometry';
+	import { magnify } from './magnify';
 
 	let {
 		hand,
@@ -73,11 +76,42 @@
 	const spots = $derived(fan(sorted.length));
 	const ok = $derived(new Set(playable));
 
+	/** a mouse, not a finger: only then do the cards follow the pointer */
+	const mouse =
+		typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
+	/** the pointer's x on the stage while it's over the hand */
+	let at = $state<number | null>(null);
+	/** a zero-height strip the width of the stage, for reading where the stage is on screen */
+	let ruler = $state<HTMLElement>();
+	const mags = $derived(
+		magnify(
+			spots.map((s) => s.x),
+			HAND_CARD_W,
+			mouse && !quality.low ? at : null
+		)
+	);
+	function hover(e: PointerEvent) {
+		if (!mouse || !ruler || e.pointerType !== 'mouse') return;
+		const r = ruler.getBoundingClientRect();
+		const k = r.width / STAGE_W;
+		const x = (e.clientX - r.left) / k;
+		const y = (e.clientY - r.top) / k;
+		const first = spots[0]?.x ?? 0;
+		const last = spots.at(-1)?.x ?? 0;
+		const over =
+			y > HAND_Y - HAND_CARD_W * 1.42 * 1.6 &&
+			y < HAND_Y + 12 &&
+			x > first - HAND_CARD_W &&
+			x < last + HAND_CARD_W;
+		at = over ? x : null;
+	}
+
 	let press: { card: number; y: number; flicked: boolean } | null = null;
 	function down(e: PointerEvent, card: number) {
 		press = { card, y: e.clientY, flicked: false };
 	}
 	function move(e: PointerEvent) {
+		hover(e);
 		if (!press || press.flicked || !ok.has(press.card)) return;
 		if (press.y - e.clientY > 36) {
 			press.flicked = true;
@@ -96,7 +130,10 @@
 	}
 </script>
 
-<svelte:window onpointermove={move} />
+<svelte:window onpointermove={move} onblur={() => (at = null)} />
+<svelte:document onpointerleave={() => (at = null)} />
+
+<span class="ruler" bind:this={ruler} style:width="{STAGE_W}px"></span>
 
 {#if hint}
 	<div class="hint" style:top="{HAND_Y - HAND_CARD_W * 1.42 - 52}px" in:fadeIn out:fadeOut>
@@ -107,14 +144,18 @@
 {#each sorted as card, i (card)}
 	{@const s = spots[i]!}
 	{@const lift = selected === card ? 30 : turn && ok.has(card) ? 14 : 0}
+	{@const m = mags[i]!}
 	<button
 		class="card"
 		class:ok={turn && ok.has(card)}
 		class:dim={turn && !ok.has(card)}
 		class:picked={selected === card}
 		class:calm={quality.low}
+		class:mag={at !== null}
 		style:width="{HAND_CARD_W}px"
-		style:transform="translate(calc({s.x}px - 50%), calc({s.y - lift}px - 100%)) rotate({s.rot}deg)"
+		style:z-index={m.near > 0.2 ? Math.round(10 + m.near * 40) : undefined}
+		style:transform="translate(calc({s.x + m.dx}px - 50%), calc({s.y - lift - m.rise}px - 100%))
+		rotate({s.rot * (1 - m.near)}deg) scale({m.scale})"
 		aria-label={nameOf(card)}
 		data-card={card}
 		data-rot={s.rot}
@@ -139,8 +180,21 @@
 			transform 0.2s cubic-bezier(0.3, 1.4, 0.5, 1),
 			opacity 0.2s;
 	}
+	/* following the mouse: quick and smooth, no bounce */
+	.card.mag {
+		transition:
+			transform 0.14s ease-out,
+			opacity 0.2s;
+	}
 	.card.calm {
 		transition: none;
+	}
+	.ruler {
+		position: absolute;
+		left: 0;
+		top: 0;
+		height: 0;
+		pointer-events: none;
 	}
 	.card.dim::after {
 		content: '';
