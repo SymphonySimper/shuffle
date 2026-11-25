@@ -35,7 +35,7 @@
 	import Flights from '../table/Flights.svelte';
 	import { Flights as FlightList } from '../table/flights.svelte';
 	import { HAND, STAGE_W, type Pt } from '../table/geometry';
-	import { CardWork, type Lift } from './cardWork.svelte';
+	import { CardWork, THROW_MS, type Lift } from './cardWork.svelte';
 	import HeldFan from '../table/HeldFan.svelte';
 	import Labels, { Sayings } from '../table/Labels.svelte';
 	import Lights from '../table/Lights.svelte';
@@ -181,7 +181,7 @@
 
 	// Telly: a pile-up's total on his screen, or the seconds to the next round
 	$effect(() => {
-		const pending = view.pending;
+		const pending = pendingShown;
 		if (pending > 0) {
 			dealer.count = tally(`+${pending}`);
 			return () => (dealer.count = null);
@@ -234,7 +234,7 @@
 				dealer.hush();
 				flips = null;
 				sound('shuffle', { volume: 0.6 });
-				cards.give(e.dealt, 3);
+				cards.give(e.dealt, 7);
 				break;
 			case 'play':
 				cards.played(
@@ -245,8 +245,12 @@
 				sound('flip', { volume: 0.8, delayMs: 300 });
 				break;
 			case 'drew':
-				cards.give([e.userId], Math.min(8, e.count));
-				if (e.reason === 'take') say(stage.labelAt(e.userId), `+${e.count}`);
+				if (e.reason === 'take') {
+					cards.taking(e.userId);
+					say(stage.labelAt(e.userId), `+${e.count}`);
+					if (e.count >= 10) dealer.show('wow', 2);
+				}
+				cards.give([e.userId], e.count, e.reason === 'take');
 				break;
 			case 'pileUp':
 				dealer.show('wow', 1.2);
@@ -266,9 +270,15 @@
 				say(stage.labelAt(e.with), 'SWAP!');
 				cards.swap(e.userId, e.with);
 				break;
-			case 'passHands':
+			case 'passHands': {
 				say(middle(), 'PASS IT ON');
+				const ring = view.players
+					.filter((p) => p.seat !== null && p.inRound && !p.out)
+					.sort((a, b) => (a.seat! - b.seat!) * e.direction);
+				const i = ring.findIndex((p) => p.userId === me?.userId);
+				if (i >= 0) cards.fromHand(ring[(i - 1 + ring.length) % ring.length]!.userId);
 				break;
+			}
 			case 'dump':
 				say(stage.labelAt(e.userId), `DUMPED ${e.cards.length}`);
 				break;
@@ -278,7 +288,7 @@
 				flipTimer = setTimeout(() => (flips = null), 3200);
 				dealer.show('wow', 1.5);
 				say(stage.labelAt(e.userId), `+${e.flipped.length}`);
-				cards.give([e.userId], Math.min(8, e.flipped.length));
+				cards.give([e.userId], e.flipped.length);
 				break;
 			case 'out':
 				dealer.show('cry', 2.2);
@@ -301,10 +311,30 @@
 				break;
 		}
 	}
-	const feed = new CommitFeed((events: GameEvent[]) =>
-		(events as unknown as PileEvent[]).forEach((e, i) => setTimeout(() => handle(e), i * 120))
-	);
+	/** one after another: whatever follows a played card waits for it to land */
+	const feed = new CommitFeed((events: GameEvent[]) => {
+		let at = 0;
+		for (const e of events as unknown as PileEvent[]) {
+			if (e.t === 'play') cards.reserve(THROW_MS);
+			setTimeout(() => handle(e), at);
+			at += e.t === 'play' ? THROW_MS * 0.85 : e.t === 'pileUp' ? 450 : 120;
+		}
+	});
 	$effect(() => feed.ingest(gameId, commits));
+
+	/** New cards in your hand fly in from the deck (or a swapped hand) and show as they land. */
+	let known: Set<number> | null = null;
+	$effect(() => {
+		const now = me && seat ? seat.hand : null;
+		untrack(() => {
+			if (!now) return void (known = null);
+			const fresh = known ? now.filter((c) => !known!.has(c)) : [];
+			known = new Set(now);
+			if (fresh.length) cards.arrive(fresh);
+		});
+	});
+	/** a pile-up stays on the felt while its cards are taken, counting down */
+	const pendingShown = $derived(view.pending || cards.takingLeft);
 
 	// reactions, and a chime on your turn
 	const recent = useQuery(api.social.recentEmotes, () => ({ roomId }));
@@ -337,7 +367,10 @@
 	data-round={view.roundNo}
 	data-turn={view.turnNo}
 >
-	<Lights down={view.pending > 0} half={view.pending > 0 && view.toAct !== me?.userId} />
+	<Lights
+		down={pendingShown > 0}
+		half={pendingShown > 0 && view.toAct !== me?.userId && cards.taker !== me?.userId}
+	/>
 	<div class="box" bind:clientWidth={stage.boxW} bind:clientHeight={stage.boxH}>
 		<div
 			class="stage"
@@ -353,7 +386,7 @@
 					color={view.stage === 'pick' ? null : view.color}
 					direction={view.direction}
 					drawCount={view.drawCount}
-					pending={view.pending}
+					pending={pendingShown}
 					{flips}
 					hidden={cards.hidden}
 				/>
@@ -387,7 +420,7 @@
 						userId={p.userId}
 						photo={avatars.get(p.userId) ?? null}
 						stack={null}
-						count={playing && alive(p) ? p.count : null}
+						count={playing && alive(p) ? p.count - (cards.owed[p.userId] ?? 0) : null}
 						out={p.inRound && p.out && (playing || !!result)}
 						outAt={view.settings.outAt}
 						acting={view.toAct === p.userId}
@@ -403,7 +436,7 @@
 				{/each}
 				{#if me && playing && alive(me)}
 					<Hand
-						hand={hand.filter((c) => !cards.hidden.has(c))}
+						hand={hand.filter((c) => !cards.hidden.has(c) && !cards.incoming.has(c))}
 						playable={legal?.playable ?? []}
 						turn={!!legal && !legal.pick && colorFor === null && swapWith === null}
 						bind:selected
@@ -430,7 +463,7 @@
 			name={me.name}
 			userId={me.userId}
 			photo={avatars.get(me.userId) ?? null}
-			count={hand.length}
+			count={hand.filter((c) => !cards.incoming.has(c)).length}
 			outAt={view.settings.outAt}
 			legal={legal && colorFor === null && swapWith === null ? legal : null}
 			colors={!!legal?.pick || colorFor !== null}

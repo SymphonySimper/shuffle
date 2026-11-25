@@ -32,17 +32,36 @@ export interface Lift {
 
 /** the width the Flights layer draws a card back at */
 const FLIGHT_W = 34;
-const gap = () => (quality.low ? 0 : 70);
+/** how long a played card takes from hand to pile (Thrown.svelte) */
+export const THROW_MS = 950;
 
 export class CardWork {
-	thrown = $state<Throw[]>([]);
-	/** played cards not on the pile yet (nor in their hand any more) */
-	readonly hidden = $derived(new Set(this.thrown.map((t) => t.card)));
-
 	#stage: Stage;
 	#dealer: Dealer;
 	#flights: Flights;
 	#me: () => string | null;
+
+	thrown = $state<Throw[]>([]);
+	/** played cards not on the pile yet (nor in their hand any more) */
+	readonly hidden = $derived(new Set(this.thrown.map((t) => t.card)));
+	/** cards in your hand still flying in from the deck: shown as each lands */
+	incoming = $state.raw(new Set<number>());
+	/** cards still flying to each other player, so their count climbs as they land */
+	owed = $state<Record<string, number>>({});
+	/** who is taking a pile-up right now: its total counts down as the cards land */
+	taker = $state<string | null>(null);
+	get takingLeft(): number {
+		return !this.taker
+			? 0
+			: this.taker === this.#me()
+				? this.incoming.size
+				: (this.owed[this.taker] ?? 0);
+	}
+
+	/** when the beam is free: everything it carries waits its turn */
+	#free = 0;
+	/** where your next new cards come from, when not the deck (a swapped hand) */
+	#source: Pt | null = null;
 
 	constructor(p: { stage: Stage; dealer: Dealer; flights: Flights; me: () => string | null }) {
 		this.#stage = p.stage;
@@ -57,6 +76,17 @@ export class CardWork {
 	}
 	#heldW(userId: string) {
 		return userId === this.#me() ? HAND_CARD_W : HELD_W;
+	}
+	/** Book the beam for `ms`; returns how long to wait for it first. */
+	#book(ms: number): number {
+		const now = performance.now();
+		const wait = Math.max(0, this.#free - now);
+		this.#free = now + wait + ms;
+		return wait;
+	}
+	/** Something is about to be thrown: whatever comes next waits for it to land. */
+	reserve(ms: number) {
+		if (!quality.low) this.#book(ms);
 	}
 
 	/** A card played: the beam lifts it out of the hand and lays it on the pile. */
@@ -79,38 +109,96 @@ export class CardWork {
 		this.thrown = this.thrown.filter((t) => t.id !== id);
 	}
 
-	/** Cards off the deck into hands, `each` apiece, while the beam holds the deck. */
-	give(to: string[], each: number) {
+	/** A pile-up is being taken: the felt counts it down while the cards go. */
+	taking(userId: string) {
+		this.taker = userId;
+		setTimeout(() => {
+			if (this.taker === userId && this.takingLeft === 0) this.taker = null;
+		}, 6_000);
+	}
+	/** The next new cards in your hand come from someone's hand, not the deck. */
+	fromHand(userId: string) {
+		this.#source = this.#stage.avatarAt(userId);
+	}
+
+	/**
+	 * New cards in your hand: held back, then flown in one at a time and shown
+	 * as each lands, so none of them just appears.
+	 */
+	arrive(cards: number[]) {
 		const stage = this.#stage;
-		if (!stage.el || !to.length || each < 1) return;
-		const dealer = this.#dealer;
-		const from = stage.toScreen(DECK_PT);
-		const deckK = (DRAW_W / FLIGHT_W) * project(...DRAW_AT)[2] * stage.scale;
-		const beam = dealer.grab(DECK_PT, {
-			halo: 16,
-			hold: () => stage.el?.querySelectorAll('[data-tag="deck"]') ?? []
+		const me = this.#me();
+		if (!cards.length || !me) return;
+		if (quality.low || !stage.el) return;
+		this.incoming = new Set([...this.incoming, ...cards]);
+		const source = this.#source;
+		this.#source = null;
+		const each = cards.length > 3 ? Math.min(150, 2400 / cards.length) : 110;
+		const wait = this.#book(cards.length * each + dealFlyMs());
+		this.#deliver(me, cards.length, each, wait, source, (i) => {
+			const next = new Set(this.incoming);
+			next.delete(cards[i]!);
+			this.incoming = next;
 		});
+	}
+
+	/** Cards off the deck to other players, `each` apiece, their counts climbing as they land. */
+	give(to: string[], each: number, take = false) {
+		const stage = this.#stage;
+		const others = to.filter((id) => id !== this.#me());
+		if (!others.length || each < 1 || quality.low || !stage.el) return;
+		for (const id of others) this.owed[id] = (this.owed[id] ?? 0) + each;
+		const gap = take || each > 3 ? Math.min(150, 2400 / each) : others.length > 1 ? 45 : 110;
+		const wait = this.#book(others.length * each * gap + dealFlyMs());
 		let n = 0;
 		for (let i = 0; i < each; i++)
-			for (const id of to) {
-				const at = this.handAt(id);
-				const delay = n++ * gap();
+			for (const id of others)
+				this.#deliver(id, 1, gap, wait + n++ * gap, null, () => {
+					this.owed[id] = Math.max(0, (this.owed[id] ?? 0) - 1);
+				});
+	}
+
+	/** `count` cards flying to a hand, `gap` ms apart after `wait`, the beam holding where they come from. */
+	#deliver(
+		userId: string,
+		count: number,
+		gap: number,
+		wait: number,
+		source: Pt | null,
+		landed: (i: number) => void
+	) {
+		const stage = this.#stage;
+		const dealer = this.#dealer;
+		const at = this.handAt(userId);
+		const from = source ?? DECK_PT;
+		const fromK = source
+			? (HELD_W / FLIGHT_W) * stage.scale
+			: (DRAW_W / FLIGHT_W) * project(...DRAW_AT)[2] * stage.scale;
+		gsap.delayedCall(wait / 1000, () => {
+			if (!stage.el) return;
+			dealer.look(at[0]);
+			const beam = dealer.grab(from, {
+				halo: 16,
+				hold: source ? undefined : () => stage.el?.querySelectorAll('[data-tag="deck"]') ?? []
+			});
+			for (let i = 0; i < count; i++) {
 				this.#flights.add({
 					kind: 'card',
 					d: 0,
-					from,
+					from: stage.toScreen(from),
 					to: stage.toScreen(at),
-					startScale: deckK,
-					endScale: (this.#heldW(id) / FLIGHT_W) * stage.scale,
-					rot: id === this.#me() ? 0 : stage.sideOf(id) * 8,
-					delay
+					startScale: fromK,
+					endScale: (this.#heldW(userId) / FLIGHT_W) * stage.scale,
+					rot: userId === this.#me() ? 0 : stage.sideOf(userId) * 8,
+					delay: i * gap,
+					done: () => landed(i)
 				});
-				play('deal', { volume: 0.6, delayMs: delay });
-				gsap.delayedCall(delay / 1000, () => dealer.look(at[0]));
+				play('deal', { volume: 0.6, delayMs: i * gap });
 			}
-		gsap.delayedCall((n * gap() + dealFlyMs() + 80) / 1000, () => {
-			dealer.release(beam);
-			if (!dealer.busy) dealer.rest();
+			gsap.delayedCall((count * gap + dealFlyMs()) / 1000, () => {
+				dealer.release(beam);
+				if (!dealer.busy) dealer.rest();
+			});
 		});
 	}
 
@@ -134,38 +222,25 @@ export class CardWork {
 				startScale: (this.#heldW(userId) / FLIGHT_W) * stage.scale,
 				endScale: deckK,
 				rot: 0,
-				delay: i * gap()
+				delay: i * 70
 			});
-		gsap.delayedCall((n * gap() + dealFlyMs() + 80) / 1000, () => {
+		gsap.delayedCall((n * 70 + dealFlyMs() + 80) / 1000, () => {
 			dealer.release(beam);
 			if (!dealer.busy) dealer.rest();
 		});
 	}
 
-	/** Hands changing places (a 7): the beam carries each across. */
+	/** Hands changing places (a 7): the beam carries the cards across. Yours come in by `arrive`. */
 	swap(a: string, b: string) {
-		const stage = this.#stage;
-		if (!stage.el) return;
-		const dealer = this.#dealer;
+		const me = this.#me();
+		if (a === me) this.fromHand(b);
+		if (b === me) this.fromHand(a);
 		for (const [from, to] of [
 			[a, b],
 			[b, a]
-		] as const) {
-			const at = this.handAt(to);
-			const beam = dealer.grab(at, { halo: 14 });
-			for (let i = 0; i < 3; i++)
-				this.#flights.add({
-					kind: 'card',
-					d: 0,
-					from: stage.toScreen(this.handAt(from)),
-					to: stage.toScreen(at),
-					startScale: (this.#heldW(from) / FLIGHT_W) * stage.scale,
-					endScale: (this.#heldW(to) / FLIGHT_W) * stage.scale,
-					rot: 0,
-					delay: i * gap()
-				});
-			gsap.delayedCall((3 * gap() + dealFlyMs()) / 1000, () => dealer.release(beam));
-		}
+		] as const)
+			if (to !== me && this.#stage.el && !quality.low)
+				this.#deliver(to, 3, 90, this.#book(3 * 90 + dealFlyMs()), this.handAt(from), () => {});
 	}
 
 	/** The discards go back into the deck: the pile dissolves into the beam. */
