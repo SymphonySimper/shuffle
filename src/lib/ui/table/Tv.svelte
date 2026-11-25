@@ -212,6 +212,10 @@
 		width: 412px;
 		height: 200px;
 		overflow: visible;
+		/* his own layer: he moves every frame, and without it whatever sits under
+		   him (top seats, their cards, the deck) is redrawn with him (55 -> 90 fps
+		   on a Moto G52 at an 8-player table) */
+		will-change: transform;
 		pointer-events: none;
 	}
 </style>

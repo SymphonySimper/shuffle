@@ -44,6 +44,7 @@
 	import { flat, Stage } from '../table/stage.svelte';
 	import Tv from '../table/Tv.svelte';
 	import { HAND_CARD_W, RING } from './geometry';
+	import FlatPiles from './FlatPiles.svelte';
 	import Hand from './Hand.svelte';
 	import PileDock from './PileDock.svelte';
 	import Piles from './Piles.svelte';
@@ -402,18 +403,21 @@
 		>
 			<Felt>
 				<Piles
-					top={view.top}
-					under={view.under}
 					color={view.stage === 'pick' ? null : view.color}
 					direction={view.direction}
-					drawCount={view.drawCount}
 					pending={pendingShown}
 					{flips}
-					hidden={cards.hidden}
 				/>
 			</Felt>
 
 			<div class="overlay">
+				<FlatPiles
+					cards={[...view.under, ...(view.top === null ? [] : [view.top])].filter(
+						(c) => !cards.hidden.has(c)
+					)}
+					drawCount={view.drawCount}
+					lit={cards.holdingDeck > 0}
+				/>
 				<BeamLayer {dealer} height={stage.height} scale={stage.scale} />
 				<Tv {dealer} />
 				<button
