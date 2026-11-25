@@ -1,3 +1,5 @@
+import { dots, GLYPH_W } from '../kit/dotFont';
+
 export const FACE_W = 15;
 export const FACE_H = 9;
 
@@ -273,4 +275,15 @@ export function scroll(text: string): Rows[] {
 			return r ? ('.'.repeat(FACE_W) + r + '.'.repeat(FACE_W)).slice(off, off + FACE_W) : '';
 		}).map((row) => row.padEnd(FACE_W, '.'))
 	);
+}
+
+/** The seconds before the next deal in big digits, over a row of dots that runs out (`left`, 1 to 0). */
+export function countdown(seconds: number, left: number): Rows {
+	const rows = Array.from({ length: FACE_H }, () => [...'.'.repeat(FACE_W)]);
+	const text = String(Math.max(0, Math.min(99, seconds)));
+	const x0 = Math.floor((FACE_W - (text.length * (GLYPH_W + 1) - 1)) / 2);
+	for (const d of dots(text)) if (d.on) rows[d.y]![x0 + d.x] = '#';
+	const bar = Math.ceil(Math.max(0, Math.min(1, left)) * FACE_W);
+	for (let x = 0; x < bar; x++) rows[FACE_H - 1]![x] = '#';
+	return rows.map((r) => r.join(''));
 }

@@ -275,7 +275,11 @@ deck as an input; tests pass fixed decks.
     cream rim if you won). The bottom bar has Leave (asks first), the main
     button (NEXT HAND votes to skip, then READY, bust or not; SEE TABLE for
     spectators and anyone who cannot vote) with the time left draining along
-    its bottom, and reactions; above it, who is ready.
+    its bottom, and reactions; above it, who is ready. After SEE TABLE the
+    wait goes on at the table: Telly's screen counts the seconds to the
+    deal over a row of dots that runs out, everyone who is ready gets a
+    green tick on their seat, and a trophy in the corner opens the showdown
+    again.
 *   **Hand evaluator**: best 5 of 7 by checking all 21 combinations; returns
     the category and the five cards for highlighting.
 

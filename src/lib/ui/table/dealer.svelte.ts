@@ -67,6 +67,8 @@ export class Dealer {
 	face = $state<Face>('idle');
 	/** Overrides the face while set: frames of scrolling text. */
 	screen = $state<Rows | null>(null);
+	/** The wait before the next deal, under any scrolling text but over his face. */
+	count = $state<Rows | null>(null);
 	/** Loan shark mode: red dots on red glass while a broke player decides. */
 	evil = $state(false);
 	readonly pose = {

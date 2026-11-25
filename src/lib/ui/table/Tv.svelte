@@ -13,7 +13,9 @@
 	const all = Array.from({ length: FACE_W * FACE_H }, (_, i) =>
 		dot(i % FACE_W, Math.floor(i / FACE_W))
 	);
-	const lit = $derived(litDots(dealer.screen ?? dealer.face).map(([x, y]) => dot(x, y)));
+	const lit = $derived(
+		litDots(dealer.screen ?? dealer.count ?? dealer.face).map(([x, y]) => dot(x, y))
+	);
 
 	let body = $state<SVGGElement>();
 	let antL = $state<SVGGElement>();

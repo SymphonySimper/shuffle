@@ -4,6 +4,8 @@
 	/dev/table?n=6&at=flop&bets&spec   (at: preflop | flop | turn | river | show)
 	/dev/table?n=6&allin=2               then the next 2 players to act go all in, a second apart
 	  (allin=you: the others check or call until it's your turn, then you go all in)
+	/dev/table?n=4&at=show&spec&ready=2  then 2 players vote for the next hand, a second apart
+	  (SEE TABLE: Telly counts down and their seats get a tick)
 	/dev/table?n=4&offer=you             you are broke before a hand: Telly's loan offer
 	  (offer=other: the next player is the broke one, as everyone else sees it)
 	/dev/table?n=6&live                 plays hands by itself, with every animation
@@ -11,6 +13,7 @@
 -->
 <script lang="ts">
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import type { Commit } from '#lib/client/feed.svelte.ts';
 	import { deriveDeck } from '#lib/rules/deck.ts';
@@ -120,6 +123,24 @@
 					if (r && r.ok) commit(r.value, r.events);
 				},
 				1200 + i * 1000
+			)
+		);
+		return () => timers.forEach(clearTimeout);
+	});
+
+	const readyCount = Number(q.get('ready') ?? 0);
+	$effect(() => {
+		if (live || !readyCount) return;
+		const voters = untrack(() => game.players)
+			.filter((p) => p.userId !== meId)
+			.slice(-readyCount);
+		const timers = voters.map((p, i) =>
+			setTimeout(
+				() => {
+					const r = act(game, p.userId, { kind: 'skip' }, Date.now());
+					if (r.ok) commit(r.value, r.events);
+				},
+				1000 + i * 1000
 			)
 		);
 		return () => timers.forEach(clearTimeout);

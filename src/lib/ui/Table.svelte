@@ -73,6 +73,8 @@
 	import Tv from './table/Tv.svelte';
 	import Avatar from './table/Avatar.svelte';
 	import Showdown, { type ShowdownAction } from './table/Showdown.svelte';
+	import { countdown } from './table/faces';
+	import Icon from './kit/Icon.svelte';
 
 	let {
 		roomId,
@@ -299,6 +301,23 @@
 			resultHand = h;
 			resultAt = Date.now();
 		}
+	});
+	/** Back at the table after SEE TABLE: Telly counts down to the deal, ready seats get a tick. */
+	const waiting = $derived(!!result && lineup.length > 0 && hiddenHand === result.handNo && !offer);
+	$effect(() => {
+		if (!waiting || !result) return;
+		const total = nextHandDelay(result) - 400;
+		const end = resultAt + total;
+		const tick = () => {
+			const left = end - Date.now();
+			dealer.count = left > 0 ? countdown(Math.ceil(left / 1000), left / total) : null;
+		};
+		tick();
+		const t = setInterval(tick, 200);
+		return () => {
+			clearInterval(t);
+			dealer.count = null;
+		};
 	});
 
 	let peeking = $state(false);
@@ -1438,6 +1457,7 @@
 						hop={jolted && p.userId !== star}
 						delay={0.35 + i * 0.07}
 						winner={winners.has(p.userId)}
+						ready={waiting && skippers.has(p.userId)}
 						move={handLive ? (moves[p.userId] ?? null) : null}
 						side={sideOf(p.userId)}
 						onclick={() => onseat?.(p.userId)}
@@ -1561,6 +1581,17 @@
 				{/if}
 			</div>
 		</div>
+		{#if waiting}
+			<button
+				class="btn-ghost results"
+				class:bare={!me}
+				aria-label="Back to the showdown"
+				onclick={() => (hiddenHand = -1)}
+				in:fadeIn
+			>
+				<Icon name="trophy" size={28} stroke={2.2} />
+			</button>
+		{/if}
 	</div>
 
 	{#if me}
@@ -1941,6 +1972,18 @@
 		position: absolute;
 		inset: 0;
 		pointer-events: none;
+	}
+	/* back to the showdown, in the corner while you wait at the table */
+	.results {
+		position: absolute;
+		z-index: 5;
+		right: 12px;
+		bottom: 12px;
+		width: 64px;
+		padding: 0;
+	}
+	.results.bare {
+		bottom: calc(14px + env(safe-area-inset-bottom));
 	}
 	.overlay > :global(*) {
 		pointer-events: auto;

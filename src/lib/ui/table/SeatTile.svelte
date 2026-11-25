@@ -27,6 +27,7 @@
 		hop = false,
 		delay = 0,
 		winner = false,
+		ready = false,
 		move = null,
 		side = 1,
 		onclick
@@ -49,6 +50,8 @@
 		/** Seconds before this seat reacts, so the table doesn't move as one. */
 		delay?: number;
 		winner?: boolean;
+		/** Voted for the next hand, while you wait at the table. */
+		ready?: boolean;
 		move?: Move | null;
 		side?: -1 | 1;
 		onclick?: () => void;
@@ -80,6 +83,20 @@
 		<div class="tile">
 			<div class="frame"><Avatar {name} {userId} {photo} /></div>
 			{#if idle}<span class="zz">z z</span>{/if}
+			{#if ready}
+				<span class="voted" class:outer-left={side === -1} in:pop aria-label="ready">
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="#062012"
+						stroke-width="4"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					>
+						<path d="M5 12.5l4.5 4.5L19 7.5" />
+					</svg>
+				</span>
+			{/if}
 			{#if move}
 				{#key move}
 					<span
@@ -285,6 +302,27 @@
 		box-shadow:
 			0 0 0 3px #ffd23a,
 			0 0 22px 8px rgba(255, 205, 60, 0.75);
+	}
+	.voted {
+		position: absolute;
+		z-index: 2;
+		right: -7px;
+		bottom: -7px;
+		width: 22px;
+		height: 22px;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		background: #3ddc84;
+		box-shadow: 0 0 0 3px rgba(20, 6, 26, 0.95);
+	}
+	.voted.outer-left {
+		right: auto;
+		left: -7px;
+	}
+	.voted svg {
+		width: 13px;
+		height: 13px;
 	}
 	.zz {
 		position: absolute;

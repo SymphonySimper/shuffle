@@ -263,8 +263,9 @@
 		min-height: 0;
 		overflow-y: auto;
 		list-style: none;
-		margin: 0 -12px;
-		padding: 22px 12px 12px;
+		/* room for the winner's glow: a scrolling list clips sideways too */
+		margin: 0 -30px;
+		padding: 22px 30px 12px;
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
