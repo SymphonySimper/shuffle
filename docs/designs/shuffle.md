@@ -21,9 +21,9 @@ exist for banter.
 Version 1 ships No-Limit Texas Hold'em for 2 to 8 players on a dim 2D bar
 table drawn in SVG, with an animated dealer. All game rules run on the server
 (Convex). The browser draws what the server sends and sends back the player's
-chosen move. A shedding card game inspired by Uno (classic, harsh stacking,
-two-sided deck) is planned as the second game; its shared contract will be
-designed together with it.
+chosen move. The second game, Pile-Up, is a no-mercy-style shedding game
+(section "Pile-Up"); both games reach the backend through one contract,
+`src/lib/rules/games.ts`.
 
 ## The Problem
 
@@ -284,6 +284,50 @@ deck as an input; tests pass fixed decks.
     again.
 *   **Hand evaluator**: best 5 of 7 by checking all 21 combinations; returns
     the category and the five cards for highlighting.
+
+### Pile-Up
+
+A shedding game with harsh stacking. Its rules are a pure reducer in
+`src/lib/rules/pileup/`; the backend reaches it, like poker, only through
+`rules/games.ts` (create, deal, act, views, seats, skip votes, end), so rooms,
+seats, votes and the next-deal scheduling are shared. A game is a run of rounds,
+dealt automatically 8 seconds apart (sooner once everyone taps NEXT ROUND).
+
+*   **Deck**: 160 cards. Four colours, each with its own shape on the card so
+    colour is never the only cue (red circle, gold triangle, green square, blue
+    diamond): two of each number 0 to 9, three skips, three turn backs, two skip
+    alls, three dumps, two +2s and two +4s. Wilds: four wild, four wild +6, four
+    wild +10 and eight spins. The card faces are our own design.
+*   **A round**: seven each; the first card up is a number. Match the colour or
+    the face; a wild names the colour. Can't play? Draw until you can, then play
+    that card or keep it. Empty your hand, or be the last one in, to win the
+    round; the game's result is rounds won (no chips, so no history or chip
+    totals change).
+*   **Cards**: skip, turn back (with two players: go again), skip all (go again),
+    dump (throw away every card of that colour), 7 swaps hands with someone you
+    pick, 0 passes every hand along the way play goes.
+*   **Pile-ups** (on by default): a draw card goes on a draw card as big or
+    bigger; whoever can't adds the lot to their hand and misses the turn. Off:
+    the next player takes the cards at once.
+*   **Spin**: by default the player it hits names a colour, then flips until it
+    shows and keeps every flipped card; the house rule lets whoever plays it
+    name the colour. Wilds never count as a hit.
+*   **No mercy**: hold `outAt` cards (25 by default, 15 to 40) and you are out of
+    the round; your cards go under the draw pile.
+*   **Discards** reshuffle into the draw pile when it runs out, keyed from the
+    room seed (`gameKey`), so the reducer stays pure.
+*   **Table**: the poker felt, seats and Telly, unchanged (recolours, costumes
+    and other layouts were tried and dropped). The draw pile sits under Telly
+    and his beam does all the card handling: it holds the deck as cards fly to
+    hands, lifts a played card out of its hand and lays it on a messy discard
+    pile in the middle, where it lands a touch bigger, and carries a
+    knocked-out hand back under the deck. A dotted ring round the middle shows
+    the way play goes in the colour to match. Seats show card counts (amber,
+    then red, as they near `outAt`; LAST CARD at one). A pile-up's total glows on
+    the felt and on Telly's screen while the lights drop. Naming a colour turns
+    your bar into four colour buttons; a 7 lights the seats to tap.
+*   **Your hand**: fanned along the bottom; playable cards stand up, the rest
+    are shaded. Tap a card to lift it, then tap it again or flick it up.
 
 ### Loans and the dealer
 

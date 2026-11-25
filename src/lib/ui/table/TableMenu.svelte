@@ -3,11 +3,28 @@
 	import { api } from '#convex/_generated/api.js';
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import { call } from '#lib/client/call.svelte.ts';
-	import { SKIP_WAIT_MS, type PublicView } from '#lib/rules/client.ts';
+	import { SKIP_WAIT_MS } from '#lib/rules/client.ts';
 	import LeaveSheet, { type LeaveFrom } from '../kit/LeaveSheet.svelte';
 	import MenuSheet from '../kit/MenuSheet.svelte';
 	import Tile from '../kit/Tile.svelte';
 	import Avatar from './Avatar.svelte';
+
+	/** What the menu needs from either game's table view. */
+	interface MenuView {
+		phase: string;
+		toAct: string | null;
+		turnNo: number;
+		turnStartedAt: number;
+		players: {
+			userId: string;
+			name: string;
+			seat: number | null;
+			status: string;
+			debt?: number;
+			inHand?: boolean;
+			folded?: boolean;
+		}[];
+	}
 
 	let {
 		roomId,
@@ -17,6 +34,7 @@
 		meId,
 		avatars,
 		canBorrow,
+		loans = true,
 		target = null,
 		inLobby = false,
 		isCreator = false,
@@ -26,10 +44,12 @@
 		roomId: Id<'rooms'>;
 		code: string;
 		locked: boolean;
-		view: PublicView | null;
+		view: MenuView | null;
 		meId: string;
 		avatars: Map<string, string | null>;
 		canBorrow: boolean;
+		/** the game has Telly's loans (poker) */
+		loans?: boolean;
 		target?: string | null;
 		inLobby?: boolean;
 		isCreator?: boolean;
@@ -127,9 +147,11 @@
 				>
 					Vote
 				</Tile>
-				<Tile icon="coins" disabled={!canBorrow} onclick={onclose}>
-					{me && me.debt > 0 ? `Owe ${me.debt}` : 'Loan'}
-				</Tile>
+				{#if loans}
+					<Tile icon="coins" disabled={!canBorrow} onclick={onclose}>
+						{me?.debt ? `Owe ${me.debt}` : 'Loan'}
+					</Tile>
+				{/if}
 				<Tile
 					icon="pause"
 					disabled={!me}

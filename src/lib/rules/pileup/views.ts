@@ -21,7 +21,7 @@ export interface PileView {
 	phase: Phase;
 	settings: PileSettings;
 	players: PilePublicPlayer[];
-	/** the discard pile's top card, and a few under it */
+	/** the discard pile's top card, and the last few under it */
 	top: number | null;
 	under: number[];
 	color: Color | null;
@@ -61,7 +61,7 @@ export function pileView(s: PileState): PileView {
 			wins: p.wins
 		})),
 		top: s.discard.at(-1) ?? null,
-		under: s.discard.slice(-4, -1),
+		under: s.discard.slice(-9, -1),
 		color: s.color,
 		direction: s.direction,
 		drawCount: s.draw.length,

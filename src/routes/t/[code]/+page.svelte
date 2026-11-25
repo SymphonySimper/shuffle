@@ -9,12 +9,25 @@
 	import { call } from '#lib/client/call.svelte.ts';
 	import { readStored, writeStored } from '#lib/client/stored.ts';
 	import { knownRooms, ready } from '#lib/client/transition.svelte.ts';
-	import { normalizeCode, type PublicView, type SeatView, type Vote } from '#lib/rules/client.ts';
+	import {
+		gameOf,
+		normalizeCode,
+		type PileSeatView,
+		type PileSettings,
+		type PileView,
+		type PublicView,
+		type SeatView,
+		type Settings,
+		type Vote
+	} from '#lib/rules/client.ts';
 	import CardsIcon from '#lib/ui/kit/CardsIcon.svelte';
 	import CodeSign from '#lib/ui/kit/CodeSign.svelte';
 	import IconButton from '#lib/ui/kit/IconButton.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
 	import Notice from '#lib/ui/kit/Notice.svelte';
+	import PileRules from '#lib/ui/pile/PileRules.svelte';
+	import PileTable from '#lib/ui/pile/PileTable.svelte';
+	import Standings from '#lib/ui/pile/Standings.svelte';
 	import LockMoment from '#lib/ui/LockMoment.svelte';
 	import Lobby from '#lib/ui/Lobby.svelte';
 	import Results from '#lib/ui/Results.svelte';
@@ -76,15 +89,19 @@
 		)
 			ready();
 	});
-	const view = $derived((table.data?.view ?? null) as PublicView | null);
-	const seatView = $derived(
-		(mine.data?.gameId === table.data?.gameId ? mine.data?.view : null) as SeatView | null
-	);
+	const anyView = $derived((table.data?.view ?? null) as PublicView | PileView | null);
+	const anySeat = $derived(mine.data?.gameId === table.data?.gameId ? mine.data?.view : null);
+	/** the game being played (Pile-Up views say so; poker's predate the choice) */
+	const pile = $derived(anyView && 'game' in anyView ? anyView : null);
+	const view = $derived(anyView && !('game' in anyView) ? anyView : null);
+	const seatView = $derived(pile ? null : (anySeat as SeatView | null));
+	const pileSeat = $derived(pile ? (anySeat as PileSeatView | null) : null);
+	const isPile = $derived(!!r && gameOf(r.room.settings) === 'pileup');
 	const avatars = $derived(new Map((r?.members ?? []).map((m) => [m.userId as string, m.avatar])));
 	const names = $derived(new Map((r?.members ?? []).map((m) => [m.userId as string, m.name])));
 	let tableWidth = $state(0);
 	let showRules = $state(false);
-	const endedGame = $derived(view?.phase === 'ended' ? (table.data?.gameId ?? null) : null);
+	const endedGame = $derived(anyView?.phase === 'ended' ? (table.data?.gameId ?? null) : null);
 	let resultsSeen = $state<string | null>(null);
 	const seenKey = (id: string) => `shuffle:results:${id}`;
 	const showResults = $derived.by(() => {
@@ -177,7 +194,7 @@
 		<div class="col">
 			<header
 				class="top"
-				style:max-width={r.room.status === 'playing' && view && table.data
+				style:max-width={r.room.status === 'playing' && anyView && table.data
 					? `max(var(--sheet), ${tableWidth}px)`
 					: 'var(--column)'}
 			>
@@ -194,9 +211,11 @@
 						/>
 					</div>
 				{/if}
-				<IconButton label="Hand rankings" onclick={() => openRules('hands')}>
-					<CardsIcon />
-				</IconButton>
+				{#if !isPile}
+					<IconButton label="Hand rankings" onclick={() => openRules('hands')}>
+						<CardsIcon />
+					</IconButton>
+				{/if}
 				<IconButton
 					label="How to play"
 					icon="book"
@@ -206,7 +225,19 @@
 				<IconButton label="Menu" icon="menu" onclick={() => openMenu()} />
 			</header>
 
-			{#if r.room.status === 'playing' && view && table.data}
+			{#if r.room.status === 'playing' && pile && table.data}
+				<PileTable
+					roomId={r.room._id}
+					gameId={table.data.gameId}
+					view={pile}
+					commits={table.data.commits}
+					seat={pileSeat}
+					meId={r.me.userId}
+					{avatars}
+					onseat={(id) => openMenu(id)}
+					bind:width={tableWidth}
+				/>
+			{:else if r.room.status === 'playing' && view && table.data}
 				<Table
 					roomId={r.room._id}
 					gameId={table.data.gameId}
@@ -241,10 +272,11 @@
 			roomId={r.room._id}
 			code={r.room.code}
 			locked={r.room.locked}
-			view={r.room.status === 'playing' ? view : null}
+			view={r.room.status === 'playing' ? anyView : null}
 			meId={r.me.userId}
 			{avatars}
 			canBorrow={seatView?.loan.canBorrow ?? false}
+			loans={!isPile}
 			target={menuTarget}
 			inLobby={r.room.status !== 'playing'}
 			isCreator={r.me.isCreator}
@@ -252,7 +284,18 @@
 			onclose={() => (showMenu = false)}
 		/>
 	{/if}
-	{#if showResults && view}
+	{#if showResults && pile}
+		<Sheet title="Game over" onclose={closeResults}>
+			<Standings
+				players={pile.players.map((p) => ({
+					userId: p.userId,
+					name: p.name,
+					avatar: avatars.get(p.userId) ?? null,
+					wins: p.wins
+				}))}
+			/>
+		</Sheet>
+	{:else if showResults && view}
 		<Sheet title="Game over" onclose={closeResults}>
 			<Results
 				players={view.players.map((p) => ({
@@ -266,8 +309,10 @@
 			/>
 		</Sheet>
 	{/if}
-	{#if showRules}<RulesSheet
-			settings={r.room.settings}
+	{#if showRules && isPile}
+		<PileRules settings={r.room.settings as PileSettings} onclose={() => (showRules = false)} />
+	{:else if showRules}<RulesSheet
+			settings={r.room.settings as Settings}
 			tab={rulesTab}
 			onclose={() => (showRules = false)}
 		/>{/if}

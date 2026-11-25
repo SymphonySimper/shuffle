@@ -31,7 +31,7 @@
 	} from '#lib/rules/client.ts';
 	import Icon from './kit/Icon.svelte';
 	import Num from './kit/Num.svelte';
-	import { driftOut, fadeIn, popIn } from './motion';
+	import { fadeIn } from './motion';
 	import Bait from './table/Bait.svelte';
 	import BeamLayer from './table/BeamLayer.svelte';
 	import Board from './table/Board.svelte';
@@ -52,6 +52,7 @@
 	import { Flights as FlightList, LIE } from './table/flights.svelte';
 	import { DECK, HAND, project, STAGE_W, type Pt } from './table/geometry';
 	import HeldFan from './table/HeldFan.svelte';
+	import Labels, { Sayings } from './table/Labels.svelte';
 	import Lights from './table/Lights.svelte';
 	import { lineupOf } from './table/lineup';
 	import MyCards from './table/MyCards.svelte';
@@ -264,13 +265,8 @@
 
 	/** what each player did last this street, on their seat */
 	let moves = $state<Record<string, Move>>({});
-	let labels = $state<{ id: number; text: string; at: Pt }[]>([]);
-	let labelId = 0;
-	function say(at: Pt, text: string) {
-		const id = ++labelId;
-		labels.push({ id, text, at });
-		setTimeout(() => (labels = labels.filter((l) => l.id !== id)), 2200);
-	}
+	const sayings = new Sayings();
+	const say = (at: Pt, text: string) => sayings.say(at, text);
 	async function confetti(power: number) {
 		if (quality.low) return;
 		const { default: c } = await import('canvas-confetti');
@@ -591,17 +587,7 @@
 						{/key}
 					{/each}
 				{/if}
-				{#each labels as l (l.id)}
-					<div
-						class="label"
-						style:left="{l.at[0]}px"
-						style:top="{l.at[1] - 44}px"
-						in:popIn
-						out:driftOut
-					>
-						{l.text}
-					</div>
-				{/each}
+				<Labels {sayings} />
 			</div>
 		</div>
 		{#if waiting}
@@ -734,16 +720,6 @@
 	}
 	.said {
 		position: absolute;
-	}
-	.label {
-		position: absolute;
-		transform: translate(-50%, 0);
-		padding: 3px 10px;
-		border-radius: 999px;
-		background: rgba(22, 8, 24, 0.9);
-		color: #ffcf4a;
-		font: 14px var(--font-chunky);
-		white-space: nowrap;
 	}
 	.privacy {
 		position: fixed;

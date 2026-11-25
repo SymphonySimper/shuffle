@@ -345,7 +345,18 @@ const GLYPHS: Record<string, string[]> = {
 	N: ['#..#', '##.#', '#.##', '#..#', '#..#'],
 	O: ['###', '#.#', '#.#', '#.#', '###'],
 	Y: ['#.#', '#.#', '.#.', '.#.', '.#.'],
-	' ': ['..', '..', '..', '..', '..']
+	' ': ['..', '..', '..', '..', '..'],
+	'+': ['...', '.#.', '###', '.#.', '...'],
+	'0': ['###', '#.#', '#.#', '#.#', '###'],
+	'1': ['.#.', '##.', '.#.', '.#.', '###'],
+	'2': ['##.', '..#', '.#.', '#..', '###'],
+	'3': ['##.', '..#', '.#.', '..#', '##.'],
+	'4': ['#.#', '#.#', '###', '..#', '..#'],
+	'5': ['###', '#..', '##.', '..#', '##.'],
+	'6': ['###', '#..', '###', '#.#', '###'],
+	'7': ['###', '..#', '.#.', '.#.', '.#.'],
+	'8': ['###', '#.#', '###', '#.#', '###'],
+	'9': ['###', '#.#', '###', '..#', '###']
 };
 
 /** Every frame of `text` scrolling right to left across the screen, in 5-dot capitals. */
@@ -358,6 +369,17 @@ export function scroll(text: string): Rows[] {
 			const r = band[y - top];
 			return r ? ('.'.repeat(FACE_W) + r + '.'.repeat(FACE_W)).slice(off, off + FACE_W) : '';
 		}).map((row) => row.padEnd(FACE_W, '.'))
+	);
+}
+
+/** A short tally (up to three characters, like "+14") held still in the middle of the screen. */
+export function tally(text: string): Rows {
+	const band = ['', '', '', '', ''];
+	for (const ch of text.slice(0, 3))
+		GLYPHS[ch]!.forEach((g, i) => (band[i] += (band[i] ? '.' : '') + g));
+	const pad = Math.max(0, Math.floor((FACE_W - band[0]!.length) / 2));
+	return Array.from({ length: FACE_H }, (_, y) =>
+		('.'.repeat(pad) + (band[y - 2] ?? '')).padEnd(FACE_W, '.').slice(0, FACE_W)
 	);
 }
 

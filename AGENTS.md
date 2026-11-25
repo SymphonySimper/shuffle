@@ -14,10 +14,11 @@ for how the game, the dealer and the backend are meant to work.
   `just sizes` (every size in `e2e/devices.ts`, 320 px phones to desktop;
   it fails if a page scrolls sideways). Check its rare states too: error,
   empty, signed out, low effects. Dev pages show parts on their own:
-  `/dev/table`, `/dev/loading`, `/dev/error`, `/dev/results`, `/dev/votes`
-  (each file's top comment lists its options).
-- Table, rules or backend change: `just games` plays real 2, 4 and 6 player
-  games on mixed devices and checks every screen after every move.
+  `/dev/table`, `/dev/pile`, `/dev/loading`, `/dev/error`, `/dev/results`,
+  `/dev/votes` (each file's top comment lists its options).
+- Table, rules or backend change: `just games` (poker) and `just pile`
+  (Pile-Up) play real 2, 4 and 6 player games on mixed devices and check
+  every screen after every move.
 - Anything drawn on the table or animated: `just gpu` (see "Smooth on old
   phones").
 
