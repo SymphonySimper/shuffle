@@ -335,7 +335,8 @@ dealt automatically 8 seconds apart (sooner once everyone taps NEXT ROUND).
     the felt and on Telly's screen while the lights drop. Naming a colour turns
     your bar into four colour buttons; a 7 lights the seats to tap.
 *   **Your hand**: fanned along the bottom; playable cards stand up, the rest
-    are shaded. Tap a card to lift it, then tap it again or flick it up. With
+    are shaded. Tap a card to lift it (its name shows over your hand, with
+    its colour's shape), then tap it again or flick it up. With
     a mouse (not on touch screens, not with low effects) the hand magnifies
     under the pointer like the macOS Dock: the nearest card grows and stands
     up, its neighbours grow less and slide apart.

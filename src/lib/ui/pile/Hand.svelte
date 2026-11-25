@@ -50,7 +50,8 @@
 	import { quality } from '#lib/client/quality.svelte.ts';
 	import Icon from '../kit/Icon.svelte';
 	import { fadeIn, fadeOut } from '../motion';
-	import Face from './Face.svelte';
+	import Face, { SWATCH } from './Face.svelte';
+	import Shape from './Shape.svelte';
 	import { STAGE_W } from '../table/geometry';
 	import { fan, HAND_CARD_W, HAND_Y } from './geometry';
 	import { magnify } from './magnify';
@@ -75,6 +76,8 @@
 	const sorted = $derived(sortHand(hand));
 	const spots = $derived(fan(sorted.length));
 	const ok = $derived(new Set(playable));
+	/** the card you lifted, while it's still in your hand */
+	const picked = $derived(selected !== null && hand.includes(selected) ? selected : null);
 
 	/** a mouse, not a finger: only then do the cards follow the pointer */
 	const mouse =
@@ -135,7 +138,15 @@
 
 <span class="ruler" bind:this={ruler} style:width="{STAGE_W}px"></span>
 
-{#if hint}
+{#if picked !== null}
+	{@const c = cardOf(picked)}
+	<!-- the card you lifted, by name, where the hint goes -->
+	<div class="hint" style:top="{HAND_Y - HAND_CARD_W * 1.42 - 52}px" aria-live="polite">
+		{#if c.color}<span class="shape" style:color={SWATCH[c.color]}>
+				<Shape color={c.color} size="13px" />
+			</span>{/if}{nameOf(picked).toUpperCase()}
+	</div>
+{:else if hint}
 	<div class="hint" style:top="{HAND_Y - HAND_CARD_W * 1.42 - 52}px" in:fadeIn out:fadeOut>
 		<span class="up"><Icon name="up" size={14} stroke={2.6} /></span>{hint}
 	</div>
@@ -229,7 +240,8 @@
 		font: 13px/1 var(--font-chunky);
 		letter-spacing: 1px;
 	}
-	.up {
+	.up,
+	.shape {
 		display: flex;
 		color: #ffcf4a;
 	}
