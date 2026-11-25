@@ -29,7 +29,7 @@
 	import Carry from './table/Carry.svelte';
 	import ChipPile from './table/ChipPile.svelte';
 	import { chipList, CHIP_COLOR, looksLike, pilesAround, seeded, without } from './table/chips';
-	import { Dealer, TV_PIVOT } from './table/dealer.svelte';
+	import { Dealer, TAUNTS, TV_PIVOT, type Taunt } from './table/dealer.svelte';
 	import Dock from './table/Dock.svelte';
 	import { EMOJI } from './table/emotes';
 	import {
@@ -694,10 +694,13 @@
 		dealing.held[job.userId] = true;
 		if (Object.keys(dealing.picked).every((id) => dealing!.held[id])) dealing = null;
 	}
-	function toss(userId: string) {
-		if (!holding(userId) || (userId !== me?.userId && !slotMap.has(userId))) return;
+	function toss(userId: string, then?: () => void) {
+		if (!holding(userId) || (userId !== me?.userId && !slotMap.has(userId))) {
+			if (then) gsap.delayedCall(0.4, then);
+			return;
+		}
 		if (userId === me?.userId && flungHand === view.handNo) {
-			muck(userId);
+			muck(userId, then);
 			return;
 		}
 		const h = handOf(userId);
@@ -712,10 +715,13 @@
 			duration: 450,
 			toss: true
 		});
-		muck(userId);
+		muck(userId, then);
 	}
-	function muck(userId: string) {
-		if (quality.low) return;
+	function muck(userId: string, then?: () => void) {
+		if (quality.low) {
+			if (then) gsap.delayedCall(0.4, then);
+			return;
+		}
 		const pair = feltPair(userId);
 		const [x, y, k] = project((pair[0]!.u + pair[1]!.u) / 2, (pair[0]!.v + pair[1]!.v) / 2);
 		const w = pair[0]!.w * k;
@@ -727,9 +733,27 @@
 				dealer.release(beam);
 				dealer.dissolve([x, y], w * 1.5, w * 0.9, BACKS, 18).then(() => {
 					if (!dealer.busy) dealer.rest();
+					then?.();
 				});
 			});
 		});
+	}
+	/**
+	 * The folds he has a go at: always one where checking was free, otherwise
+	 * about one in three, never the same player twice running, never for a
+	 * timeout or someone leaving. Every screen picks the same.
+	 */
+	let lastTaunt: { userId: string; kind: Taunt } | null = null;
+	function tauntFor(e: { userId: string; free?: boolean; forced?: boolean }): Taunt | null {
+		if (e.forced) return null;
+		let roll = 2166136261;
+		for (const c of `${gameId}:${view.handNo}:${e.userId}`)
+			roll = Math.imul(roll ^ c.charCodeAt(0), 16777619) >>> 0;
+		if (!e.free && (roll % 3 !== 0 || lastTaunt?.userId === e.userId)) return null;
+		const kinds = TAUNTS.filter((k) => k !== lastTaunt?.kind);
+		const kind = kinds[Math.floor(roll / 3) % kinds.length]!;
+		lastTaunt = { userId: e.userId, kind };
+		return kind;
 	}
 	function flyFlat(
 		d: number,
@@ -956,6 +980,7 @@
 	function handle(e: GameEvent) {
 		switch (e.t) {
 			case 'hand': {
+				dealer.hush();
 				moves = {};
 				const hand = e.handNo;
 				dealing = { hand, landed: {}, picked: {}, held: {} };
@@ -1154,7 +1179,12 @@
 					play('pot', { volume: 0.7, delayMs: 120 });
 				} else if (e.kind === 'fold') {
 					if (e.userId !== me?.userId || flungHand !== view.handNo) play('fold', { volume: 0.75 });
-					toss(e.userId);
+					const kind = tauntFor(e);
+					const mine = e.userId === me?.userId;
+					toss(
+						e.userId,
+						kind ? () => dealer.taunt(kind, mine ? myAvatar : avatarAt(e.userId), mine) : undefined
+					);
 				} else if (e.kind === 'check') play('check', { volume: 0.8 });
 				break;
 			case 'win': {

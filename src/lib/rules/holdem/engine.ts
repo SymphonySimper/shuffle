@@ -133,7 +133,7 @@ export function leaveSeat(
 		const fromSeat = s.toAct === p.userId ? p.seat : null;
 		p.folded = true;
 		p.needsAction = false;
-		events.push({ t: 'act', userId, kind: 'fold' });
+		events.push({ t: 'act', userId, kind: 'fold', forced: true });
 		p.seat = null;
 		p.status = kicked ? 'kicked' : 'left';
 		events.push({ t: 'seat', userId, status: p.status, seat: null });
@@ -159,7 +159,7 @@ export function forcedSkip(
 	p.needsAction = false;
 	p.status = 'sitting_out';
 	const events: GameEvent[] = [
-		{ t: 'act', userId, kind: 'fold' },
+		{ t: 'act', userId, kind: 'fold', forced: true },
 		{ t: 'seat', userId, status: 'sitting_out', seat: p.seat }
 	];
 	advance(s, now, events, p.seat);
@@ -415,7 +415,7 @@ export function act(
 	switch (intent.kind) {
 		case 'fold':
 			p.folded = true;
-			events.push({ t: 'act', userId, kind: 'fold' });
+			events.push({ t: 'act', userId, kind: 'fold', ...(legal.canCheck && { free: true }) });
 			break;
 		case 'check':
 			if (!legal.canCheck) return fail('ILLEGAL_ACTION');

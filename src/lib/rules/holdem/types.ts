@@ -87,7 +87,17 @@ export type GameEvent = { only?: string } & (
 	| { t: 'hand'; handNo: number; button: number; dealt: string[] }
 	| { t: 'hole'; cards: Card[] }
 	| { t: 'chips'; from: string; to: string; chips: Chips; reason: ChipReason }
-	| { t: 'act'; userId: string; kind: string; amount?: number; allIn?: boolean }
+	| {
+			t: 'act';
+			userId: string;
+			kind: string;
+			amount?: number;
+			allIn?: boolean;
+			/** A fold when checking was free. */
+			free?: boolean;
+			/** A fold nobody chose: the turn timed out or the player left. */
+			forced?: boolean;
+	  }
 	| { t: 'board'; street: Phase; cards: Card[] }
 	| { t: 'reveal'; userId: string; cards: Card[]; category: Category; best: Card[] }
 	| { t: 'win'; userId: string; amount: number; category: Category | null; uncontested: boolean }

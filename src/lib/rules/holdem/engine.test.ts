@@ -96,6 +96,20 @@ describe('a hand with antes only', () => {
 		});
 	});
 
+	it('says whether a fold was free or forced', () => {
+		const s = ok(startHand(game(3), deriveDeck('c'.repeat(64), 1, 1), T));
+		const fold = (r: ReturnType<typeof act>) =>
+			r.ok ? r.events.find((e) => e.t === 'act' && e.kind === 'fold') : undefined;
+		expect(fold(act(s, 'b', { kind: 'fold' }, T))).toMatchObject({ free: true });
+		const bet = play(s, 'b', { kind: 'bet', amount: 20 });
+		const paid = fold(act(bet, 'c', { kind: 'fold' }, T));
+		expect(paid).toBeDefined();
+		expect(paid).not.toHaveProperty('free');
+		expect(paid).not.toHaveProperty('forced');
+		expect(fold(forcedSkip(bet, 'c', bet.turnNo, T))).toMatchObject({ forced: true });
+		expect(fold(leaveSeat(bet, 'c', T))).toMatchObject({ forced: true });
+	});
+
 	it('everyone folding to a bet ends the hand uncontested', () => {
 		let s = game(3);
 		s = ok(startHand(s, deriveDeck('c'.repeat(64), 1, 1), T));

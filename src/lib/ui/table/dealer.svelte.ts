@@ -1,11 +1,24 @@
 import { gsap } from 'gsap';
-import { beam } from '#lib/client/sound.svelte.ts';
+import { beam, voice, type Voice } from '#lib/client/sound.svelte.ts';
 import { FACES, scroll, type Face, type Rows } from './faces';
 import type { Pt } from './geometry';
 
 export const TV_PIVOT: Pt = [206, 102];
 const EXIT = 32;
 const ALL_IN = scroll('ALL IN');
+const BOK = scroll('BOK BOK');
+const BYE = scroll('BYE BYE');
+
+/** What he does to someone who folds. */
+export const TAUNTS = ['chicken', 'cackle', 'raspberry', 'gobble'] as const;
+export type Taunt = (typeof TAUNTS)[number];
+/** With low effects each taunt is one still face and one sound. */
+const STILL: Record<Taunt, [Face, Voice]> = {
+	chicken: ['chick', 'bok'],
+	cackle: ['cackle', 'giggle'],
+	raspberry: ['rasp1', 'brrt'],
+	gobble: ['wink', 'bye']
+};
 
 export interface Beam {
 	target: Pt | (() => Pt);
@@ -48,6 +61,8 @@ interface Spark {
 	t: number;
 	life: number;
 	r: number;
+	/** Gravity, for tears. */
+	g?: number;
 }
 interface Ring {
 	x: number;
@@ -102,6 +117,7 @@ export class Dealer {
 	private watching: Face | null = null;
 	private shouting: gsap.core.Timeline | null = null;
 	private tempting: gsap.core.Timeline | null = null;
+	private taunting: gsap.core.Timeline | null = null;
 
 	constructor(private low: () => boolean) {}
 
@@ -139,6 +155,7 @@ export class Dealer {
 			blinker.kill();
 			this.shouting?.kill();
 			this.tempting?.kill();
+			this.taunting?.kill();
 			gsap.killTweensOf(this.pose);
 			this.beams.clear();
 			this.engulf();
@@ -175,6 +192,7 @@ export class Dealer {
 
 	/** Someone just went all in: a jump, a gasp, ALL IN across the screen. */
 	shout() {
+		this.hush();
 		if (this.low()) return;
 		this.dozeNow(false);
 		this.shouting?.kill();
@@ -200,6 +218,7 @@ export class Dealer {
 	 */
 	watch(x: number | null) {
 		const calm = this.low();
+		if (x !== null) this.hush();
 		if (x === null) {
 			if (!this.watching) return;
 			this.watching = null;
@@ -247,6 +266,7 @@ export class Dealer {
 		const calm = this.low();
 		this.tempting?.kill();
 		this.tempting = null;
+		if (at !== null) this.hush();
 		if (at === null) {
 			if (!this.evil) return;
 			this.evil = false;
@@ -302,6 +322,7 @@ export class Dealer {
 		if (fresh) this.kick(1.2);
 	}
 	look(x: number) {
+		if (this.taunting) return;
 		gsap.to(this.pose, {
 			tilt: clamp((x - TV_PIVOT[0]) / 11, -10, 10),
 			dx: clamp((x - TV_PIVOT[0]) / 20, -6, 6),
@@ -370,7 +391,216 @@ export class Dealer {
 		for (let i = 0; i < 6; i++) this.spark([x + rnd(-30, 30), y - rnd(10, 60)]);
 	}
 
+	/**
+	 * Someone folded: he has a go at them. `seat` is theirs on the stage;
+	 * `close` is you, and he leans right into your screen.
+	 */
+	taunt(kind: Taunt, seat: Pt, close = false) {
+		if (this.watching || this.evil) return;
+		this.hush();
+		this.dozeNow(false);
+		const tl = gsap.timeline({ onComplete: () => this.hush() });
+		this.taunting = tl;
+		const face = (f: Face) => () => void (this.screen = FACES[f]);
+		const say = (v: Voice, opts?: Parameters<typeof voice>[1]) => () => voice(v, opts);
+		if (this.low()) {
+			const [f, v] = STILL[kind];
+			tl.call(face(f))
+				.call(say(v, { seconds: 0.5 }))
+				.to({}, { duration: 1.6 });
+			return;
+		}
+		const dx = seat[0] - TV_PIVOT[0];
+		const side = dx < 0 ? -1 : 1;
+		const lean = close
+			? { leanX: 0, leanY: 24, leanT: 0, zoom: 1.35 }
+			: {
+					leanX: clamp(dx * 0.2, -34, 34),
+					leanY: clamp((seat[1] - TV_PIVOT[1]) * 0.08, 0, 24),
+					leanT: clamp(dx / 14, -11, 11),
+					zoom: 1.08
+				};
+		// a jab at them: deeper into your screen, or sideways at a seat
+		const jab = close
+			? { leanY: lean.leanY + 9 }
+			: { leanX: lean.leanX + side * 7, leanT: lean.leanT + side * 5 };
+		const towards = (ease = 'back.out(2)', duration = 0.45) =>
+			tl.to(this.pose, { ...lean, duration, ease });
+		const frames = (rows: Rows[], at: number, step = 0.05) =>
+			rows.forEach((f, i) => tl.call(() => void (this.screen = f), [], at + i * step));
+
+		switch (kind) {
+			case 'chicken': {
+				// chicken face, pecks at them with a cluck, flaps, BOK BOK
+				tl.call(face('chick'));
+				towards();
+				for (let i = 0; i < 4; i++) {
+					tl.call(face('peck')).call(say('bok', { volume: 0.4, pitch: 1 + (i % 2) * 0.08 }));
+					tl.to(this.pose, {
+						...jab,
+						sq: 0.9,
+						antL: -38,
+						antR: 38,
+						duration: 0.09,
+						ease: 'power2.in'
+					});
+					tl.call(face('chick'));
+					tl.to(this.pose, {
+						...lean,
+						sq: 1,
+						antL: 8,
+						antR: -8,
+						duration: 0.14,
+						ease: 'power2.out'
+					});
+				}
+				const t = tl.duration();
+				tl.to(
+					this.pose,
+					{ antL: -30, antR: 30, duration: 0.11, yoyo: true, repeat: 15, ease: 'sine.inOut' },
+					t
+				);
+				frames(BOK, t);
+				tl.call(say('bok', { volume: 0.4 }), [], t + 0.25);
+				tl.call(say('bok', { volume: 0.4, pitch: 1.08 }), [], t + 0.45);
+				tl.call(say('bok', { volume: 0.4 }), [], t + 0.95);
+				tl.call(say('bok', { volume: 0.4, pitch: 1.08 }), [], t + 1.15);
+				tl.to({}, { duration: 0.15 });
+				break;
+			}
+			case 'cackle': {
+				// cracks up: bounces, tears fly off the screen
+				tl.call(face('happy'));
+				towards('back.out(2)', 0.4);
+				const t = tl.duration();
+				for (let i = 0; i < 14; i++) {
+					const at = t + i * 0.12;
+					tl.call(face(i % 2 ? 'cackle' : 'happy'), [], at);
+					if (i % 2 === 0) tl.call(say('giggle', { volume: 0.4, pitch: 1.1 - i * 0.02 }), [], at);
+					tl.to(this.pose, { hop: -7, sq: 1.08, duration: 0.06, ease: 'power1.out' }, at);
+					tl.to(this.pose, { hop: 0, sq: 0.94, duration: 0.06, ease: 'power1.in' }, at + 0.06);
+					tl.to(this.pose, { leanT: lean.leanT + (i % 2 ? -5 : 5), duration: 0.12 }, at);
+					if (i % 3 === 0) tl.call(() => this.tears(), [], at);
+				}
+				tl.to(this.pose, { antL: -14, antR: 14, duration: 0.12, yoyo: true, repeat: 13 }, t);
+				tl.to(this.pose, { sq: 1, duration: 0.1 });
+				tl.call(face('cackle'));
+				tl.to({}, { duration: 0.35 });
+				break;
+			}
+			case 'raspberry': {
+				// tongue out, buzzing, spitting pixels at them
+				tl.call(face('rasp1'));
+				towards('back.out(2.5)', 0.35);
+				const t = tl.duration();
+				tl.call(say('brrt', { volume: 0.5, seconds: 1.2 }), [], t);
+				for (let i = 0; i < 20; i++) {
+					const at = t + i * 0.06;
+					tl.call(face(i % 2 ? 'rasp2' : 'rasp1'), [], at);
+					tl.to(this.pose, { dx: i % 2 ? -2.6 : 2.6, sq: i % 2 ? 0.97 : 1.03, duration: 0.03 }, at);
+					if (i % 2 === 0) tl.call(() => this.spit(seat), [], at);
+				}
+				tl.to(this.pose, { antL: -6, antR: 6, duration: 0.05, yoyo: true, repeat: 23 }, t);
+				tl.call(face('smug'));
+				tl.to(this.pose, { dx: 0, sq: 1, duration: 0.15 });
+				tl.to({}, { duration: 0.7 });
+				break;
+			}
+			case 'gobble': {
+				// chews their cards up, winks, waves bye with an antenna
+				tl.call(face('wink'));
+				for (let i = 0; i < 3; i++) {
+					tl.call(face('gape'));
+					tl.to(this.pose, { sq: 1.1, duration: 0.1 });
+					tl.call(face('chew')).call(say('chomp', { volume: 0.55 }));
+					tl.to(this.pose, { sq: 0.88, duration: 0.09, ease: 'power2.in' });
+				}
+				tl.to(this.pose, { sq: 1, duration: 0.4, ease: 'elastic.out(1,.4)' });
+				tl.call(face('wink'), [], '-=0.3');
+				tl.to(this.pose, {
+					...lean,
+					leanY: lean.leanY * 0.5,
+					zoom: 1 + (lean.zoom - 1) * 0.6,
+					duration: 0.5,
+					ease: 'back.out(2)'
+				});
+				const t = tl.duration();
+				tl.to(
+					this.pose,
+					{ antR: 34, duration: 0.16, yoyo: true, repeat: 9, ease: 'sine.inOut' },
+					t
+				);
+				tl.to(this.pose, { tip: 1, duration: 0.2 }, t);
+				frames(BYE, t + 0.35);
+				tl.call(say('bye', { volume: 0.45 }), [], t + 0.6);
+				tl.to(this.pose, { tip: 0, duration: 0.3 });
+				break;
+			}
+		}
+	}
+	/** Stops a taunt and floats back. */
+	hush() {
+		if (!this.taunting) return;
+		this.taunting.kill();
+		this.taunting = null;
+		this.screen = null;
+		gsap.to(this.pose, {
+			leanX: 0,
+			leanY: 0,
+			leanT: 0,
+			zoom: 1,
+			dx: 0,
+			hop: 0,
+			sq: 1,
+			antL: 0,
+			antR: 0,
+			tip: 0,
+			duration: this.low() ? 0.01 : 0.8,
+			ease: 'elastic.out(1,.6)',
+			overwrite: 'auto'
+		});
+	}
+	/** Where his screen is now, on the stage. */
+	private screenAt(): Pt {
+		const p = this.pose;
+		const lift = 32 * (p.zoom - 1);
+		return [TV_PIVOT[0] + p.dx + p.leanX, TV_PIVOT[1] + (this.low() ? 0 : p.bob) + p.leanY - lift];
+	}
+	private tears() {
+		const [x, y] = this.screenAt();
+		const half = 36 * this.pose.zoom;
+		for (const side of [-1, 1])
+			this.sparks.push({
+				x: x + side * half,
+				y: y - 6,
+				vx: side * rnd(40, 70),
+				vy: -rnd(50, 80),
+				g: 360,
+				t: 0,
+				life: rnd(0.7, 0.9),
+				r: rnd(1.6, 2.2)
+			});
+	}
+	private spit(to: Pt) {
+		const [x, y] = this.screenAt();
+		const from: Pt = [x, y + 14 * this.pose.zoom];
+		for (let i = 0; i < 3; i++) {
+			const life = rnd(0.45, 0.7);
+			const k = rnd(0.35, 0.85);
+			this.sparks.push({
+				x: from[0] + rnd(-4, 4),
+				y: from[1],
+				vx: ((to[0] - from[0]) * k) / life + rnd(-30, 30),
+				vy: ((to[1] - from[1]) * k) / life,
+				t: 0,
+				life,
+				r: rnd(1, 2)
+			});
+		}
+	}
+
 	rest() {
+		if (this.taunting) return;
 		this.look(TV_PIVOT[0]);
 		if (!this.revert) this.face = this.watching ?? 'idle';
 	}
@@ -521,6 +751,7 @@ export class Dealer {
 	private step(dt: number) {
 		for (const s of this.sparks) {
 			s.t += dt;
+			s.vy += (s.g ?? 0) * dt;
 			s.x += s.vx * dt;
 			s.y += s.vy * dt;
 		}

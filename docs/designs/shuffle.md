@@ -384,8 +384,16 @@ than 2 hours, in case a scheduled job was lost.
     shuffling it in the air: one of five moves (riffle, overhand, cuts,
     spring, a spinning ring), never the same twice running. The loading
     screen is the dealer doing the same, round and round, while its screen
-    counts loading dots. Animated with GSAP. With low effects there
-    are no beams or particles and the TV holds still. Rejected directions:
+    counts loading dots. When someone folds he may **taunt** them once the
+    beam has their cards: chicken face and BOK BOK, cackling with tears,
+    a raspberry spitting pixels, or chewing the cards and waving BYE BYE,
+    each with a little synthesized TV-speaker voice. He leans at their seat,
+    or right into your screen when it is you. Always for a fold that could
+    have been a free check, otherwise about one fold in three (never the
+    same player twice running, never the same taunt twice), never for a
+    timeout or someone leaving; every screen picks the same one. Animated
+    with GSAP. With low effects there are no beams or particles and the TV
+    holds still (a taunt is just its face and voice). Rejected directions:
     hand-drawn characters (a crow dealer in several takes, an ember blob),
     gloves or hands, chip-carrying creatures, pixel art. A **padlock** snaps
     shut or springs open on lock and unlock.
