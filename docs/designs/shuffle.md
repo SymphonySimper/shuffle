@@ -329,8 +329,9 @@ dealt automatically 8 seconds apart (sooner once everyone taps NEXT ROUND).
     nothing starts before the card just played has landed. Your turn (its
     buttons and playable cards) waits until every card flying into your hand
     has landed, so nothing moves under your thumb. It carries a
-    knocked-out hand back under the deck. A dotted ring round the middle shows
-    the way play goes in the colour to match. Seats show card counts (amber,
+    knocked-out hand back under the deck. A thin line painted round the felt,
+    parallel to the rail like poker's all-in inlay, shows the colour to match;
+    arrowheads on it point the way play goes and spin round on a turn back. Seats show card counts (amber,
     then red, as they near `outAt`; LAST CARD at one). A pile-up's total glows on
     the felt and on Telly's screen while the lights drop. Naming a colour turns
     your bar into four colour buttons; a 7 lights the seats to tap.
