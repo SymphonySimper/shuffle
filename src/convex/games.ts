@@ -1,14 +1,34 @@
 import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import { internalMutation } from './_generated/server';
-import { act as applyIntent } from '../lib/rules/holdem/engine';
-import { IDLE_END_MS, nextHandDelay } from '../lib/rules/holdem/settings';
-import type { HoldemState, Intent } from '../lib/rules/holdem/types';
+import type { AnyIntent, AnyState } from '../lib/rules/games';
+import { IDLE_END_MS } from '../lib/rules/holdem/settings';
 import { userMutation, userQuery } from './model/fn';
-import { dealIfSettled, finishGame, loadGame, must, tryNextHand, writeGame } from './model/game';
+import {
+	dealIfSettled,
+	finishGame,
+	loadGame,
+	must,
+	rulesOf,
+	tryNextHand,
+	writeGame
+} from './model/game';
 import { checkBuild, fail, getMember, getRoom, requireMember } from './model/util';
 
+const vColor = v.union(v.literal('red'), v.literal('gold'), v.literal('green'), v.literal('blue'));
 const vIntent = v.union(
+	// Pile-Up
+	v.object({
+		kind: v.literal('play'),
+		card: v.number(),
+		color: v.optional(vColor),
+		target: v.optional(v.string())
+	}),
+	v.object({ kind: v.literal('draw') }),
+	v.object({ kind: v.literal('take') }),
+	v.object({ kind: v.literal('keep') }),
+	v.object({ kind: v.literal('pick'), color: vColor }),
+	// poker
 	v.object({ kind: v.literal('fold') }),
 	v.object({ kind: v.literal('check') }),
 	v.object({ kind: v.literal('call') }),
@@ -21,7 +41,6 @@ const vIntent = v.union(
 	v.object({ kind: v.literal('show') }),
 	v.object({ kind: v.literal('skip') })
 );
-const BETTING = new Set(['fold', 'check', 'call', 'bet', 'raise', 'allIn']);
 
 const tableView_ = userQuery({ roomId: v.id('rooms') }, async (ctx, userId, { roomId }) => {
 	if (!(await getMember(ctx, roomId, userId))) return null;
@@ -57,9 +76,10 @@ const act_ = userMutation(
 		await requireMember(ctx, roomId, userId);
 		if (room.status !== 'playing') fail('GAME_NOT_RUNNING');
 		const { game, state } = await loadGame(ctx, room);
-		if (BETTING.has(intent.kind) && turnNo !== state.turnNo) fail('STALE_STATE');
+		const rules = rulesOf(state);
+		if (rules.isTurnIntent(intent.kind) && turnNo !== state.turnNo) fail('STALE_STATE');
 		const now = Date.now();
-		const { value, events } = must(applyIntent(state, userId, intent as Intent, now));
+		const { value, events } = must(rules.act(state, userId, intent as AnyIntent, now));
 		if (value === state) return null;
 		await writeGame(ctx, room, game, value, events, now);
 		const vote = room.vote;
@@ -79,11 +99,11 @@ const act_ = userMutation(
 			intent.kind === 'skip' || intent.kind === 'borrow'
 		);
 		const handEndedAt = value.turnStartedAt;
-		const nextHandDue = value.lastHand ? handEndedAt + nextHandDelay(value.lastHand) : now;
-		if (value.phase === 'between' && (intent.kind === 'borrow' || intent.kind === 'return'))
+		const nextHandDue = rules.handNo(value) > 0 ? handEndedAt + rules.nextDelay(value) : now;
+		if (rules.between(value) && (intent.kind === 'borrow' || intent.kind === 'return'))
 			await ctx.scheduler.runAfter(Math.max(1_500, nextHandDue - now), internal.games.nextHand, {
 				gameId: game._id,
-				handNo: value.handNo
+				handNo: rules.handNo(value)
 			});
 		return null;
 	}
@@ -95,7 +115,9 @@ export const nextHand = internalMutation({
 	args: { gameId: v.id('games'), handNo: v.number() },
 	handler: async (ctx, { gameId, handNo }) => {
 		const game = await ctx.db.get(gameId);
-		if (!game || (game.state as HoldemState).handNo !== handNo) return;
+		if (!game) return;
+		const state = game.state as AnyState;
+		if (rulesOf(state).handNo(state) !== handNo) return;
 		await tryNextHand(ctx, gameId, Date.now());
 	}
 });

@@ -2,8 +2,7 @@ import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc } from './_generated/dataModel';
 import { internalMutation, type MutationCtx } from './_generated/server';
-import { forcedSkip } from '../lib/rules/holdem/engine';
-import type { HoldemState } from '../lib/rules/holdem/types';
+import type { AnyState } from '../lib/rules/games';
 import {
 	canCall,
 	castVote,
@@ -14,7 +13,7 @@ import {
 	type VoteContext
 } from '../lib/rules/votes';
 import { userMutation } from './model/fn';
-import { finishGame, loadGame, tryNextHand, writeGame } from './model/game';
+import { finishGame, loadGame, rulesOf, tryNextHand, writeGame } from './model/game';
 import { checkBuild, fail, getRoom, membersOf, requireMember } from './model/util';
 import { vacateSeat } from './rooms';
 
@@ -33,7 +32,7 @@ async function context(ctx: MutationCtx, room: Doc<'rooms'>, now: number): Promi
 	let turnStartedAt = now;
 	if (room.status === 'playing' && room.currentGameId) {
 		const game = await ctx.db.get(room.currentGameId);
-		const state = game?.state as HoldemState | undefined;
+		const state = game?.state as AnyState | undefined;
 		if (state) ({ toAct, turnNo, turnStartedAt } = state);
 	}
 	return {
@@ -83,7 +82,7 @@ async function settle(ctx: MutationCtx, room: Doc<'rooms'>, vote: Vote, now: num
 		case 'skip': {
 			if (fresh.status !== 'playing') break;
 			const { game, state } = await loadGame(ctx, fresh);
-			const r = forcedSkip(state, vote.target!, vote.turnNo!, now);
+			const r = rulesOf(state).forcedSkip(state, vote.target!, vote.turnNo!, now);
 			if (r.ok) await writeGame(ctx, fresh, game, r.value, r.events, now);
 			break;
 		}

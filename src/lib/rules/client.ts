@@ -24,3 +24,19 @@ export {
 	validateSettings
 } from './holdem/settings';
 export { effectTier, rulesSummary } from './holdem/presentation';
+export { gameOf, type GameKind, type RoomSettings } from './games';
+export {
+	cardOf,
+	COLORS,
+	drawValue,
+	find as findCard,
+	isWild,
+	type Color,
+	type Kind as CardKind,
+	type PileCard
+} from './pileup/cards';
+export type { PileLegal } from './pileup/engine';
+export type { PileEvent, PileIntent, PileSettings, RoundResult } from './pileup/types';
+export type { PilePublicPlayer, PileSeatView, PileView } from './pileup/views';
+export { HAND_SIZE, NEXT_ROUND_DELAY_MS, OUT_MAX, OUT_MIN, PILE_DEFAULTS } from './pileup/settings';
+export { cardGuide, pileSummary, type GuideRow } from './pileup/presentation';
