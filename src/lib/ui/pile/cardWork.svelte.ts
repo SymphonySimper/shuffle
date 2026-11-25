@@ -33,7 +33,7 @@ export interface Lift {
 /** the width the Flights layer draws a card back at */
 const FLIGHT_W = 34;
 /** how long a played card takes from hand to pile (Thrown.svelte) */
-export const THROW_MS = 950;
+export const THROW_MS = 850;
 
 export class CardWork {
 	#stage: Stage;
@@ -48,14 +48,15 @@ export class CardWork {
 	incoming = $state.raw(new Set<number>());
 	/** cards still flying to each other player, so their count climbs as they land */
 	owed = $state<Record<string, number>>({});
-	/** who is taking a pile-up right now: its total counts down as the cards land */
-	taker = $state<string | null>(null);
+	/** who is taking a pile-up right now: the total counts down as their cards land */
+	takers = $state.raw(new Set<string>());
+	/** a pile-up's total before the draw card on its way lands (null: show the real one) */
+	heldPile = $state<number | null>(null);
+	/** cards still flying to whoever took the latest pile-up (an earlier take finishes quietly) */
 	get takingLeft(): number {
-		return !this.taker
-			? 0
-			: this.taker === this.#me()
-				? this.incoming.size
-				: (this.owed[this.taker] ?? 0);
+		const id = [...this.takers].at(-1);
+		if (!id) return 0;
+		return id === this.#me() ? this.incoming.size : (this.owed[id] ?? 0);
 	}
 
 	/** when the card being thrown lands: cards dealt meanwhile wait for it */
@@ -84,6 +85,15 @@ export class CardWork {
 	#wait(): number {
 		return Math.max(0, this.#landsAt - performance.now());
 	}
+	/** A draw card is on its way: the pile-up's total shows its old value till it lands. */
+	holdPile(before: number) {
+		if (quality.low) return;
+		this.heldPile = before;
+		const left = this.#wait();
+		setTimeout(() => {
+			if (this.heldPile === before) this.heldPile = null;
+		}, left);
+	}
 	/** Something is about to be thrown: whatever comes next waits for it to land. */
 	reserve(ms: number) {
 		if (!quality.low) this.#landsAt = Math.max(this.#landsAt, performance.now() + ms);
@@ -109,12 +119,27 @@ export class CardWork {
 		this.thrown = this.thrown.filter((t) => t.id !== id);
 	}
 
+	/**
+	 * Cards are on their way to a hand: called the moment the news arrives,
+	 * before it paints, so a seat's count (or a pile-up's total) never shows
+	 * the cards before they have flown. `give` flies them later.
+	 */
+	expect(userId: string, count: number, take = false) {
+		if (userId === this.#me() || count < 1) return;
+		this.owed[userId] = (this.owed[userId] ?? 0) + count;
+	}
+
 	/** A pile-up is being taken: the felt counts it down while the cards go. */
 	taking(userId: string) {
-		this.taker = userId;
-		setTimeout(() => {
-			if (this.taker === userId && this.takingLeft === 0) this.taker = null;
-		}, 6_000);
+		this.takers = new Set([...this.takers, userId]);
+		const done = () => {
+			const left = userId === this.#me() ? this.incoming.size : (this.owed[userId] ?? 0);
+			if (left > 0) return void setTimeout(done, 500);
+			const next = new Set(this.takers);
+			next.delete(userId);
+			this.takers = next;
+		};
+		setTimeout(done, 1_500);
 	}
 	/** The next new cards in your hand come from someone's hand, not the deck. */
 	fromHand(userId: string) {
@@ -134,92 +159,109 @@ export class CardWork {
 		const source = this.#source;
 		this.#source = null;
 		const each = cards.length > 3 ? Math.min(150, 2400 / cards.length) : 110;
-		const wait = this.#wait();
-		this.#deliver(me, cards.length, each, wait, source, (i) => {
+		const landed = (card: number) => () => {
 			const next = new Set(this.incoming);
-			next.delete(cards[i]!);
+			next.delete(card);
 			this.incoming = next;
-		});
+		};
+		// waits for a card being thrown in the same move (your hand updates as the move arrives)
+		this.#deliver(
+			cards.map((c) => ({ userId: me, landed: landed(c) })),
+			each,
+			this.#wait(),
+			source
+		);
 	}
 
 	/** Cards off the deck to other players, `each` apiece, their counts climbing as they land. */
 	give(to: string[], each: number, take = false) {
 		const stage = this.#stage;
 		const others = to.filter((id) => id !== this.#me());
-		if (!others.length || each < 1 || quality.low || !stage.el) return;
-		for (const id of others) this.owed[id] = (this.owed[id] ?? 0) + each;
+		if (!others.length || each < 1) return;
+		if (quality.low || !stage.el) {
+			for (const id of others) this.owed[id] = Math.max(0, (this.owed[id] ?? 0) - each);
+			return;
+		}
 		const gap =
 			others.length > 1 && !take ? 45 : each > 3 || take ? Math.min(150, 2400 / each) : 110;
-		const wait = this.#wait();
-		let n = 0;
+		// the table already waited for this move's thrown card: start now, one beam for the lot
+		const cards: { userId: string; landed: () => void }[] = [];
 		for (let i = 0; i < each; i++)
 			for (const id of others)
-				this.#deliver(id, 1, gap, wait + n++ * gap, null, () => {
-					this.owed[id] = Math.max(0, (this.owed[id] ?? 0) - 1);
+				cards.push({
+					userId: id,
+					landed: () => (this.owed[id] = Math.max(0, (this.owed[id] ?? 0) - 1))
 				});
+		this.#deliver(cards, gap, 0, null);
 	}
 
-	/** `count` cards flying to a hand, `gap` ms apart after `wait`, the beam holding where they come from. */
+	/**
+	 * Cards flying `gap` ms apart, after `wait`, each to its player's hand, while
+	 * one beam holds where they come from (the deck, or a swapped hand).
+	 */
 	#deliver(
-		userId: string,
-		count: number,
+		cards: { userId: string; landed: () => void }[],
 		gap: number,
 		wait: number,
-		source: Pt | null,
-		landed: (i: number) => void
+		source: Pt | null
 	) {
 		const stage = this.#stage;
 		const dealer = this.#dealer;
-		const at = this.handAt(userId);
+		if (!cards.length) return;
 		const from = source ?? DECK_PT;
 		const fromK = source
 			? (HELD_W / FLIGHT_W) * stage.scale
 			: (DRAW_W / FLIGHT_W) * project(...DRAW_AT)[2] * stage.scale;
 		gsap.delayedCall(wait / 1000, () => {
-			if (!stage.el) return;
-			dealer.look(at[0]);
+			if (!stage.el) return cards.forEach((c) => c.landed());
 			const beam = dealer.grab(from, {
 				halo: 16,
 				hold: source ? undefined : () => stage.el?.querySelectorAll('[data-tag="deck"]') ?? []
 			});
-			for (let i = 0; i < count; i++) {
+			let lookedAt = '';
+			cards.forEach((c, i) => {
+				const at = this.handAt(c.userId);
 				this.#flights.add({
 					kind: 'card',
 					d: 0,
 					from: stage.toScreen(from),
 					to: stage.toScreen(at),
 					startScale: fromK,
-					endScale: (this.#heldW(userId) / FLIGHT_W) * stage.scale,
-					rot: userId === this.#me() ? 0 : stage.sideOf(userId) * 8,
+					endScale: (this.#heldW(c.userId) / FLIGHT_W) * stage.scale,
+					rot: c.userId === this.#me() ? 0 : stage.sideOf(c.userId) * 8,
 					delay: i * gap,
-					done: () => landed(i)
+					done: c.landed
 				});
 				play('deal', { volume: 0.6, delayMs: i * gap });
-			}
-			gsap.delayedCall((count * gap + dealFlyMs()) / 1000, () => {
+				// Telly follows the cards round the table, not every single one
+				if (c.userId !== lookedAt) {
+					lookedAt = c.userId;
+					gsap.delayedCall((i * gap) / 1000, () => dealer.look(at[0]));
+				}
+			});
+			gsap.delayedCall((cards.length * gap + dealFlyMs()) / 1000, () => {
 				dealer.release(beam);
 				if (!dealer.busy) dealer.rest();
 			});
 		});
 	}
 
-	/** A knocked-out player's hand goes back under the deck. */
+	/** A knocked-out player's hand goes back under the deck, in the beam. */
 	takeBack(userId: string, count: number) {
 		const stage = this.#stage;
-		if (!stage.el || count < 1) return;
+		if (!stage.el || count < 1 || quality.low) return;
 		const dealer = this.#dealer;
-		const deck = stage.toScreen(DECK_PT);
 		const deckK = (DRAW_W / FLIGHT_W) * project(...DRAW_AT)[2] * stage.scale;
-		const from = stage.toScreen(this.handAt(userId));
-		dealer.look(this.handAt(userId)[0]);
+		const from = this.handAt(userId);
+		dealer.look(from[0]);
 		const beam = dealer.grab(DECK_PT, { halo: 16, flow: -1 });
 		const n = Math.min(10, count);
 		for (let i = 0; i < n; i++)
 			this.#flights.add({
 				kind: 'card',
 				d: 0,
-				from,
-				to: deck,
+				from: stage.toScreen(from),
+				to: stage.toScreen(DECK_PT),
 				startScale: (this.#heldW(userId) / FLIGHT_W) * stage.scale,
 				endScale: deckK,
 				rot: 0,
@@ -241,7 +283,12 @@ export class CardWork {
 			[b, a]
 		] as const)
 			if (to !== me && this.#stage.el && !quality.low)
-				this.#deliver(to, 3, 90, this.#wait(), this.handAt(from), () => {});
+				this.#deliver(
+					[0, 1, 2].map(() => ({ userId: to, landed: () => {} })),
+					90,
+					0,
+					this.handAt(from)
+				);
 	}
 
 	/** The discards go back into the deck: the pile dissolves into the beam. */

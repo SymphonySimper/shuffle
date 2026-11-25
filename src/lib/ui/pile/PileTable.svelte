@@ -19,6 +19,7 @@
 		DEALER_NAME,
 		NEXT_ROUND_DELAY_MS,
 		SKIP_WAIT_MS,
+		drawValue,
 		type Color,
 		type GameEvent,
 		type PileEvent,
@@ -246,6 +247,7 @@
 				break;
 			case 'drew':
 				if (e.reason === 'take') {
+					// the countdown switches to this take only now, as its cards start to fly
 					cards.taking(e.userId);
 					say(stage.labelAt(e.userId), `+${e.count}`);
 					if (e.count >= 10) dealer.show('wow', 2);
@@ -280,7 +282,7 @@
 				break;
 			}
 			case 'dump':
-				say(stage.labelAt(e.userId), `DUMPED ${e.cards.length}`);
+				if (e.cards.length) say(stage.labelAt(e.userId), `DUMPED ${e.cards.length}`);
 				break;
 			case 'spin':
 				clearTimeout(flipTimer);
@@ -314,10 +316,20 @@
 	/** one after another: whatever follows a played card waits for it to land */
 	const feed = new CommitFeed((events: GameEvent[]) => {
 		let at = 0;
+		let thrown = -1;
 		for (const e of events as unknown as PileEvent[]) {
-			if (e.t === 'play') cards.reserve(THROW_MS);
-			setTimeout(() => handle(e), at);
-			at += e.t === 'play' ? THROW_MS * 0.85 : e.t === 'pileUp' ? 450 : 120;
+			// hold back what the new view already shows, before it paints
+			if (e.t === 'play') {
+				cards.reserve(THROW_MS);
+				thrown = e.card;
+			}
+			if (e.t === 'pileUp' && thrown >= 0) cards.holdPile(e.total - drawValue(thrown));
+			if (e.t === 'drew') cards.expect(e.userId, e.count, e.reason === 'take');
+			if (e.t === 'spin') cards.expect(e.userId, e.flipped.length);
+			if (e.t === 'round') for (const id of e.dealt) cards.expect(id, 7);
+			if (at === 0) untrack(() => handle(e));
+			else setTimeout(() => handle(e), at);
+			at += e.t === 'play' ? THROW_MS * 0.85 : e.t === 'pileUp' ? 150 : 120;
 		}
 	});
 	$effect(() => feed.ingest(gameId, commits));
@@ -336,7 +348,14 @@
 	/** your turn waits until the cards flying into your hand have all landed */
 	const landing = $derived(cards.incoming.size > 0);
 	/** a pile-up stays on the felt while its cards are taken, counting down */
-	const pendingShown = $derived(view.pending || cards.takingLeft);
+	/**
+	 * The pile-up on the felt: while a draw card is in the air, the total from
+	 * before it; once it lands, the new total, then what's still flying to
+	 * whoever took it.
+	 */
+	const pendingShown = $derived(
+		cards.heldPile !== null ? cards.heldPile || cards.takingLeft : view.pending || cards.takingLeft
+	);
 
 	// reactions, and a chime on your turn
 	const recent = useQuery(api.social.recentEmotes, () => ({ roomId }));
@@ -371,7 +390,7 @@
 >
 	<Lights
 		down={pendingShown > 0}
-		half={pendingShown > 0 && view.toAct !== me?.userId && cards.taker !== me?.userId}
+		half={pendingShown > 0 && view.toAct !== me?.userId && !cards.takers.has(me?.userId ?? '')}
 	/>
 	<div class="box" bind:clientWidth={stage.boxW} bind:clientHeight={stage.boxH}>
 		<div
@@ -423,6 +442,7 @@
 						photo={avatars.get(p.userId) ?? null}
 						stack={null}
 						count={playing && alive(p) ? p.count - (cards.owed[p.userId] ?? 0) : null}
+						settled={!cards.owed[p.userId]}
 						out={p.inRound && p.out && (playing || !!result)}
 						outAt={view.settings.outAt}
 						acting={view.toAct === p.userId}
@@ -442,7 +462,7 @@
 						playable={legal?.playable ?? []}
 						turn={!!legal && !landing && !legal.pick && colorFor === null && swapWith === null}
 						bind:selected
-						{hint}
+						hint={landing ? null : hint}
 						onplay={playCard}
 					/>
 				{/if}
