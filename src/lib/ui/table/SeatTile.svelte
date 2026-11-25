@@ -35,6 +35,7 @@
 		out = false,
 		pickable = false,
 		outAt = 25,
+		settled = true,
 		onclick
 	}: {
 		x: number;
@@ -66,6 +67,8 @@
 		/** Pile-Up: tap to choose this player (who a 7 swaps hands with) */
 		pickable?: boolean;
 		outAt?: number;
+		/** Pile-Up: no cards still flying to them (a count passing 1 mid-deal isn't their last card) */
+		settled?: boolean;
 		onclick?: () => void;
 	} = $props();
 	const pop = (node: Element) =>
@@ -100,7 +103,7 @@
 			{#if out}
 				<span class="stamp" in:pop>OUT</span>
 			{:else if count !== null && count > 0}
-				{#if count === 1}<span class="last" in:pop>LAST CARD</span>{/if}
+				{#if count === 1 && settled}<span class="last" in:pop>LAST CARD</span>{/if}
 				<span
 					class="count"
 					class:inner-left={side === 1}
