@@ -18,7 +18,9 @@
 		messy,
 		PENDING_AT,
 		PILE_CARD_W,
-		RING
+		TRACK,
+		TRACK_LEN,
+		trackAt
 	} from './geometry';
 
 	let {
@@ -45,46 +47,34 @@
 
 	const ring = $derived(color ? SWATCH[color] : '#f6ead2');
 	const pile = $derived([...under, ...(top === null ? [] : [top])].filter((c) => !hidden.has(c)));
-	const chevrons = [30, 150, 210, 330].map((deg) => {
-		const a = (deg * Math.PI) / 180;
-		const [cx, cy] = RING.c;
-		const x = cx + RING.rx * Math.cos(a);
-		const y = cy + RING.ry * Math.sin(a);
-		const along = (Math.atan2(RING.ry * Math.cos(a), -RING.rx * Math.sin(a)) * 180) / Math.PI;
-		return { x, y, along };
-	});
+	/** arrowheads round the track, none at the top (the deck) or the bottom middle */
+	const heads = Array.from({ length: 8 }, (_, k) => trackAt(((k + 0.5) / 8) * TRACK_LEN));
 </script>
 
-<svg
-	class="ring"
-	class:calm={quality.low}
-	width="320"
-	height="560"
-	viewBox="0 0 320 560"
-	style:color={ring}
-	aria-hidden="true"
->
-	<ellipse
-		cx={RING.c[0]}
-		cy={RING.c[1]}
-		rx={RING.rx}
-		ry={RING.ry}
-		fill="none"
-		stroke="currentColor"
-		stroke-width="3"
-		stroke-dasharray="2 13"
-		stroke-linecap="round"
-	/>
-	{#each chevrons as c, i (i)}
-		<path
-			d="M-7 -8 L6 0 L-7 8"
-			transform="translate({c.x} {c.y}) rotate({c.along + (direction > 0 ? 0 : 180)}) scale(1.3)"
+<svg class="track" width={TRACK.w} height={TRACK.h} style:color={ring} aria-hidden="true">
+	{#each [9, 2.2] as width, i (i)}
+		<rect
+			class:halo={i === 0}
+			x={TRACK.inset}
+			y={TRACK.inset}
+			width={TRACK.w - 2 * TRACK.inset}
+			height={TRACK.h - 2 * TRACK.inset}
+			rx={TRACK.w / 2 - TRACK.inset}
 			fill="none"
 			stroke="currentColor"
-			stroke-width="4"
-			stroke-linecap="round"
-			stroke-linejoin="round"
+			stroke-width={width}
 		/>
+	{/each}
+	{#each heads as h, i (i)}
+		<g transform="translate({h.x} {h.y}) rotate({h.along})">
+			<path
+				class="head"
+				class:back={direction < 0}
+				class:calm={quality.low}
+				d="M-6 -6.5L7 0L-6 6.5Q-3.5 0-6-6.5z"
+				fill="currentColor"
+			/>
+		</g>
 	{/each}
 </svg>
 
@@ -147,14 +137,25 @@
 {/if}
 
 <style>
-	.ring {
+	.track {
 		position: absolute;
 		left: 0;
 		top: 0;
-		opacity: 0.55;
-		transition: color 0.5s ease;
+		opacity: 0.7;
 	}
-	.ring.calm {
+	.halo {
+		opacity: 0.16;
+	}
+	/* a turn back spins every arrowhead round */
+	.head {
+		transform-box: fill-box;
+		transform-origin: center;
+		transition: transform 0.6s cubic-bezier(0.3, 1.3, 0.5, 1);
+	}
+	.head.back {
+		transform: rotate(180deg);
+	}
+	.head.calm {
 		transition: none;
 	}
 	.glow {
