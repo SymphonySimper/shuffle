@@ -71,6 +71,13 @@ compare on one device before blaming a browser.
   move him with `dealer.poses`, never by writing his styles. Telly rewritten
   as an SVG every frame, and flights moved by gsap, held live poker to 62
   fps.
+- **Still means still.** When nothing moves, the page must not draw: the
+  dealer's frame loop runs only while it has something to draw, waits are
+  timers (`dealer.later`), not gsap delayed calls or endless timelines
+  (either keeps gsap's ticker, and a page frame, running every refresh), and
+  endless loops animate a `<div>`, never an `<svg>` element (Android Chrome
+  then wakes the page every frame). A still table went from 1.2 s of CPU a
+  second on a Moto G52 to 0.7 s.
 - **Many small parts are one picture.** Each element and each transform
   inside an SVG is more for Chrome to re-sort every frame: a chip pile is
   one SVG with its faces flattened into paths (`ChipStack`), which took live

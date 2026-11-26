@@ -52,10 +52,10 @@
 	let swayR = $state<HTMLDivElement>();
 	let tipsL = $state<HTMLDivElement>();
 	let tipsR = $state<HTMLDivElement>();
-	let pulseL = $state<SVGSVGElement>();
-	let pulseR = $state<SVGSVGElement>();
+	let pulseL = $state<HTMLDivElement>();
+	let pulseR = $state<HTMLDivElement>();
 	let shadow = $state<HTMLDivElement>();
-	let breathe = $state<SVGSVGElement>();
+	let breathe = $state<HTMLDivElement>();
 	let tip = $state<HTMLDivElement>();
 	let glow = $state<SVGSVGElement>();
 	let red = $state<SVGSVGElement>();
@@ -124,16 +124,18 @@
 		style={at(SHADOW, [-OX, -OY])}
 		style:transform-origin="{PX - SHADOW.x}px {SHADOW.h / 2}px"
 	>
-		<svg bind:this={breathe} viewBox={vb(SHADOW)}>
-			<defs>
-				<radialGradient id="tv-shadow">
-					<stop offset="0" stop-color="#05010a" />
-					<stop offset=".55" stop-color="#05010a" stop-opacity=".6" />
-					<stop offset="1" stop-color="#05010a" stop-opacity="0" />
-				</radialGradient>
-			</defs>
-			<ellipse cx="200" cy="236" rx="24" ry="6" fill="url(#tv-shadow)" opacity=".3" />
-		</svg>
+		<div bind:this={breathe} class="fill">
+			<svg viewBox={vb(SHADOW)}>
+				<defs>
+					<radialGradient id="tv-shadow">
+						<stop offset="0" stop-color="#05010a" />
+						<stop offset=".55" stop-color="#05010a" stop-opacity=".6" />
+						<stop offset="1" stop-color="#05010a" stop-opacity="0" />
+					</radialGradient>
+				</defs>
+				<ellipse cx="200" cy="236" rx="24" ry="6" fill="url(#tv-shadow)" opacity=".3" />
+			</svg>
+		</div>
 	</div>
 	<div bind:this={float} class="float" style={at(BODY, [-OX, -OY])}>
 		<div bind:this={body} class="body" style:transform-origin="{-BODY.x}px {-BODY.y}px">
@@ -159,10 +161,12 @@
 						</svg>
 					</div>
 					<div bind:this={tipsL} class="fades">
-						<svg bind:this={pulseL} viewBox={vb(ANT_L)}>
-							<circle cx="176" cy="114" r="10" fill="url(#tv-redtip)" />
-							<circle cx="176" cy="114" r="3.2" fill="#ff5a6e" />
-						</svg>
+						<div bind:this={pulseL} class="fill">
+							<svg viewBox={vb(ANT_L)}>
+								<circle cx="176" cy="114" r="10" fill="url(#tv-redtip)" />
+								<circle cx="176" cy="114" r="3.2" fill="#ff5a6e" />
+							</svg>
+						</div>
 					</div>
 				</div>
 			</div>
@@ -184,9 +188,11 @@
 						<circle cx="226" cy="110" r="8" fill="url(#tv-red)" />
 					</svg>
 					<div bind:this={tipsR} class="fades">
-						<svg bind:this={pulseR} viewBox={vb(ANT_R)}>
-							<circle cx="226" cy="110" r="12" fill="url(#tv-redtip)" />
-						</svg>
+						<div bind:this={pulseR} class="fill">
+							<svg viewBox={vb(ANT_R)}>
+								<circle cx="226" cy="110" r="12" fill="url(#tv-redtip)" />
+							</svg>
+						</div>
 					</div>
 				</div>
 			</div>

@@ -69,6 +69,7 @@ export class Poses {
 	private moves = new Map<Channel, Move[]>();
 	private changed = new Set<Channel>();
 	private parts = new Set<Part>();
+	private queued = false;
 
 	value(c: Channel, t: number) {
 		const list = this.moves.get(c);
@@ -105,6 +106,7 @@ export class Poses {
 			this.moves.set(c, list);
 			this.changed.add(c);
 		}
+		this.queue();
 	}
 
 	fromTo(from: Partial<Pose>, vars: MoveVars) {
@@ -122,6 +124,7 @@ export class Poses {
 			this.base[c] = this.value(c, now);
 			if (this.moves.delete(c)) this.changed.add(c);
 		}
+		this.queue();
 	}
 
 	/** Keeps `parts` in step with the pose until the returned stop is called. */
@@ -138,8 +141,17 @@ export class Poses {
 			});
 	}
 
-	/** Replans the parts whose channels got new moves; once a frame. */
-	flush() {
+	private queue() {
+		if (this.queued) return;
+		this.queued = true;
+		queueMicrotask(() => {
+			this.queued = false;
+			this.flush();
+		});
+	}
+
+	/** Replans the parts whose channels got new moves. */
+	private flush() {
 		if (!this.changed.size) return;
 		const now = performance.now();
 		for (const p of this.parts) if (p.uses.some((c) => this.changed.has(c))) this.plan(p, now);

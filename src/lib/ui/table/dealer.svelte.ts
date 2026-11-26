@@ -87,7 +87,7 @@ export class Dealer {
 	private sparks: Spark[] = [];
 	private rings: Ring[] = [];
 	private frames = new Set<(dt: number) => void>();
-	private revert: gsap.core.Tween | null = null;
+	private revert: (() => void) | null = null;
 	private heard = { reach: 0, absorb: 0 };
 	private lit = new Set<HTMLElement>();
 	/** how brightly each lit element glows now, in GLOW_STEPS */
@@ -95,41 +95,73 @@ export class Dealer {
 	/** The face he holds while watching an all-in player. */
 	private watching: Face | null = null;
 	private shouting: gsap.core.Timeline | null = null;
-	private tempting: gsap.core.Timeline | null = null;
+	private tempting: object | null = null;
 	private taunting: gsap.core.Timeline | null = null;
+	private timers = new Set<ReturnType<typeof setTimeout>>();
+	private started = false;
+	private ticking = false;
+	private still = 0;
 
 	constructor(private low: () => boolean) {}
 
-	start() {
-		const tick = (_time: number, deltaMs: number) => {
-			const dt = Math.min(deltaMs, 50) / 1000;
-			this.clock += dt;
-			this.step(dt);
-			this.poses.flush();
-			this.engulf();
-			this.frames.forEach((f) => f(dt));
+	/**
+	 * The frame loop runs only while there is something to draw: a page frame
+	 * every refresh with nothing moving kept an old phone's CPU busy.
+	 */
+	private readonly tick = (_time: number, deltaMs: number) => {
+		const dt = Math.min(deltaMs, 50) / 1000;
+		this.clock += dt;
+		this.step(dt);
+		this.engulf();
+		this.frames.forEach((f) => f(dt));
+		if (this.busy || this.lit.size) this.still = 0;
+		else if (++this.still > 1) {
+			gsap.ticker.remove(this.tick);
+			this.ticking = false;
+		}
+	};
+	private wake() {
+		if (!this.started || this.ticking) return;
+		this.ticking = true;
+		this.still = 0;
+		gsap.ticker.add(this.tick);
+	}
+	/** gsap's delayedCall without keeping gsap's ticker, and so page frames, running. */
+	private later(seconds: number, f: () => void) {
+		const id = setTimeout(() => {
+			this.timers.delete(id);
+			f();
+		}, seconds * 1000);
+		this.timers.add(id);
+		return () => {
+			clearTimeout(id);
+			this.timers.delete(id);
 		};
-		gsap.ticker.add(tick);
-		let blinker: gsap.core.Tween;
-		const blink = () => {
-			blinker = gsap.delayedCall(rnd(2.2, 4.2), () => {
+	}
+
+	start() {
+		this.started = true;
+		if (this.busy) this.wake();
+		const blink = () =>
+			this.later(rnd(2.2, 4.2), () => {
 				const open = this.watching ?? 'idle';
 				if (this.face === open) {
 					this.face = 'blink';
-					gsap.delayedCall(
-						0.13,
-						() => this.face === 'blink' && (this.face = this.watching ?? 'idle')
-					);
+					this.later(0.13, () => this.face === 'blink' && (this.face = this.watching ?? 'idle'));
 				}
 				blink();
 			});
-		};
 		blink();
 		return () => {
-			gsap.ticker.remove(tick);
-			blinker.kill();
+			this.started = false;
+			this.ticking = false;
+			gsap.ticker.remove(this.tick);
+			this.timers.forEach(clearTimeout);
+			this.timers.clear();
+			this.revert = null;
+			this.dozing = null;
+			this.tempting = null;
 			this.shouting?.kill();
-			this.tempting?.kill();
 			this.taunting?.kill();
 			this.poses.stop();
 			this.beams.clear();
@@ -155,11 +187,11 @@ export class Dealer {
 	}
 
 	show(face: Face, seconds = 0) {
-		this.revert?.kill();
+		this.revert?.();
 		this.revert = null;
 		this.face = face;
 		if (seconds)
-			this.revert = gsap.delayedCall(seconds, () => {
+			this.revert = this.later(seconds, () => {
 				this.revert = null;
 				this.face = this.watching ?? 'idle';
 			});
@@ -231,7 +263,6 @@ export class Dealer {
 	 */
 	tempt(at: Pt | null, close = false) {
 		const calm = this.low();
-		this.tempting?.kill();
 		this.tempting = null;
 		if (at !== null) this.hush();
 		if (at === null) {
@@ -267,11 +298,14 @@ export class Dealer {
 					zoom: 1.1
 				};
 		const flash: Face = close ? 'cash' : 'grin';
-		const tl = gsap.timeline({ repeat: -1, delay: 1.6 });
-		tl.call(() => void (this.face === 'scheme' && !this.revert && (this.face = flash)))
-			.call(() => void (this.face === flash && (this.face = 'scheme')), [], '+=0.7')
-			.to({}, { duration: 2.4 });
-		this.tempting = tl;
+		const run = (this.tempting = {});
+		const after = (t: number, f: () => void) => this.later(t, () => this.tempting === run && f());
+		const loop = () => {
+			if (this.face === 'scheme' && !this.revert) this.face = flash;
+			after(0.7, () => this.face === flash && (this.face = 'scheme'));
+			after(3.1, loop);
+		};
+		after(1.6, loop);
 		if (calm) {
 			this.poses.set({ ...to, red: 1 });
 			return;
@@ -301,7 +335,7 @@ export class Dealer {
 			this.face = x < TV_PIVOT[0] - 50 ? 'left' : x > TV_PIVOT[0] + 50 ? 'right' : 'down';
 	}
 
-	private dozing: gsap.core.Timeline | null = null;
+	private dozing: object | null = null;
 	doze(on: boolean) {
 		this.wantDoze = on;
 		this.dozeNow(on);
@@ -309,7 +343,6 @@ export class Dealer {
 	private wantDoze = false;
 	private dozeNow(on: boolean) {
 		if (on === !!this.dozing) return;
-		this.dozing?.kill();
 		this.dozing = null;
 		if (!on) {
 			if (this.face.startsWith('clock') || this.face === 'yawn') this.face = 'idle';
@@ -317,17 +350,24 @@ export class Dealer {
 			return;
 		}
 		const calm = this.low();
-		const tl = gsap.timeline({ repeat: -1 });
-		for (let i = 0; i < 4; i++) tl.call(() => void (this.face = `clock${i}` as Face), [], '+=0.8');
-		tl.call(() => void (this.face = 'idle'), [], '+=0.8');
-		tl.call(() => void (this.face = 'yawn'), [], '+=12');
-		if (!calm) {
-			this.cue(tl, { hop: -5, sq: 1.08, spin: -4, duration: 0.7, ease: 'sine.inOut' }, '<');
-			this.cue(tl, { hop: 0, sq: 1, spin: 0, duration: 0.6, ease: 'sine.inOut' });
-		} else tl.to({}, { duration: 1.3 });
-		tl.call(() => void (this.face = 'idle'), [], '+=0.2');
-		tl.to({}, { duration: 14 });
-		this.dozing = tl;
+		const run = (this.dozing = {});
+		const at = (t: number, f: () => void) => this.later(t, () => this.dozing === run && f());
+		const cycle = () => {
+			for (let i = 0; i < 4; i++) at(0.8 * (i + 1), () => (this.face = `clock${i}` as Face));
+			at(4, () => (this.face = 'idle'));
+			at(16, () => {
+				this.face = 'yawn';
+				if (!calm)
+					this.poses.to({ hop: -5, sq: 1.08, spin: -4, duration: 0.7, ease: 'sine.inOut' });
+			});
+			if (!calm)
+				at(16.7, () =>
+					this.poses.to({ hop: 0, sq: 1, spin: 0, duration: 0.6, ease: 'sine.inOut' })
+				);
+			at(17.5, () => (this.face = 'idle'));
+			at(31.5, cycle);
+		};
+		cycle();
 	}
 	poke() {
 		const wasDozing = !!this.dozing;
@@ -335,7 +375,7 @@ export class Dealer {
 		const faces: Face[] = wasDozing ? ['meh'] : ['meh', 'happy', 'love'];
 		this.show(faces[Math.floor(Math.random() * faces.length)]!, 1.3);
 		beam('reach', { volume: 0.35 });
-		if (wasDozing) gsap.delayedCall(1.6, () => this.wantDoze && this.dozeNow(true));
+		if (wasDozing) this.later(1.6, () => this.wantDoze && this.dozeNow(true));
 		if (this.low()) return;
 		this.kick(1.3);
 		this.poses.fromTo({ hop: -16 }, { hop: 0, duration: 0.9, ease: 'bounce.out' });
@@ -532,6 +572,7 @@ export class Dealer {
 		return [TV_PIVOT[0] + p.dx + p.leanX, TV_PIVOT[1] + this.idleBob() + p.leanY - lift];
 	}
 	private tears() {
+		this.wake();
 		const [x, y] = this.screenAt();
 		const half = 36 * this.pose.zoom;
 		for (const side of [-1, 1])
@@ -547,6 +588,7 @@ export class Dealer {
 			});
 	}
 	private spit(to: Pt) {
+		this.wake();
 		const [x, y] = this.screenAt();
 		const from: Pt = [x, y + 14 * this.pose.zoom];
 		for (let i = 0; i < 3; i++) {
@@ -621,6 +663,7 @@ export class Dealer {
 			cover: opts.cover
 		};
 		this.beams.add(b);
+		this.wake();
 		if (!opts.quiet) this.hum('reach', 0.55 * b.power);
 		gsap.to(b, { grow: 1, duration: 0.32, ease: 'power3.out' });
 		gsap.to(b, { grip: 1, duration: 0.5, delay: 0.18, ease: 'elastic.out(1,.5)' });
@@ -652,6 +695,7 @@ export class Dealer {
 
 	dissolve(at: Pt, w: number, h: number, colors: string[], n = 20): Promise<void> {
 		if (this.low()) return Promise.resolve();
+		this.wake();
 		return new Promise((done) => {
 			const group = {
 				left: n,
@@ -681,6 +725,7 @@ export class Dealer {
 	puff(at: Pt, w: number) {
 		if (this.low()) return;
 		this.rings.push({ x: at[0], y: at[1], w, t: 0 });
+		this.wake();
 		for (let i = 0; i < 4; i++) {
 			const a = rnd(0, Math.PI * 2);
 			this.sparks.push({
@@ -696,6 +741,7 @@ export class Dealer {
 	}
 	spark(at: Pt) {
 		if (this.low()) return;
+		this.wake();
 		this.sparks.push({
 			x: at[0] + rnd(-3, 3),
 			y: at[1] + rnd(-3, 3),
