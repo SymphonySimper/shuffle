@@ -6,28 +6,35 @@
 <script lang="ts">
 	import { quality } from '#lib/client/quality.svelte.ts';
 	import { DECK } from './geometry';
+	import Lie from './Lie.svelte';
 	import PCard from './PCard.svelte';
 
 	let { shuffling }: { shuffling: boolean } = $props();
 </script>
 
 {#if shuffling && quality.low}
-	{#each [0, 1, 2] as i (i)}
-		{#each ['l', 'r'] as side (side)}
-			<div class="riffle {side}" style:left="{DECK[0]}px" style:top="{DECK[1]}px" style:--i={i}>
-				<PCard card={null} w={40} />
-			</div>
+	<Lie u={DECK[0]} v={DECK[1]}>
+		{#each [0, 1, 2] as i (i)}
+			{#each ['l', 'r'] as side (side)}
+				<div class="riffle {side}" style:--i={i}>
+					<PCard card={null} w={40} />
+				</div>
+			{/each}
 		{/each}
-	{/each}
+	</Lie>
 {:else if !shuffling}
 	{#each [0, 1, 2] as i (i)}
-		<PCard card={null} w={40} u={DECK[0] + i * 2} v={DECK[1] - i * 3} rot={i * 3} tag="deck" />
+		<Lie u={DECK[0] + i * 2} v={DECK[1] - i * 3} depth={DECK[1]}>
+			<PCard card={null} w={40} u={0} v={0} rot={i * 3} tag="deck" />
+		</Lie>
 	{/each}
 {/if}
 
 <style>
 	.riffle {
 		position: absolute;
+		left: 0;
+		top: 0;
 		width: 40px;
 		margin: -28px 0 0 -20px;
 		animation: riffle-l 0.475s ease-in-out 2;

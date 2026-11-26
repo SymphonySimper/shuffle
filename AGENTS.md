@@ -42,37 +42,48 @@ gets the "Not enough room" notice from the root layout instead.
 
 ## Smooth on old phones
 
-The bar is 60 fps on a 2022 budget phone (a Moto G52, Adreno 610 GPU). What
-drops frames there is the GPU, not JavaScript, and it is the same in every
-Chromium browser (Chrome, Brave, ...): compare on one device before blaming
-a browser.
+The bar is a 2022 budget phone (a Moto G52, Adreno 610 GPU, 90 Hz screen):
+90 fps. What drops frames there is rarely one big thing: it is the GPU and
+the browser's own work per frame (re-sorting layers, offscreen passes,
+raster), and it is the same in every Chromium browser (Chrome, Brave, ...):
+compare on one device before blaming a browser.
 
 - **No 3D parts.** Inside the tilted table (`preserve-3d`) every element
-  with a 3D transform is its own layer, depth-sorted and redrawn on every
-  frame anything moves, and something always moves (Telly floats). Chips
-  built from 3D slices made 815 layers and held the table to 10 fps. Draw
-  what sits on the table as one flat picture standing upright: `ChipPile`
-  asks `upright()` (`table/geometry.ts`) where the camera sees each point,
+  is its own layer, depth-sorted and drawn offscreen on every frame
+  anything moves, and something always moves (Telly floats). Chips built
+  from 3D slices made 815 layers and held the table to 10 fps; even one
+  picture per pile inside it made 36 offscreen passes a frame. What lies on
+  the felt goes in Felt's `lying`, drawn flat above the table: `table/Lie`
+  places and squashes it where the camera sees it; `ChipPile` stands one
+  flat picture there, drawn with `upright()` (`table/geometry.ts`),
   perspective included. Inside a flat picture detail is free (gradients,
   masks, SVG): it is drawn once and reused. `tests/design.test.ts` keeps
-  `preserve-3d` to `Felt`, `ChipPile` and `MyCards`.
-- **Things that move every frame get their own layer** (`will-change:
-transform`: Telly, flying cards), or everything they overlap is redrawn
-  with them. Telly without one held an 8-player Pile-Up table to 55 fps.
-- **No per-frame filters on what stays put.** The beam's glow (`hold`)
-  rewrites a blurred `filter` every frame; fine for a moment (poker's deal),
-  but Pile-Up's beam is at the deck all the time, so its deck fades a glow in
-  with `opacity` instead (30 -> 59 fps during play).
+  `preserve-3d` to `Felt` (Pile-Up's track, which covers the whole felt)
+  and `MyCards`.
+- **Script doesn't move things frame by frame.** A transform written from
+  script that is more than a plain move (a turn, a scale) makes Chrome
+  re-sort every layer on the page that frame, and changing an SVG
+  attribute repaints the whole SVG. Play a motion as a Web Animation the
+  GPU runs by itself (`table/gpu.ts`: sample the path, gsap only keeps the
+  time), loop endless motion the same way (Telly's float), and write a
+  style only when it changes. Telly rewritten as an SVG every frame, and
+  flights moved by gsap, held live poker to 62 fps.
+- **Things that move get their own layer** (`will-change: transform`, or a
+  running Web Animation), or everything they overlap is redrawn with them.
+  Telly without one held an 8-player Pile-Up table to 55 fps.
+- **No per-frame filters.** A filter that changes is redrawn, blur and all:
+  the beam's glow on what it holds steps through three brightnesses, and
+  moving cards get painted shadows, not `drop-shadow`.
 - **Give a flat picture a box round all of it.** When it has a 3D transform,
   headless Chromium clips it to its own box (a 0x0 box drew chips as lines).
 - **Measure.** `just gpu` counts the layers on each screen (needs
   `just dev-local`; fails over 120, prints what makes them). With an Android
-  phone on adb (`adb devices`, unlocked), `PHONE=1 just gpu` measures real
-  frame rates (`PHONE_BROWSER=com.brave.browser` for Brave). Measure play on
-  the production build (`pnpm build`, `pnpm exec vite preview`, then
-  `PHONE=1 just gpu http://localhost:4173`): the dev build drops frames of
-  its own. Never drive the phone through Playwright to measure: attached, it
-  slows the phone's drawing (16 fps where the page runs at 60).
+  phone on adb (`adb devices`, unlocked), `just gpu-phone` measures real
+  frame rates and dropped frames on a production build that keeps the dev
+  pages (`PHONE_BROWSER=com.brave.browser` for Brave; the dev build drops
+  frames of its own, and a plain build leaves the dev pages blank). Never
+  drive the phone through Playwright to measure: attached, it slows the
+  phone's drawing (16 fps where the page runs at 60).
 
 ## The look (`tests/design.test.ts`)
 

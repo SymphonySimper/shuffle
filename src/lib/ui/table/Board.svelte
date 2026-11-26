@@ -3,6 +3,7 @@
 	import type { Card } from '#lib/rules/client.ts';
 	import { BOARD_IN, FLIP_GAP } from './dealing.svelte';
 	import { BOARD, BOARD_W, DECK } from './geometry';
+	import Lie from './Lie.svelte';
 	import PCard from './PCard.svelte';
 
 	let {
@@ -19,27 +20,31 @@
 </script>
 
 {#each BOARD as [u, v], i (i)}
-	{#if cards[i] !== undefined && i < out}
-		{@const c = cards[i]!}
-		<PCard
-			card={c}
-			w={BOARD_W}
-			{u}
-			{v}
-			enter={BOARD_IN + (i < 3 ? i * FLIP_GAP : 0)}
-			from={[DECK[0] - u, DECK[1] - v]}
-			win={lit(c) === 'win'}
-			lose={lit(c) === 'lose'}
-			tag="board{i}"
-		/>
-	{:else}
-		<div class="slot" style:left="{u}px" style:top="{v}px"></div>
-	{/if}
+	<Lie {u} {v}>
+		{#if cards[i] !== undefined && i < out}
+			{@const c = cards[i]!}
+			<PCard
+				card={c}
+				w={BOARD_W}
+				u={0}
+				v={0}
+				enter={BOARD_IN + (i < 3 ? i * FLIP_GAP : 0)}
+				from={[DECK[0] - u, DECK[1] - v]}
+				win={lit(c) === 'win'}
+				lose={lit(c) === 'lose'}
+				tag="board{i}"
+			/>
+		{:else}
+			<div class="slot"></div>
+		{/if}
+	</Lie>
 {/each}
 
 <style>
 	.slot {
 		position: absolute;
+		left: 0;
+		top: 0;
 		width: 50px;
 		height: 70px;
 		border-radius: 7px;

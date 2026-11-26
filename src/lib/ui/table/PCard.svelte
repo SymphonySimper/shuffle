@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { quality } from '#lib/client/quality.svelte.ts';
 	import { rankOf, suitOf, type Card } from '#lib/rules/client.ts';
+	import { onPath, playOnGpu } from './gpu';
 
 	let {
 		card,
@@ -45,17 +46,37 @@
 	let down = $state(false);
 	onMount(() => {
 		if (enter === undefined || !placed || !el || quality.low) return;
+		const node = el;
 		down = card !== null;
 		const [fx, fy] = from ?? [0, 0];
-		gsap.set(el, { xPercent: -50, yPercent: -50, x: fx, y: fy, rotation: rot - 10, autoAlpha: 0 });
-		const tl = gsap.timeline({ delay: enter / 1000 });
-		tl.set(el, { autoAlpha: 1 })
-			.to(el, { x: 0, y: 0, rotation: rot, duration: 0.26, ease: 'power3.out' })
-			.to(el, { scaleX: 0, scaleY: 1.08, z: 6, duration: 0.12, ease: 'power2.in' })
-			.call(() => void (down = false))
-			.to(el, { scaleX: 1, scaleY: 1, duration: 0.3, ease: 'back.out(2)' })
-			.to(el, { z: 0, duration: 0.2, ease: 'power2.in' }, '<0.08');
-		return () => tl.kill();
+		type Pos = { x: number; y: number; rot: number; sx: number; sy: number };
+		const look = (q: Pos) => ({
+			transform: `translate(-50%, -50%) translate(${q.x.toFixed(2)}px, ${q.y.toFixed(2)}px) rotate(${q.rot.toFixed(2)}deg) scale(${q.sx.toFixed(4)}, ${q.sy.toFixed(4)})`
+		});
+		const start: Pos = { x: fx, y: fy, rot: rot - 10, sx: 1, sy: 1 };
+		// slides off the deck, then turns over (face up half way)
+		const along = onPath(start, (tl, q) =>
+			tl
+				.to(q, { x: 0, y: 0, rot, duration: 0.26, ease: 'power3.out' })
+				.to(q, { sx: 0, sy: 1.08, duration: 0.12, ease: 'power2.in' })
+				.to(q, { sx: 1, sy: 1, duration: 0.3, ease: 'back.out(2)' })
+		);
+		node.style.visibility = 'hidden';
+		let motion: Animation | undefined;
+		const go = gsap.delayedCall(enter / 1000, () => {
+			node.style.visibility = '';
+			motion = playOnGpu(node, along.keys(look), along.ms);
+			// ends where its own style has it, which takes over again
+			motion.onfinish = () => motion?.cancel();
+			along.kill();
+		});
+		const turn = gsap.delayedCall(enter / 1000 + 0.38, () => void (down = false));
+		return () => {
+			go.kill();
+			turn.kill();
+			motion?.cancel();
+			along.kill();
+		};
 	});
 	const faceUp = $derived(card !== null && !down);
 </script>

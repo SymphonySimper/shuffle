@@ -6,6 +6,7 @@
 	import Num from '../kit/Num.svelte';
 	import { POT_LABEL } from './geometry';
 	import { playOnGpu } from './gpu';
+	import Lie from './Lie.svelte';
 
 	let { value }: { value: number } = $props();
 
@@ -22,13 +23,15 @@
 	});
 </script>
 
-<div class="pot" style:left="{POT_LABEL[0]}px" style:top="{POT_LABEL[1]}px">
-	<span bind:this={el}><Num {value} /></span>
-</div>
+<Lie u={POT_LABEL[0]} v={POT_LABEL[1]}>
+	<div class="pot"><span bind:this={el}><Num {value} /></span></div>
+</Lie>
 
 <style>
 	.pot {
 		position: absolute;
+		left: 0;
+		top: 0;
 		transform: translate(-50%, -50%);
 		color: #ffd76a;
 		font: 60px/1 var(--font-chunky);

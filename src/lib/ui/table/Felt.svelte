@@ -1,7 +1,11 @@
 <!--
 	The table itself, tilted away from you: a wooden rail round green felt.
-	What lies on the felt goes in as children, placed in felt coordinates.
 	All in: the felt goes casino red with one gold line.
+	What lies on the felt goes in `lying`: drawn flat above the table, each
+	thing in a table/Lie (or placed with `project`, like ChipPile), so the
+	tilted table stays one picture the phone just moves. `children` go inside
+	the 3D table, in felt coordinates: only for what covers the whole felt
+	(Pile-Up's track), as each one is a layer redrawn every frame.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -18,7 +22,11 @@
 		TW
 	} from './geometry';
 
-	let { red = false, children }: { red?: boolean; children: Snippet } = $props();
+	let {
+		red = false,
+		children,
+		lying
+	}: { red?: boolean; children?: Snippet; lying?: Snippet } = $props();
 </script>
 
 <div
@@ -30,6 +38,7 @@
 >
 	<div
 		class="tabletop"
+		class:deep={!!children}
 		style:top="{TABLE_TOP}px"
 		style:width="{TW}px"
 		style:height="{TH}px"
@@ -41,9 +50,10 @@
 			<div class="redfelt"></div>
 			<div class="inlay"></div>
 		</div>
-		<div class="plane">{@render children()}</div>
+		{#if children}<div class="plane">{@render children()}</div>{/if}
 	</div>
 </div>
+{#if lying}<div class="lying">{@render lying()}</div>{/if}
 
 <style>
 	.scene {
@@ -53,6 +63,8 @@
 	.tabletop {
 		position: absolute;
 		left: 50%;
+	}
+	.deep {
 		transform-style: preserve-3d;
 	}
 	.rail {
@@ -143,5 +155,11 @@
 		position: absolute;
 		inset: 0;
 		transform-style: preserve-3d;
+	}
+	.lying {
+		position: absolute;
+		inset: 0;
+		isolation: isolate;
+		pointer-events: none;
 	}
 </style>

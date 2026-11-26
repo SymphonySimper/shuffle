@@ -57,8 +57,12 @@ async function join(name: string, device: keyof typeof DEVICES, path: string): P
 	const who = `${name} (${device})`;
 	page.on('pageerror', (e) => report(`${who}: ${e.message}`));
 	page.on('console', (m) => {
-		if (m.type() === 'error' && !m.text().startsWith('Failed to load resource'))
-			report(`${who}: console: ${m.text().slice(0, 200)}`);
+		const text = m.text();
+		// a yes that lands after the vote is decided is turned down (the page says
+		// "That vote is over."): players vote one after another here, so it happens
+		const late = text.includes('"code":"VOTE_CLOSED"');
+		if (m.type() === 'error' && !text.startsWith('Failed to load resource') && !late)
+			report(`${who}: console: ${text.slice(0, 200)}`);
 	});
 	await page.goto(BASE + path);
 	await page.getByPlaceholder('Name').fill(`${name} ${run}`);

@@ -37,6 +37,7 @@
 	import Board from './table/Board.svelte';
 	import Carry from './table/Carry.svelte';
 	import ChipPile from './table/ChipPile.svelte';
+	import Lie from './table/Lie.svelte';
 	import { BET_K, ChipMoves } from './table/chipMoves.svelte';
 	import { looksLike, stackColumns } from './table/chips';
 	import { Dealer, TAUNTS, TV_PIVOT, type Taunt } from './table/dealer.svelte';
@@ -397,63 +398,73 @@
 			style:transform="translate({stage.offX}px, {stage.offY}px) scale({stage.scale})"
 		>
 			<Felt red={!!star}>
-				<Deck shuffling={cards.shuffling} />
-				<Board cards={view.board} out={cards.boardOut} lit={cardState} />
-				{#if chips.middle > 0 && !lineup.length}<PotLabel value={chips.middle} />{/if}
-				{#each chips.potPiles as p, i (i)}
-					<ChipPile u={p.u} v={p.v} chips={p.chips} seed={i + 1} />
-				{/each}
-				{#each chips.shownBets as b (b.id)}
-					<ChipPile
-						u={b.at[0]}
-						v={b.at[1]}
-						chips={looksLike(b.amount).slice(0, 6)}
-						seed={b.amount}
-						size={b.userId === me?.userId ? 1 : BET_K * even(b.at)}
-					/>
-				{/each}
-				{#each others as p (p.userId)}
-					{@const s = stage.slotOf(p.userId)}
-					{#each stackColumns(p.stack) as col, ci (col.d)}
+				{#snippet lying()}
+					<Deck shuffling={cards.shuffling} />
+					<Board cards={view.board} out={cards.boardOut} lit={cardState} />
+					{#if chips.middle > 0 && !lineup.length}<PotLabel value={chips.middle} />{/if}
+					{#each chips.potPiles as p, i (i)}
+						<ChipPile u={p.u} v={p.v} chips={p.chips} seed={i + 1} />
+					{/each}
+					{#each chips.shownBets as b (b.id)}
 						<ChipPile
-							u={s.stack[0] + col.du}
-							v={s.stack[1] + col.dv}
-							chips={col.chips}
-							size={0.54 * even(s.stack)}
-							seed={ci + 3}
+							u={b.at[0]}
+							v={b.at[1]}
+							chips={looksLike(b.amount).slice(0, 6)}
+							seed={b.amount}
+							size={b.userId === me?.userId ? 1 : BET_K * even(b.at)}
 						/>
 					{/each}
-				{/each}
-				{#each others as p (p.userId)}
-					{#if p.inHand && !p.folded}
+					{#each others as p (p.userId)}
 						{@const s = stage.slotOf(p.userId)}
-						{#if p.shown}
-							{#each lineup.length ? [] : p.shown as c, i (c)}
-								<PCard
-									card={c}
-									w={40}
-									u={s.cards[0] + (i ? 14 : -14)}
-									v={s.cards[1]}
-									rot={s.rot / 3 + (i ? 6 : -6)}
-									win={cardState(c) === 'win'}
-									lose={cardState(c) === 'lose'}
-								/>
-							{/each}
-						{:else if cards.onFelt(p.userId)}
-							{#each stage.feltPair(p.userId).slice(0, cards.cardsShown(p.userId)) as c, i (i)}
-								<PCard card={null} w={c.w} u={c.u} v={c.v} rot={c.rot} />
-							{/each}
-						{/if}
-					{/if}
-				{/each}
-				{#each chips.tossed as t (t.id)}
-					<ChipPile u={t.u} v={t.v} chips={[t.d]} seed={t.id} />
-				{/each}
-				{#if me && me.inHand && !me.folded && cards.onFelt(me.userId)}
-					{#each stage.feltPair(me.userId).slice(0, cards.cardsShown(me.userId)) as c, i (i)}
-						<PCard card={null} w={c.w} u={c.u} v={c.v} rot={c.rot} />
+						{#each stackColumns(p.stack) as col, ci (col.d)}
+							<ChipPile
+								u={s.stack[0] + col.du}
+								v={s.stack[1] + col.dv}
+								chips={col.chips}
+								size={0.54 * even(s.stack)}
+								seed={ci + 3}
+							/>
+						{/each}
 					{/each}
-				{/if}
+					{#each others as p (p.userId)}
+						{#if p.inHand && !p.folded}
+							{@const s = stage.slotOf(p.userId)}
+							{#if p.shown}
+								{#each lineup.length ? [] : p.shown as c, i (c)}
+									<Lie u={s.cards[0] + (i ? 14 : -14)} v={s.cards[1]}>
+										<PCard
+											card={c}
+											w={40}
+											u={0}
+											v={0}
+											rot={s.rot / 3 + (i ? 6 : -6)}
+											win={cardState(c) === 'win'}
+											lose={cardState(c) === 'lose'}
+										/>
+									</Lie>
+								{/each}
+							{:else if cards.onFelt(p.userId)}
+								{@const pair = stage.feltPair(p.userId)}
+								{#each pair.slice(0, cards.cardsShown(p.userId)) as c, i (i)}
+									<Lie u={c.u} v={c.v} depth={pair[0].v}>
+										<PCard card={null} w={c.w} u={0} v={0} rot={c.rot} />
+									</Lie>
+								{/each}
+							{/if}
+						{/if}
+					{/each}
+					{#each chips.tossed as t (t.id)}
+						<ChipPile u={t.u} v={t.v} chips={[t.d]} seed={t.id} />
+					{/each}
+					{#if me && me.inHand && !me.folded && cards.onFelt(me.userId)}
+						{@const pair = stage.feltPair(me.userId)}
+						{#each pair.slice(0, cards.cardsShown(me.userId)) as c, i (i)}
+							<Lie u={c.u} v={c.v} depth={pair[0].v}>
+								<PCard card={null} w={c.w} u={0} v={0} rot={c.rot} />
+							</Lie>
+						{/each}
+					{/if}
+				{/snippet}
 			</Felt>
 
 			<!-- above the felt, upright; only seats, Telly and your cards take taps -->

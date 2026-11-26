@@ -103,7 +103,7 @@ describe('the look', () => {
 	});
 
 	it('3D stays in the few places that need it (each 3D part is a layer a phone redraws every frame: draw it flat, like ChipPile; AGENTS.md "Smooth on old phones")', () => {
-		const allowed = ['Felt.svelte', 'ChipPile.svelte', 'MyCards.svelte'];
+		const allowed = ['Felt.svelte', 'MyCards.svelte'];
 		const bad = all
 			.filter((f) => !allowed.some((a) => f.endsWith(a)))
 			.filter((f) => readFileSync(f, 'utf8').includes('preserve-3d'))

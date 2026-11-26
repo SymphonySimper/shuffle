@@ -3,17 +3,18 @@
 	like a lit curved surface, with the white inserts of its face carried down
 	over it, a bevel catching the light and a dark seam where chips meet. The
 	edges are drawn from the table's camera (`upright` in geometry.ts,
-	perspective included), and everything sits in one flat picture that stands
-	upright facing you (`rotateX(-TILT_DEG)` undoes the tilt). A phone draws
-	that picture once and reuses it every frame. Built from 3D slices, every
-	slice was its own layer that got sorted and redrawn on every frame anything
-	moved, which held an old phone to 10 fps. See AGENTS.md, "Smooth on old
-	phones".
+	perspective included), and everything sits in one flat picture standing
+	upright where the camera sees the pile, drawn above the tilted table
+	(Felt's `lying`), nearer piles on top. A phone draws that picture once and
+	reuses it every frame. Built from 3D slices, every slice was its own layer
+	that got sorted and redrawn on every frame anything moved, which held an
+	old phone to 10 fps; even one 3D picture per pile inside the tilted table
+	was drawn offscreen every frame. See AGENTS.md, "Smooth on old phones".
 -->
 <script lang="ts">
 	import ChipFace from '../kit/ChipFace.svelte';
 	import { CHIP_COLOR, seeded } from './chips';
-	import { TILT_DEG, upright } from './geometry';
+	import { project, upright } from './geometry';
 
 	let {
 		u,
@@ -47,6 +48,11 @@
 	const front = $derived(Math.max(R + 4, cast.y + cast.s / 2) + 1);
 	/** How the camera sees this spot (perspective: piles lower down are seen more from above). */
 	const view = $derived(upright(u, v, front, size));
+	/** Where the picture stands on the stage, and how big perspective makes it. */
+	const stands = $derived.by(() => {
+		const [x, y, k] = project(u, v + front * size);
+		return `translate(${px(x)}, ${px(y)}) scale(${(k * size).toFixed(4)})`;
+	});
 	/** How far a circle of diameter `d` reaches from its centre once squashed. */
 	const reach = (d: number) => {
 		const [a, b, c, e] = view.m;
@@ -132,9 +138,8 @@
 {#if n}
 	<div
 		class="pile"
-		style:left="{u}px"
-		style:top="{v}px"
-		style:transform={size === 1 ? undefined : `scale3d(${size}, ${size}, ${size})`}
+		style:z-index={Math.round(v)}
+		style:transform={stands}
 		style:--fs={size < 1 ? `${(11 / size ** 0.6).toFixed(1)}px` : undefined}
 	>
 		<div
@@ -143,9 +148,6 @@
 			style:top={px(box.top)}
 			style:width={px(box.w)}
 			style:height={px(box.h)}
-			style:transform-origin="{px(-box.left)}
-			{px(-box.top)}"
-			style:transform="translate3d(0, {px(front)}, 0) rotateX({-TILT_DEG}deg)"
 			style:--shape="matrix({view.m.map((x) => x.toFixed(4)).join(', ')}, 0, 0)"
 		>
 			<div
@@ -185,7 +187,9 @@
 <style>
 	.pile {
 		position: absolute;
-		transform-style: preserve-3d;
+		left: 0;
+		top: 0;
+		transform-origin: 0 0;
 		pointer-events: none;
 	}
 	/* One flat picture: nothing inside may be 3D, or it becomes its own layer again. */
