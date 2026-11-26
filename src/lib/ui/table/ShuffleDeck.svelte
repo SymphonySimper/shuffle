@@ -3,6 +3,14 @@
 	export const SETTLE_S = 0.24;
 
 	import type { ShuffleName as Name } from '../shuffles';
+	import type { Pt } from './geometry';
+
+	/** What the beam holding the deck follows; `cover` is what is drawn over its tip. */
+	export interface ShuffleBeam {
+		aim: () => Pt;
+		cards: () => Element[];
+		cover: () => Pt[][];
+	}
 	let last: Name | null = null;
 </script>
 
@@ -10,7 +18,6 @@
 	import { gsap } from 'gsap';
 	import { onMount } from 'svelte';
 	import { HOLD, rest, SHUFFLES, type Deck, type ShuffleName } from '../shuffles';
-	import type { Pt } from './geometry';
 	import PCard from './PCard.svelte';
 
 	let {
@@ -38,12 +45,13 @@
 		seconds?: number;
 		count?: number;
 		only?: ShuffleName;
-		onready?: (deck: { aim: () => Pt; cards: () => Element[] }) => void;
+		onready?: (deck: ShuffleBeam) => void;
 		onlook?: (x: number) => void;
 		ondone?: () => void;
 	} = $props();
 
 	const W = 46;
+	const H = W * 1.4;
 	const els: HTMLElement[] = [];
 	let box = $state<HTMLElement>();
 
@@ -60,6 +68,7 @@
 			order: els.map((_, i) => i),
 			focus: { ...HOLD },
 			track: null,
+			front: [],
 			look: (x) => onlook?.((gsap.getProperty(box!, 'x') as number) + x * k)
 		};
 		deck.order.forEach((e, i) => gsap.set(els[e]!, { x: 0, y: rest(i), zIndex: i }));
@@ -73,7 +82,28 @@
 					: [deck.focus.x, deck.focus.y];
 				return [num('x') + x * num('scaleX'), num('y') + y * num('scaleY')];
 			},
-			cards: () => (deck.track ? [deck.track] : [box!])
+			cards: () => (deck.track ? [deck.track] : [box!]),
+			cover: () => {
+				if (!deck.front.length) return [];
+				const [bx, by, kx, ky] = ['x', 'y', 'scaleX', 'scaleY'].map(num) as number[];
+				return deck.front.map((c) => {
+					const [x, y, r, sx] = ['x', 'y', 'rotation', 'scaleX'].map(
+						(p) => gsap.getProperty(c, p) as number
+					) as number[];
+					const cos = Math.cos((r * Math.PI) / 180);
+					const sin = Math.sin((r * Math.PI) / 180);
+					return [
+						[-1, -1],
+						[1, -1],
+						[1, 1],
+						[-1, 1]
+					].map(([u, v]): Pt => {
+						const px = (u! * W * sx) / 2;
+						const py = (v! * H) / 2;
+						return [bx + (x + px * cos - py * sin) * kx, by + (y + px * sin + py * cos) * ky];
+					});
+				});
+			}
 		});
 
 		let tl: gsap.core.Timeline | null = null;
