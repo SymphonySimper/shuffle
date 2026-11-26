@@ -38,9 +38,9 @@
 		shown: boolean;
 		/** on show in the showdown instead */
 		hidden: boolean;
-		/** still in a hand you can fold: a flick folds, your turn or not */
+		/** your turn: a flick folds */
 		canFold: boolean;
-		/** your turn, and room for the fold hint */
+		/** room for the fold hint */
 		hint: boolean;
 		/** raised this far (stage px) to float over the bet sheet's top edge */
 		rise?: number;

@@ -111,8 +111,8 @@ Two constraints shape the solution:
 3.  **Bet with chips**: Call and Check are one tap. Bet or Raise opens the bet
     sheet, which opens empty: pick a preset (min, ½ pot, pot, all in) or tap
     chips onto its felt, then send; the pile is thrown onto the table. Fold by
-    flicking your cards up, your turn or not: folding early takes you out at
-    once and the turn stays where it is. Holding a button down (over half a
+    flicking your cards up on your turn; before it, a flick does nothing and
+    the cards come back. Holding a button down (over half a
     second) is a long press, not a tap, and does nothing.
 4.  **Borrow**: bust, the next hand waits while Telly makes you an offer: the
     lights drop, his screen goes red and he dangles chips at you; the bet sheet

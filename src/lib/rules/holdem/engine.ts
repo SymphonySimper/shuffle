@@ -384,7 +384,6 @@ export function act(
 		case 'skip':
 			return skip(state, userId);
 	}
-	if (intent.kind === 'fold' && state.toAct !== userId) return foldEarly(state, userId, now);
 	const legal = legalActions(state, userId);
 	if (!legal) return fail(BETTING_PHASES.includes(state.phase) ? 'NOT_YOUR_TURN' : 'NO_HAND');
 	const s = clone(state);
@@ -454,20 +453,6 @@ export function act(
 	if (err) return err;
 	p.needsAction = false;
 	advance(s, now, events, p.seat);
-	return { ok: true, value: s, events };
-}
-
-/** Folding before your turn: you're out at once and the turn stays where it is. */
-function foldEarly(state: HoldemState, userId: string, now: number): Result<HoldemState> {
-	const p = findPlayer(state, userId);
-	if (!BETTING_PHASES.includes(state.phase)) return fail('NO_HAND');
-	if (!p || !canAct(p)) return fail('NOT_YOUR_TURN');
-	const s = clone(state);
-	const q = findPlayer(s, userId)!;
-	q.folded = true;
-	q.needsAction = false;
-	const events: GameEvent[] = [{ t: 'act', userId, kind: 'fold' }];
-	advance(s, now, events, null);
 	return { ok: true, value: s, events };
 }
 
