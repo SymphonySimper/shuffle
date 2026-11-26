@@ -1,6 +1,6 @@
 <!-- Every line icon in the app: 24 x 24, stroked in the current text colour. -->
 <script lang="ts" module>
-	const PATHS = {
+	export const ICON_PATHS = {
 		back: ['M15 5l-7 7 7 7'],
 		up: ['M12 19V5', 'M6 11l6-6 6 6'],
 		/** "view all", forward */
@@ -87,7 +87,7 @@
 			'M15 10h.01'
 		]
 	} satisfies Record<string, string[]>;
-	export type IconName = keyof typeof PATHS;
+	export type IconName = keyof typeof ICON_PATHS;
 </script>
 
 <script lang="ts">
@@ -109,7 +109,7 @@
 	stroke-linejoin="round"
 	aria-hidden="true"
 >
-	{#each PATHS[name] as d (d)}<path {d} />{/each}
+	{#each ICON_PATHS[name] as d (d)}<path {d} />{/each}
 </svg>
 
 <style>

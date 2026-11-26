@@ -82,7 +82,12 @@ compare on one device before blaming a browser.
   inside an SVG is more for Chrome to re-sort every frame: a chip pile is
   one SVG with its faces flattened into paths (`ChipStack`), which took live
   poker from 73 to 78 fps. The beam is drawn in a worker
-  (`BeamLayer`, `OffscreenCanvas`).
+  (`BeamLayer`, `OffscreenCanvas`). A card built from elements is
+  rasterized again whenever one appears or anything under it changes:
+  Pile-Up's faces are painted once per face and size and copied into a
+  canvas (`pile/faceArt.svelte.ts`), which cut the GPU's raster work by a
+  quarter. A canvas is always a layer of its own, so this is for a few
+  cards, not a deck.
 - **Things that move get their own layer** (`will-change: transform`, or a
   running Web Animation), or everything they overlap is redrawn with them.
   Telly without one held an 8-player Pile-Up table to 55 fps.

@@ -37,6 +37,7 @@
 	import { Flights as FlightList } from '../table/flights.svelte';
 	import { HAND, STAGE_W, type Pt } from '../table/geometry';
 	import { CardWork, THROW_MS, type Lift } from './cardWork.svelte';
+	import { zoomCards } from './faceArt.svelte';
 	import HeldFan from '../table/HeldFan.svelte';
 	import Labels, { Sayings } from '../table/Labels.svelte';
 	import Lights from '../table/Lights.svelte';
@@ -86,6 +87,7 @@
 		() => view.players,
 		() => me
 	);
+	zoomCards(() => stage.scale);
 	$effect(() => {
 		width = STAGE_W * stage.scale;
 	});
