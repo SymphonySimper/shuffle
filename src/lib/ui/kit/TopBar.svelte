@@ -16,7 +16,7 @@
 		display: flex;
 		align-items: center;
 		gap: 12px;
-		min-height: 44px;
+		min-height: 48px;
 	}
 	h1 {
 		margin: 0;

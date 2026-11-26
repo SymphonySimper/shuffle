@@ -23,7 +23,7 @@
 </script>
 
 {#snippet inside()}
-	{#if children}{@render children()}{:else if icon}<Icon name={icon} {stroke} />{/if}
+	{#if children}{@render children()}{:else if icon}<Icon name={icon} {stroke} size={24} />{/if}
 {/snippet}
 
 {#if href}
@@ -35,9 +35,9 @@
 <style>
 	.ib {
 		flex: none;
-		width: 40px;
-		height: 40px;
-		border-radius: 13px;
+		width: 48px;
+		height: 48px;
+		border-radius: 15px;
 		color: #fff;
 		background: rgba(22, 8, 24, 0.8);
 		display: grid;

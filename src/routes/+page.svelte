@@ -42,7 +42,7 @@
 	<div class="col column" class:fit={auth.isAuthenticated && !!me.data}>
 		<header class="top">
 			{#if auth.isAuthenticated && me.data}
-				<Avatar name={me.data.name} userId={me.data.userId} photo={me.data.avatar} size={40} />
+				<Avatar name={me.data.name} userId={me.data.userId} photo={me.data.avatar} size={48} />
 				<div class="hello"><small>{greeting},</small><b>{me.data.name}</b></div>
 			{/if}
 			<span class="menu">
@@ -168,7 +168,7 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		min-height: 44px;
+		min-height: 48px;
 	}
 	.hello {
 		min-width: 0;

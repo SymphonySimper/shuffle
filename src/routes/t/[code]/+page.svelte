@@ -383,7 +383,7 @@
 		z-index: 20;
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 10px;
 		width: 100%;
 		margin-inline: auto;
 		padding: 10px var(--gutter) 0;
