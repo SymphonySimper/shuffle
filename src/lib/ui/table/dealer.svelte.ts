@@ -32,6 +32,21 @@ export interface Beam {
 }
 export type Held = Element | Element[] | (() => Iterable<Element | null | undefined>);
 
+/**
+ * His idle float: a bob and an antenna sway, each an endless sine back and
+ * forth. The GPU runs it (Tv.svelte), so it costs the page nothing per frame;
+ * `idleBob()` works out where he is for the beam.
+ */
+export const IDLE = { bob: -3.4, bobMs: 1500, sway: 3, swayMs: 1100 };
+/** Where an endless back-and-forth sine of `period` ms is at `ms` in, from 0 to 1. */
+export function yoyo(ms: number, period: number) {
+	const c = Math.max(0, ms) / period;
+	const f = c - Math.floor(c);
+	return (1 - Math.cos(Math.PI * (Math.floor(c) % 2 ? 1 - f : f))) / 2;
+}
+
+/** how many brightnesses the beam's glow fades through */
+const GLOW_STEPS = 3;
 function engulfed(e: number) {
 	const f = (n: number) => n.toFixed(2);
 	return (
@@ -87,11 +102,9 @@ export class Dealer {
 	/** Loan shark mode: red dots on red glass while a broke player decides. */
 	evil = $state(false);
 	readonly pose = {
-		bob: 0,
 		tilt: 0,
 		dx: 0,
 		sq: 1,
-		sway: 0,
 		antL: 0,
 		antR: 0,
 		flash: 0,
@@ -105,6 +118,8 @@ export class Dealer {
 		zoom: 1
 	};
 	clock = 0;
+	/** when his idle float began, on the page's clock (`performance.now()`) */
+	readonly idleStart = performance.now();
 	private beams = new Set<Beam>();
 	private bits: Bit[] = [];
 	private sparks: Spark[] = [];
@@ -113,6 +128,8 @@ export class Dealer {
 	private revert: gsap.core.Tween | null = null;
 	private heard = { reach: 0, absorb: 0 };
 	private lit = new Set<HTMLElement>();
+	/** how brightly each lit element glows now, in GLOW_STEPS */
+	private glows = new Map<HTMLElement, number>();
 	/** The face he holds while watching an all-in player. */
 	private watching: Face | null = null;
 	private shouting: gsap.core.Timeline | null = null;
@@ -130,10 +147,6 @@ export class Dealer {
 			this.frames.forEach((f) => f(dt));
 		};
 		gsap.ticker.add(tick);
-		const idle = [
-			gsap.to(this.pose, { bob: -3.4, duration: 1.5, yoyo: true, repeat: -1, ease: 'sine.inOut' }),
-			gsap.to(this.pose, { sway: 3, duration: 1.1, yoyo: true, repeat: -1, ease: 'sine.inOut' })
-		];
 		let blinker: gsap.core.Tween;
 		const blink = () => {
 			blinker = gsap.delayedCall(rnd(2.2, 4.2), () => {
@@ -151,7 +164,6 @@ export class Dealer {
 		blink();
 		return () => {
 			gsap.ticker.remove(tick);
-			idle.forEach((t) => t.kill());
 			blinker.kill();
 			this.shouting?.kill();
 			this.tempting?.kill();
@@ -560,11 +572,15 @@ export class Dealer {
 			overwrite: 'auto'
 		});
 	}
+	/** How far his idle float has him off his spot now (Tv.svelte draws the same float). */
+	idleBob() {
+		return this.low() ? 0 : IDLE.bob * yoyo(performance.now() - this.idleStart, IDLE.bobMs);
+	}
 	/** Where his screen is now, on the stage. */
 	private screenAt(): Pt {
 		const p = this.pose;
 		const lift = 32 * (p.zoom - 1);
-		return [TV_PIVOT[0] + p.dx + p.leanX, TV_PIVOT[1] + (this.low() ? 0 : p.bob) + p.leanY - lift];
+		return [TV_PIVOT[0] + p.dx + p.leanX, TV_PIVOT[1] + this.idleBob() + p.leanY - lift];
 	}
 	private tears() {
 		const [x, y] = this.screenAt();
@@ -627,7 +643,7 @@ export class Dealer {
 		const a = ((p.tilt + p.leanT) * Math.PI) / 180;
 		return [
 			TV_PIVOT[0] - Math.sin(a) * EXIT + p.dx + p.leanX,
-			TV_PIVOT[1] + Math.cos(a) * EXIT + (this.low() ? 0 : p.bob) + p.leanY
+			TV_PIVOT[1] + Math.cos(a) * EXIT + this.idleBob() + p.leanY
 		];
 	}
 
@@ -742,9 +758,19 @@ export class Dealer {
 			for (const el of b.hold())
 				if (el instanceof HTMLElement) now.set(el, Math.max(now.get(el) ?? 0, Math.min(1, e)));
 		}
-		for (const el of this.lit) if (!now.has(el)) el.style.filter = '';
-		const pulse = 0.88 + 0.12 * Math.sin(this.clock * 9);
-		for (const [el, e] of now) el.style.filter = engulfed(e * pulse);
+		for (const el of this.lit)
+			if (!now.has(el)) {
+				el.style.filter = '';
+				this.glows.delete(el);
+			}
+		// A new filter repaints what it lights: in a few steps, not every frame
+		// (pulsing it every frame held live poker on a Moto G52 to ~64 fps).
+		for (const [el, e] of now) {
+			const step = Math.ceil(e * GLOW_STEPS);
+			if (this.glows.get(el) === step) continue;
+			this.glows.set(el, step);
+			el.style.filter = engulfed(step / GLOW_STEPS);
+		}
 		this.lit = new Set(now.keys());
 	}
 

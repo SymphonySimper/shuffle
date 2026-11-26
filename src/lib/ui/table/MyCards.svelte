@@ -131,6 +131,7 @@
 				class="hold"
 				style:width="{HAND_W}px"
 				style:height="{HAND_W * 1.4}px"
+				style:--hand-w="{HAND_W}px"
 				style:margin="{-HAND_W * 1.4}px 0 0 {-HAND_W / 2}px"
 				style:transform="translate({f.x}px, {f.y}px) rotate({f.rot}deg)"
 			>
@@ -196,7 +197,6 @@
 		top: 0;
 		transform-origin: 50% 100%;
 		perspective: 500px;
-		filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5));
 	}
 	.c {
 		position: absolute;
@@ -208,10 +208,14 @@
 		transition-duration: 0.16s;
 		transition-delay: 0.03s;
 	}
+	/* the shadow is painted with each card, not a filter: a filter is
+	   redrawn, blur and all, every frame anything moves near your hand */
 	.side {
 		position: absolute;
 		inset: 0;
 		backface-visibility: hidden;
+		border-radius: calc(var(--hand-w) * 0.14);
+		box-shadow: 0 6px 8px rgba(0, 0, 0, 0.5);
 	}
 	.front {
 		transform: rotateY(180deg);

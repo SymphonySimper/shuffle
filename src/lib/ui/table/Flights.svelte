@@ -4,6 +4,7 @@
 	import { quality } from '#lib/client/quality.svelte.ts';
 	import TrayChip from '../kit/TrayChip.svelte';
 	import { dealFlyMs, flyMs, LIE, type Flight, type Flights } from './flights.svelte';
+	import { playOnGpu } from './gpu';
 	import PCard from './PCard.svelte';
 
 	let { flights }: { flights: Flights } = $props();
@@ -27,30 +28,40 @@
 		const q1 = f.endSq ?? LIE;
 		const along = gsap.parseEase(card ? 'power3.out' : 'power1.out');
 		const turn = gsap.parseEase(card ? 'back.out(1.6)' : 'power2.out');
-		const st = { t: 0, hop: 0 };
-		const render = () => {
-			const e = along(st.t);
-			const air = 4 * st.t * (1 - st.t);
+		const flyS = (card ? dealFlyMs() : flyMs()) / 1000;
+		const hopS = !card && !calm && !f.slide ? 0.16 : 0;
+		const transform = (t: number, hop: number) => {
+			const e = along(t);
+			const air = 4 * t * (1 - t);
 			const s = (s0 + (s1 - s0) * e) * (1 + (card ? 0.06 : 0.22) * air);
 			const sq = q0 + (q1 - q0) * e + (card ? 0.16 : 0.12) * air;
-			const y =
-				dy * e - lift * (card ? air : 4 * e * (1 - e)) - 5 * s1 * Math.sin(Math.PI * st.hop);
-			node.style.transform = `translate(-50%,-50%) translate(${(dx * e).toFixed(2)}px,${y.toFixed(2)}px) scale(${s.toFixed(4)},${(s * sq).toFixed(4)}) rotate(${(spin * turn(st.t)).toFixed(2)}deg)`;
+			const y = dy * e - lift * (card ? air : 4 * e * (1 - e)) - 5 * s1 * Math.sin(Math.PI * hop);
+			return `translate(-50%,-50%) translate(${(dx * e).toFixed(2)}px,${y.toFixed(2)}px) scale(${s.toFixed(4)},${(s * sq).toFixed(4)}) rotate(${(spin * turn(t)).toFixed(2)}deg)`;
+		};
+		/** through the flight then the hop on landing, `k` from 0 to 1 */
+		const at = (k: number) => {
+			const s = k * (flyS + hopS);
+			if (s < flyS) return { transform: transform(s / flyS, 0) };
+			return { transform: transform(1, Math.sin(((s - flyS) / hopS) * (Math.PI / 2))) };
 		};
 		node.style.visibility = 'hidden';
-		render();
-		const tl = gsap.timeline({
-			delay: f.delay / 1000,
-			onStart: () => void (node.style.visibility = ''),
-			onUpdate: render,
-			onComplete: () => {
+		node.style.transform = transform(0, 0);
+		let motion: Animation | undefined;
+		// gsap keeps the time (the delay, then landing); the GPU flies it
+		const tl = gsap.delayedCall(f.delay / 1000, () => {
+			node.style.visibility = '';
+			motion = playOnGpu(node, at, (flyS + hopS) * 1000);
+			motion.onfinish = () => {
 				flights.landed(f.id);
 				f.done?.();
-			}
+			};
 		});
-		tl.to(st, { t: 1, duration: (card ? dealFlyMs() : flyMs()) / 1000, ease: 'none' });
-		if (!card && !calm && !f.slide) tl.to(st, { hop: 1, duration: 0.16, ease: 'sine.out' });
-		return { destroy: () => void tl.kill() };
+		return {
+			destroy: () => {
+				tl.kill();
+				motion?.cancel();
+			}
+		};
 	}
 </script>
 

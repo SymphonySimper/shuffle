@@ -6,7 +6,9 @@
 	let { dealer, height, scale }: { dealer: Dealer; height: number; scale: number } = $props();
 
 	let canvas = $state<HTMLCanvasElement>();
-	const dpr = typeof devicePixelRatio === 'number' ? Math.min(devicePixelRatio, 2) : 1;
+	// The beam is all soft glow, so it is drawn at no more than 1.5x: redrawn
+	// every frame it is on, a sharper canvas cost an old phone ~4 fps in Pile-Up.
+	const dpr = typeof devicePixelRatio === 'number' ? Math.min(devicePixelRatio, 1.5) : 1;
 	const k = $derived(scale * dpr);
 
 	onMount(() => {

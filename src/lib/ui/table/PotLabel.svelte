@@ -5,16 +5,18 @@
 	import { quality } from '#lib/client/quality.svelte.ts';
 	import Num from '../kit/Num.svelte';
 	import { POT_LABEL } from './geometry';
+	import { playOnGpu } from './gpu';
 
 	let { value }: { value: number } = $props();
 
 	let el = $state<HTMLElement>();
+	const jump = gsap.parseEase('elastic.out(1,.45)');
 	let was = 0;
 	$effect(() => {
 		const v = value;
 		untrack(() => {
 			if (v > was && was > 0 && el && !quality.low)
-				gsap.fromTo(el, { scale: 1.16 }, { scale: 1, duration: 0.6, ease: 'elastic.out(1,.45)' });
+				playOnGpu(el, (t) => ({ transform: `scale(${(1.16 - 0.16 * jump(t)).toFixed(4)})` }), 600);
 			was = v;
 		});
 	});

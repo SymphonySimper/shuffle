@@ -206,7 +206,8 @@
 	});
 </script>
 
-{#if import.meta.env.DEV}
+<!-- a production build has them only when built with VITE_DEV_PAGES=1, to measure on a phone -->
+{#if import.meta.env.DEV || import.meta.env.VITE_DEV_PAGES}
 	<div class="lounge shell">
 		<div class="bar"></div>
 		<PileTable

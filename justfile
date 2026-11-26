@@ -58,6 +58,16 @@ games base="http://localhost:5173":
 gpu base="http://localhost:5173":
     BASE_URL={{base}} CHROMIUM="$(command -v chromium || command -v chromium-browser || command -v google-chrome)" node e2e/gpu.ts
 
+# Real frame rates on the adb-attached phone, on a production build that keeps the dev pages
+gpu-phone:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    VITE_DEV_PAGES=1 pnpm build >/dev/null
+    pnpm exec vite preview --port 4173 --strictPort >/dev/null & preview=$!
+    trap 'kill $preview' EXIT
+    sleep 3
+    PHONE=1 BASE_URL=http://localhost:4173 node e2e/gpu.ts
+
 # The same for Pile-Up: real games on mixed devices, every screen checked after every move
 pile base="http://localhost:5173":
     BASE_URL={{base}} CHROMIUM="$(command -v chromium || command -v chromium-browser || command -v google-chrome)" node e2e/pile.ts

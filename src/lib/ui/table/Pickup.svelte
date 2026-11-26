@@ -12,6 +12,7 @@
 	import { gsap } from 'gsap';
 	import { onMount } from 'svelte';
 	import type { Dealer } from './dealer.svelte';
+	import { playOnGpu } from './gpu';
 	import PCard from './PCard.svelte';
 	import type { Pt } from './geometry';
 
@@ -90,12 +91,12 @@
 
 	let cardEls = $state<HTMLElement[]>([]);
 	const st = { t: 0 };
-	const place = (i: 0 | 1) => {
-		const p = poseAt(i, st.t);
-		const el = cardEls[i];
-		if (!el) return;
-		el.style.transform = `translate(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px) rotate(${p.rot.toFixed(2)}deg) scale(${p.sx.toFixed(4)}, ${p.sy.toFixed(4)})`;
-		el.style.opacity = p.o.toFixed(3);
+	const frame = (i: 0 | 1, t: number) => {
+		const p = poseAt(i, t);
+		return {
+			transform: `translate(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px) rotate(${p.rot.toFixed(2)}deg) scale(${p.sx.toFixed(4)}, ${p.sy.toFixed(4)})`,
+			opacity: p.o.toFixed(3)
+		};
 	};
 	function middle(): Pt {
 		const c = ([0, 1] as const).map((i) => {
@@ -108,15 +109,24 @@
 	}
 
 	onMount(() => {
-		place(0);
-		place(1);
+		const motions: Animation[] = [];
+		([0, 1] as const).forEach((i) => cardEls[i] && Object.assign(cardEls[i].style, frame(i, 0)));
 		const D = duration / 1000;
+		// gsap keeps the time (for the beam, which follows the cards); the GPU moves them
 		const tl = gsap.timeline({
 			delay: delay / 1000,
-			onUpdate: () => (place(0), place(1)),
+			onStart: () =>
+				([0, 1] as const).forEach((i) => {
+					const el = cardEls[i];
+					if (el) motions.push(playOnGpu(el, (t) => frame(i, t), duration));
+				}),
 			onComplete: () => ondone?.()
 		});
 		tl.to(st, { t: 1, duration: D, ease: 'none' });
+		const stop = () => {
+			tl.kill();
+			motions.forEach((m) => m.cancel());
+		};
 		if (dealer && !toss) {
 			let beam: ReturnType<Dealer['grab']> = null;
 			tl.call(
@@ -130,11 +140,11 @@
 				.call(() => dealer.look(anchor[0]), [], T.gripped * D)
 				.call(() => dealer.release(beam), [], T.arrived * D);
 			return () => {
-				tl.kill();
+				stop();
 				dealer.release(beam);
 			};
 		}
-		return () => tl.kill();
+		return stop;
 	});
 </script>
 
@@ -157,6 +167,5 @@
 		position: absolute;
 		pointer-events: none;
 		transform-origin: 50% 100%;
-		filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45));
 	}
 </style>

@@ -10,8 +10,11 @@
  * PHONE=1: the same pages on an Android phone attached over adb (`adb
  * devices`; Chrome, or PHONE_BROWSER=com.brave.browser), measuring real frame
  * rates while each page plays for SECONDS (default 5). Fails when a page's
- * median frame is slower than 20 ms. Keep the phone unlocked; its screen
- * timeout is raised for the run and put back.
+ * median frame is slower than 20 ms, or a page shows nothing. Measure the
+ * production build with the dev pages in it (`just gpu-phone`): the dev
+ * build drops frames of its own, and a plain build leaves the dev pages
+ * blank. Keep the phone unlocked; its screen timeout is raised for the run
+ * and put back.
  */
 import { execFileSync } from 'node:child_process';
 import { chromium, type CDPSession, type Page } from 'playwright-core';
@@ -86,9 +89,11 @@ const frames = (ms: number) => `new Promise((done) => {
 		s.push(now - last);
 		last = now;
 		if (now < end) return requestAnimationFrame(tick);
-		const a = s.sort((x, y) => x - y);
+		const a = s.slice(1).sort((x, y) => x - y);
 		const q = (p) => Math.round(a[Math.floor(a.length * p)]);
-		done({ fps: Math.round(s.length / ${ms / 1000}), p50: q(0.5), p95: q(0.95) });
+		const vsync = a[Math.floor(a.length / 2)];
+		const dropped = a.reduce((n, t) => n + Math.max(0, Math.round(t / vsync) - 1), 0);
+		done({ fps: Math.round(s.length / ${ms / 1000}), p50: q(0.5), p99: q(0.99), max: Math.round(a.at(-1)), dropped });
 	};
 	requestAnimationFrame(tick);
 })`;
@@ -174,15 +179,28 @@ async function phone() {
 		console.log(`${adb('shell', 'getprop', 'ro.product.model')}, ${pkg}`);
 		for (const path of PAGES) {
 			await page.go(BASE + path);
-			for (let i = 0; i < 100; i++) {
+			// A blank page draws nothing and runs at full speed: make sure it is there.
+			let shown = false;
+			for (let i = 0; i < 100 && !shown; i++) {
 				await sleep(100);
-				if (await page.run<boolean>(`!!document.querySelector('main, .wrap')`)) break;
+				shown = await page.run<boolean>(`!!document.querySelector('main, .wrap, .shell')`);
+			}
+			if (!shown) {
+				console.log(`✗ nothing on screen  ${path}`);
+				problems.push(`${path}: nothing on screen (dev pages need VITE_DEV_PAGES=1 in a build)`);
+				continue;
 			}
 			await sleep(2500);
-			const f = await page.run<{ fps: number; p50: number; p95: number }>(frames(SECONDS * 1000));
+			const f = await page.run<{
+				fps: number;
+				p50: number;
+				p99: number;
+				max: number;
+				dropped: number;
+			}>(frames(SECONDS * 1000));
 			const slow = f.p50 > SLOW_MS;
 			console.log(
-				`${slow ? '✗' : '•'} ${String(f.fps).padStart(3)} fps  median ${f.p50} ms, p95 ${f.p95} ms  ${path}`
+				`${slow ? '✗' : '•'} ${String(f.fps).padStart(3)} fps  median ${f.p50} ms, p99 ${f.p99} ms, worst ${f.max} ms, ${String(f.dropped).padStart(3)} dropped  ${path}`
 			);
 			if (slow) problems.push(`${path}: ${f.fps} fps, median frame ${f.p50} ms`);
 		}
