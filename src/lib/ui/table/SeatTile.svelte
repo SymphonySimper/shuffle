@@ -115,7 +115,7 @@
 				</span>
 			{/if}
 			{#if ready}
-				<span class="voted" class:outer-left={side === -1} in:pop aria-label="ready">
+				<span class="voted" class:inner-left={side === 1} in:pop aria-label="ready">
 					<Icon name="check" size={13} stroke={4} />
 				</span>
 			{/if}
@@ -306,11 +306,12 @@
 			0 0 0 3px #ffd23a,
 			0 0 22px 8px rgba(255, 205, 60, 0.75);
 	}
+	/* where the last move shows during a hand: the dealer button has the outer corner below */
 	.voted {
 		position: absolute;
 		z-index: 2;
 		right: -7px;
-		bottom: -7px;
+		top: -7px;
 		width: 22px;
 		height: 22px;
 		border-radius: 50%;
@@ -320,7 +321,7 @@
 		background: #3ddc84;
 		box-shadow: 0 0 0 3px rgba(20, 6, 26, 0.95);
 	}
-	.voted.outer-left {
+	.voted.inner-left {
 		right: auto;
 		left: -7px;
 	}

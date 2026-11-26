@@ -52,6 +52,8 @@
 	bind:innerHeight={screenH}
 	onfocusin={(e) => (typing = isField(e.target))}
 	onfocusout={() => (typing = false)}
+	oncontextmenu={(e) => isField(e.target) || e.preventDefault()}
+	ondragstart={(e) => e.preventDefault()}
 />
 
 <svelte:head>

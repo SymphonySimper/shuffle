@@ -322,10 +322,6 @@ async function game(size: number) {
 	const players = [host];
 	for (let i = 1; i < size; i++) {
 		const p = await join(`${NAMES[i]}${size}`, LINEUP[i]!, `/t/${code}`);
-		await p.page
-			.getByRole('button', { name: /^Sit in seat/ })
-			.first()
-			.click();
 		await p.page.getByRole('button', { name: "I'm ready" }).click({ timeout: 15_000 });
 		players.push(p);
 	}

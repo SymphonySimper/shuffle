@@ -6,6 +6,8 @@ export interface Settings {
 	startingChips: Chips;
 	ante: number;
 	blinds: { small: number; big: number } | null;
+	/** the host's choice: every hand dealt is shown at the end, folded or not */
+	showAll?: boolean;
 }
 
 export type SeatStatus = 'active' | 'sitting_out' | 'left' | 'kicked';

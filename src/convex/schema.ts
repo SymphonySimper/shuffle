@@ -6,7 +6,8 @@ export const vHoldemSettings = v.object({
 	game: v.optional(v.literal('holdem')),
 	startingChips: vChips,
 	ante: v.number(),
-	blinds: v.union(v.null(), v.object({ small: v.number(), big: v.number() }))
+	blinds: v.union(v.null(), v.object({ small: v.number(), big: v.number() })),
+	showAll: v.optional(v.boolean())
 });
 export const vPileSettings = v.object({
 	game: v.literal('pileup'),

@@ -102,10 +102,12 @@ Two constraints shape the solution:
 ## Critical User Journeys
 
 1.  **Create and share**: tap "New table", review settings (starting chips,
-    ante, blinds, lock), create; the lobby shows the code and a Share button.
+    ante, blinds, show all cards, lock), create; the lobby shows the code and
+    a Share button.
 2.  **Join from a link**: open the link, sign in with Google (an in-app
     browser that blocks Google shows "Open in your browser"), land back in the
-    room; take a seat, or spectate until the next hand if one is running.
+    room already seated (SIT OUT to watch instead), or spectate until the next
+    hand if one is running.
 3.  **Bet with chips**: Call and Check are one tap. Bet or Raise opens the bet
     sheet, which opens empty: pick a preset (min, ½ pot, pot, all in) or tap
     chips onto its felt, then send; the pile is thrown onto the table. Fold by
@@ -248,7 +250,10 @@ deck as an input; tests pass fixed decks.
     reopen betting for players who already acted.
 *   **Short ante**: all-in for what you have; a side pot forms.
 *   **Showdown**: every hand still in is revealed and ranked by the server.
-    An uncontested winner may tap Show during the next-hand pause.
+    An uncontested winner may show their cards from the showdown screen.
+    With the host's **show all cards** (a switch when creating the table, and
+    in the host's menu at any time), every hand dealt is revealed at the end,
+    folded or not, uncontested or not.
 *   **Odd chips**: a pot split that leaves a remainder smaller than 5 per
     winner gives the remainder to the dealer, who pockets it with an
     animation.
@@ -263,25 +268,29 @@ deck as an input; tests pass fixed decks.
     chip buttons add to it, tapping a chip takes it off. The pile only sizes the
     amount: any chip can be tapped whatever your stack holds, the bet sends
     just the amount, and the chip bank picks the chips and makes change.
-*   **Next hand** starts automatically 6 seconds after a hand ends (15 after a
-    showdown, so everyone can read the hands) if at least 2 active players
-    have chips (or can borrow). Once every active player has voted to skip
-    the wait, the next hand is dealt.
-*   **Showdown screen**: first the table plays the hand out (Telly deals
-    the last board cards, the hands turn up, the pot goes to the winner),
-    then the showdown covers the whole screen: the board (the
-    winning cards lit), then every shown hand ranked best first, starting
-    right under the board. Each row is place, avatar, name, hand and the
-    two hole cards; tied hands share a place. Winners' rows are gold with a
+*   **Next hand** is dealt once every active player has tapped NEXT HAND
+    (if at least 2 active players have chips or can borrow). A table where
+    someone has gone quiet moves on by itself 30 seconds after the hand ended
+    (`NEXT_HAND_DELAY_MS`).
+*   **Showdown screen**: every hand ends on it, a fold-out too. First the
+    table plays the hand out (Telly deals the last board cards, the hands turn
+    up, the pot goes to the winner, he takes any loan repayment), a moment to
+    take it in, then Telly shows a trophy, leans in and the showdown grows
+    out of his screen to cover the whole screen (EVERYONE FOLDED when nobody
+    called): the board dealt so far (the winning cards lit), then everyone
+    dealt in, the hands still in ranked best first, then the folds, dimmed.
+    Each row is place, avatar, name, hand and the two hole cards (face down
+    when not shown); tied hands share a place. Winners' rows are gold with a
     crown and what they took; your row is cream like the cards (gold with a
-    cream rim if you won). The bottom bar has Leave (asks first), the main
-    button (NEXT HAND votes to skip, then READY, bust or not; SEE TABLE for
-    spectators and anyone who cannot vote) with the time left draining along
-    its bottom, and reactions; above it, who is ready. After SEE TABLE the
-    wait goes on at the table: Telly's screen counts the seconds to the
-    deal over a row of dots that runs out, everyone who is ready gets a
-    green tick on their seat, and a trophy in the top corner opens the showdown
-    again.
+    cream rim if you won). An uncontested winner sees their own cards there,
+    marked as seen only by them, and taps them to show everyone. The bottom
+    bar has Leave (asks first), the main button (NEXT HAND votes to skip, then
+    WAITING FOR n, bust or not; SEE TABLE for spectators and anyone who
+    cannot vote) and reactions; above it, who is ready, and in the last ten
+    seconds when the deal goes ahead anyway. After SEE TABLE the wait goes
+    on at the table: Telly's screen counts the seconds to the deal over a
+    row of dots that runs out, everyone who is ready gets a green tick on
+    their seat, and a trophy in the top corner opens the showdown again.
 *   **Hand evaluator**: best 5 of 7 by checking all 21 combinations; returns
     the category and the five cards for highlighting.
 
@@ -364,7 +373,10 @@ dealt automatically 8 seconds apart (sooner once everyone taps NEXT ROUND).
     Total interest charged to a player in one game never exceeds the total
     they borrowed in that game. The Borrow dialog shows the real charge.
 *   **Repayment**: half of the profit from each pot the borrower wins (amount
-    won minus what they put in), rounded down to 5, up to the debt.
+    won minus what they put in), rounded down to 5, up to the debt. Once the
+    pot has landed, Telly's face turns to dollar signs, "Telly takes n" shows
+    over the player and his beam lifts chips off their stack up into his
+    screen. Interest shows as "+n owed" over the player when a hand is dealt.
 *   **Debt is owed**: a player's net for a game is `final stack − starting
     stack − remaining debt`. The dealer's net is the negative of the sum of
     all players' nets: what was repaid and pocketed, plus what is still owed,
@@ -373,7 +385,8 @@ dealt automatically 8 seconds apart (sooner once everyone taps NEXT ROUND).
 
 ### Seats, joining and leaving
 
-*   Before the first hand everyone seated taps Ready, and the host taps Deal
+*   Joining a table before its game sits you down (SIT OUT stands you up to
+    watch). Before the first hand everyone seated taps Ready, and the host taps Deal
     once at least 2 are seated and all of them are ready. Being ready never
     starts the game by itself, so a host waiting for a friend is not dealt in
     early. If the host leaves the room, the member who joined next becomes

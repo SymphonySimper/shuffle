@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import schema from './schema';
-import { DEFAULT_SETTINGS, SHOWDOWN_DELAY_MS } from '../lib/rules/holdem/settings';
+import { DEFAULT_SETTINGS, NEXT_HAND_DELAY_MS } from '../lib/rules/holdem/settings';
 import { LOBBY_TTL_MS } from './maintenance';
 
 const modules = import.meta.glob(['./**/*.*s', '!./**/*.test.*s']);
@@ -26,15 +26,8 @@ async function setup(n = 3) {
 		...build
 	});
 	await t.mutation(internal.rooms.storeSeed, { roomId, seed: SEED });
-	for (let i = 1; i < n; i++) {
+	for (let i = 1; i < n; i++)
 		await t.mutation(internal.rooms.joinAsUser, { asUser: users[i]!, code, ...build });
-		await t.mutation(internal.rooms.takeSeatAsUser, {
-			asUser: users[i]!,
-			roomId,
-			seat: i,
-			...build
-		});
-	}
 	return { t, users, roomId, code };
 }
 
@@ -108,6 +101,70 @@ describe('rooms', () => {
 				...build
 			})
 		).rejects.toThrow(/NEED_PLAYERS/);
+	});
+
+	it('joining before the game sits you down, not ready; SIT OUT stands you up to watch', async () => {
+		const s = await setup(3);
+		const room = await s.t.query(internal.rooms.getAsUser, {
+			asUser: s.users[2]!,
+			roomId: s.roomId
+		});
+		expect(room!.members!.map((m) => m.seat)).toEqual([0, 1, 2]);
+		expect(room!.me).toMatchObject({ seat: 2, ready: false });
+		await s.t.mutation(internal.rooms.standUpAsUser, {
+			asUser: s.users[2]!,
+			roomId: s.roomId,
+			...build
+		});
+		const late = await s.t.mutation(internal.users.createForTest, { name: 'Late' });
+		await s.t.mutation(internal.rooms.joinAsUser, { asUser: late, code: s.code, ...build });
+		const after = await s.t.query(internal.rooms.getAsUser, { asUser: late, roomId: s.roomId });
+		expect(after!.me!.seat, 'the free seat').toBe(2);
+		expect(after!.members!.find((m) => m.userId === s.users[2])!.seat).toBeNull();
+	});
+
+	it('joining a game already running only watches', async () => {
+		const s = await startGame(2);
+		const late = await s.t.mutation(internal.users.createForTest, { name: 'Late' });
+		await s.t.mutation(internal.rooms.joinAsUser, { asUser: late, code: s.code, ...build });
+		const room = await s.t.query(internal.rooms.getAsUser, { asUser: late, roomId: s.roomId });
+		expect(room!.me!.seat).toBeNull();
+	});
+
+	it('only the host shows every hand, and a running game takes it from the next showdown', async () => {
+		const s = await startGame(2);
+		const flip = (asUser: Id<'users'>, showAll: boolean) =>
+			s.t.mutation(internal.rooms.setShowAllAsUser, {
+				asUser,
+				roomId: s.roomId,
+				showAll,
+				...build
+			});
+		await expect(flip(s.users[1]!, true)).rejects.toThrow(/NOT_CREATOR/);
+		await flip(s.users[0]!, true);
+		const room = await s.t.query(internal.rooms.getAsUser, {
+			asUser: s.users[1]!,
+			roomId: s.roomId
+		});
+		expect(room!.room!.settings).toMatchObject({ showAll: true });
+		const view = async () =>
+			(await s.t.query(internal.games.tableViewAsUser, { asUser: s.users[0]!, roomId: s.roomId }))!
+				.view;
+		expect((await view()).settings.showAll).toBe(true);
+		const v = await view();
+		await s.t.mutation(internal.games.actAsUser, {
+			asUser: v.toAct as Id<'users'>,
+			roomId: s.roomId,
+			turnNo: v.turnNo,
+			intent: { kind: 'fold' },
+			...build
+		});
+		const end = await view();
+		expect(end.phase).toBe('between');
+		expect(end.lastHand.uncontested).toBe(true);
+		expect(end.lastHand.revealed.map((r: { userId: string }) => r.userId).sort()).toEqual(
+			[...s.users].sort()
+		);
 	});
 
 	it('when the host leaves, the next one to have joined becomes host', async () => {
@@ -422,7 +479,7 @@ describe('votes and game end', () => {
 		const broke = (await view()).players.find((p: Seat) => p.stackValue === 0);
 		expect(broke, 'the fixed seed busts someone').toBeTruthy();
 		if (!broke) return;
-		vi.advanceTimersByTime(SHOWDOWN_DELAY_MS + 500);
+		vi.advanceTimersByTime(NEXT_HAND_DELAY_MS + 500);
 		await t.finishInProgressScheduledFunctions();
 		expect((await view()).offer?.userIds).toEqual([broke.userId]);
 		vi.advanceTimersByTime(10_500);

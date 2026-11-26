@@ -6,6 +6,7 @@ import { quality } from '#lib/client/quality.svelte.ts';
 import { play } from '#lib/client/sound.svelte.ts';
 import { DENOMS, type Chips, type GameEvent } from '#lib/rules/client.ts';
 import { chipList, looksLike, pilesAround, seeded, without } from './chips';
+import { TV_PIVOT } from './dealer.svelte';
 import { flyMs, uid, type Flight } from './flights.svelte';
 import { DECK, MY_BET, POT_PILE, project, STAGE_AREA, type Pt } from './geometry';
 import { flat, type TableParts } from './stage.svelte';
@@ -197,6 +198,36 @@ export class ChipMoves {
 		return [u0 + r() * (u1 - u0), v0 + r() * (v1 - v0)];
 	}
 
+	/**
+	 * Telly takes his cut of a pot to pay back a loan: his beam lifts a few of
+	 * the player's chips off their stack and up into his screen.
+	 */
+	repaid(userId: string, amount: number) {
+		const dealer = this.#dealer;
+		const stage = this.#stage;
+		dealer.show('cash', 2.6);
+		play('pot', { volume: 0.75 });
+		if (quality.low || !stage.has(userId)) return;
+		const from: Pt =
+			userId === this.#me()?.userId ? stage.avatarAt(userId) : flat(...stage.slotOf(userId).stack);
+		const into: Pt = [TV_PIVOT[0], TV_PIVOT[1] + 6];
+		looksLike(amount)
+			.slice(-3)
+			.forEach((chip, i) =>
+				this.carries.push({
+					id: uid(),
+					pick: [from[0] + (i - 1) * 8, from[1]],
+					drop: into,
+					chip,
+					delay: i * 200,
+					ondrop: () => {
+						dealer.kick(0.5);
+						play('throw', { volume: 0.5 });
+					}
+				})
+			);
+	}
+
 	/** Winnings carried from the pot to a player's stack by the beam. */
 	#deliver(to: string, chips: Chips) {
 		const amount = valueOf(chips);
@@ -294,6 +325,8 @@ export class ChipMoves {
 			this.#deliver(e.to, e.chips)
 		)
 			return;
+		// Telly's cut is shown once the pot has landed (`repaid`)
+		if (e.reason === 'repay') return;
 		if (e.reason === 'change') this.#dealer.show('cash', 1.3);
 		if (e.reason === 'win') play('pot', { volume: 0.8, delayMs: 60 });
 		else if (e.reason === 'change') play('throw', { volume: 0.55, delayMs: flyMs() - 40 });

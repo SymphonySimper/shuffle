@@ -165,11 +165,11 @@
 			<div class="row">
 				<button
 					class="stand"
-					aria-label="Stand up"
+					aria-label="Sit out and watch"
 					onclick={() => call(api.rooms.standUp, { roomId })}
 				>
-					<Icon name="leave" size={22} />
-					<span>STAND</span>
+					<Icon name="pause" size={22} />
+					<span>SIT OUT</span>
 				</button>
 				{#if me.isCreator}
 					<button class="main btn-brass" disabled={!canDeal} onclick={deal}>

@@ -21,7 +21,7 @@
 	import {
 		DEALER_NAME,
 		effectTier,
-		nextHandDelay,
+		NEXT_HAND_DELAY_MS,
 		SKIP_WAIT_MS,
 		type Card,
 		type GameEvent,
@@ -132,7 +132,7 @@
 	);
 	const showdown = $derived(!!result && !result.uncontested && best.size > 0);
 	const cardState = (c: Card) => (showdown ? (best.has(c) ? 'win' : 'lose') : null);
-	const lineup = $derived(lineupOf(view, me?.userId ?? null, avatars));
+	const lineup = $derived(lineupOf(view, me?.userId ?? null, avatars, seat?.hole ?? []));
 	let hiddenHand = $state(-1);
 	let skippedHand = $state(-1);
 	const skippers = $derived(new Set(result?.skipped ?? []));
@@ -163,11 +163,15 @@
 		() => view,
 		() => chips.busyUntil
 	);
+	// Telly pulls the showdown up out of his screen
+	$effect(() => {
+		if (reveal.presenting >= 0) untrack(() => dealer.present());
+	});
 	/** Back at the table after SEE TABLE: Telly counts down to the deal, ready seats get a tick. */
 	const waiting = $derived(!!result && lineup.length > 0 && hiddenHand === result.handNo && !offer);
 	$effect(() => {
 		if (!waiting || !result) return;
-		const total = nextHandDelay(result) - 400;
+		const total = NEXT_HAND_DELAY_MS - 400;
 		const end = reveal.endedAt + total;
 		const tick = () => {
 			const left = end - Date.now();
@@ -336,6 +340,19 @@
 				break;
 			case 'bust':
 				say(stage.labelAt(e.userId), 'BUST!');
+				break;
+			case 'repay':
+				// once the pot has landed, Telly takes his cut
+				setTimeout(
+					() => {
+						say(stage.labelAt(e.userId), `${DEALER_NAME} takes ${e.amount}`);
+						chips.repaid(e.userId, e.amount);
+					},
+					Math.max(0, chips.busyUntil - Date.now()) + 1900
+				);
+				break;
+			case 'interest':
+				say(stage.labelAt(e.userId), `+${e.amount} owed`);
 				break;
 		}
 	}
@@ -579,8 +596,8 @@
 					{@const [bx, by] = stage.avatarAt(buttonHolder.userId)}
 					<div
 						class="button"
-						style:transform="translate({bx - stage.sideOf(buttonHolder.userId) * 30}px, {by -
-							36}px)"
+						style:transform="translate({bx + stage.sideOf(buttonHolder.userId) * 29}px, {by +
+							10}px)"
 					>
 						<DealerButton />
 					</div>
@@ -635,6 +652,7 @@
 {#if result && lineup.length && reveal.shown === result.handNo && hiddenHand !== result.handNo && !offer}
 	<Showdown
 		handNo={result.handNo}
+		title={result.uncontested ? 'EVERYONE FOLDED' : 'SHOWDOWN'}
 		board={view.board}
 		lit={best}
 		rows={lineup}
@@ -645,12 +663,13 @@
 			done: skippers.has(p.userId) || (p.userId === me?.userId && iSkipped)
 		}))}
 		action={showdownAction}
-		drainMs={nextHandDelay(result) - 400 - (reveal.shownAt - reveal.endedAt)}
-		drainKey={reveal.shownAt}
+		dealAt={reveal.endedAt + NEXT_HAND_DELAY_MS - 400}
+		from={stage.toScreen(TV_PIVOT)}
 		bubbles={new Map(
 			bubbles.map((b) => [b.userId, { id: String(b.id), char: EMOJI[b.emote] ?? '' }])
 		)}
 		onaction={showdownGo}
+		onshow={() => call(api.games.act, { roomId, intent: { kind: 'show' } })}
 		onleave={leave}
 		seated={!!me}
 		onemote={me ? emote : null}

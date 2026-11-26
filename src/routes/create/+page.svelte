@@ -41,6 +41,7 @@
 	let start = $state(startingStack(DEFAULT_SETTINGS));
 	let ante = $state(DEFAULT_SETTINGS.ante);
 	let useBlinds = $state(false);
+	let showAll = $state(false);
 	let small = $state(5);
 	let big = $state(10);
 	let locked = $state(false);
@@ -49,7 +50,8 @@
 	const settings: Settings = $derived({
 		startingChips: startingChipsFor(start),
 		ante,
-		blinds: useBlinds ? { small, big } : null
+		blinds: useBlinds ? { small, big } : null,
+		showAll
 	});
 	const problem = $derived(game === 'holdem' ? validateSettings(settings) : null);
 	const summary = $derived(
@@ -214,6 +216,12 @@
 						</div>
 					</div>
 				{/if}
+				<label class="line">
+					<span class="lbl">
+						Show all cards<small>Every hand turns up at the end, folded or not</small>
+					</span>
+					<Switch bind:checked={showAll} />
+				</label>
 				<label class="line">
 					<span class="lbl">Lock the door<small>Only people already in can join</small></span>
 					<Switch bind:checked={locked} />

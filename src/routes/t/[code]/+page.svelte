@@ -281,6 +281,7 @@
 			inLobby={r.room.status !== 'playing'}
 			isCreator={r.me.isCreator}
 			seated={r.me.seat !== null}
+			showAll={isPile ? null : !!(r.room.settings as Settings).showAll}
 			onclose={() => (showMenu = false)}
 		/>
 	{/if}

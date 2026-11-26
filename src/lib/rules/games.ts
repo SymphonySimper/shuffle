@@ -3,7 +3,7 @@
 // own state, intents, events and views; this module only routes to them.
 import { deriveDeck, shuffleWith } from './deck';
 import * as holdem from './holdem/engine';
-import { nextHandDelay, validateSettings } from './holdem/settings';
+import { NEXT_HAND_DELAY_MS, validateSettings } from './holdem/settings';
 import type { GameEvent, HoldemState, Intent, Settings } from './holdem/types';
 import { publicView, seatView } from './holdem/views';
 import { allCards } from './pileup/cards';
@@ -85,7 +85,7 @@ const holdemRules: Rules = {
 	handNo: (s) => (s as HoldemState).handNo,
 	between: (s) => s.phase === 'between',
 	handOver: (events) => events.some((e) => e.t === 'handEnd'),
-	nextDelay: (s) => nextHandDelay((s as HoldemState).lastHand),
+	nextDelay: () => NEXT_HAND_DELAY_MS,
 	beforeNext: (s, now) => holdem.beforeHand(s as HoldemState, now),
 	everyoneSkipped: (s) => holdem.everyoneSkipped(s as HoldemState),
 	pendingOffer: (s) => holdem.pendingOffer(s as HoldemState)

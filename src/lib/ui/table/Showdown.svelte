@@ -1,8 +1,11 @@
 <!--
-	The showdown, full screen: the board, then every shown hand ranked best
-	first. Winners are gold, your row is cream. The bottom bar leaves the
-	table, moves on (a skip vote, SEE TABLE when you can't vote) and sends
-	reactions. A bust player votes too: Telly offers the loan before the next hand.
+	The end of every hand, full screen: the board, then everyone dealt in, the
+	hands still in ranked best first, then the folds. Winners are gold, your
+	row is cream. A hand that won uncontested stays face down; its player sees
+	theirs and may tap to show it. The bottom bar leaves the table, moves on (a
+	skip vote, SEE TABLE when you can't vote) and sends reactions. The next hand
+	waits for everyone's NEXT HAND (or NEXT_HAND_DELAY_MS). A bust player votes
+	too: Telly offers the loan before the next hand.
 -->
 <script lang="ts" module>
 	import type { Card } from '#lib/rules/client.ts';
@@ -11,11 +14,16 @@
 		userId: string;
 		name: string;
 		photo: string | null;
-		cards: Card[];
+		/** null: face down */
+		cards: Card[] | null;
 		hand: string;
 		won: number;
-		place: number;
+		/** null: folded */
+		place: number | null;
 		me: boolean;
+		folded: boolean;
+		/** your own hand, face up only to you: tap to show it to everyone */
+		secret: boolean;
 	};
 	export type ShowdownVoter = { userId: string; name: string; photo: string | null; done: boolean };
 	/** next: vote to skip; ready: voted; hide: can't vote, just look */
@@ -23,41 +31,48 @@
 </script>
 
 <script lang="ts">
+	import { ticking } from '#lib/client/clock.svelte.ts';
 	import { quality } from '#lib/client/quality.svelte.ts';
 	import Crown from '../kit/Crown.svelte';
 	import Icon from '../kit/Icon.svelte';
 	import LeaveSheet from '../kit/LeaveSheet.svelte';
-	import { driftOut, fadeIn, fadeOut, popIn } from '../motion';
+	import { driftOut, fadeOut, growFrom, popIn } from '../motion';
 	import Avatar from './Avatar.svelte';
 	import EmotePicker from './EmotePicker.svelte';
 	import PCard from './PCard.svelte';
 
 	let {
 		handNo,
+		title,
 		board,
 		lit,
 		rows,
 		voters,
 		action,
-		drainMs,
-		drainKey,
+		dealAt,
+		from = null,
 		bubbles,
 		onaction,
+		onshow,
 		onleave,
 		seated,
 		onemote = null
 	}: {
 		handNo: number;
+		title: string;
 		board: Card[];
 		lit: Set<Card>;
 		rows: ShowdownRow[];
 		voters: ShowdownVoter[];
 		action: ShowdownAction;
-		/** time left before the next hand is dealt */
-		drainMs: number;
-		drainKey: number;
+		/** when the next hand is dealt even if not everyone is ready (ms) */
+		dealAt: number;
+		/** where it grows from: Telly's screen (client px) */
+		from?: [number, number] | null;
 		bubbles: Map<string, { id: string; char: string }>;
 		onaction: () => void;
+		/** turns your face-down hand up for everyone */
+		onshow: () => void;
 		onleave: () => void;
 		/** has a seat (leaving keeps their chips) rather than watching */
 		seated: boolean;
@@ -67,6 +82,12 @@
 	const tight = $derived(rows.length > 6);
 	const split = $derived(rows.filter((r) => r.won > 0 && r.place === 1).length > 1);
 	const ready = $derived(voters.filter((v) => v.done).length);
+	const clock = ticking(1000);
+	/** the last few seconds before the deal goes ahead anyway */
+	const soon = $derived(Math.ceil((dealAt - clock.now) / 1000));
+	const status = $derived(
+		`${ready} of ${voters.length} ready` + (soon > 0 && soon <= 10 ? ` · dealing in ${soon}` : '')
+	);
 	let boardBox = $state(0);
 	const boardW = $derived(
 		Math.max(40, Math.min(tight ? 50 : 58, Math.floor(((boardBox || 300) - 4 * 7) / 5)))
@@ -83,28 +104,30 @@
 	role="dialog"
 	aria-label="Showdown"
 	data-testid="showdown"
-	in:fadeIn
+	in:growFrom={{ at: from }}
 	out:fadeOut
 >
 	<div class="col column">
 		<header class="head">
 			<span class="hno" aria-hidden="true"></span>
-			<h2>SHOWDOWN</h2>
+			<h2>{title}</h2>
 			<span class="hno">#{handNo}</span>
 		</header>
 
-		<div class="board" bind:clientWidth={boardBox}>
-			{#each board as c (c)}
-				<PCard card={c} w={boardW} win={lit.has(c)} lose={!lit.has(c)} />
-			{/each}
-		</div>
+		{#if board.length}
+			<div class="board" bind:clientWidth={boardBox}>
+				{#each board as c (c)}
+					<PCard card={c} w={boardW} win={lit.has(c)} lose={lit.size > 0 && !lit.has(c)} />
+				{/each}
+			</div>
+		{/if}
 		{#if split}<p class="split">SPLIT POT</p>{/if}
 
 		<ol class="rows" class:tight>
 			{#each rows as r, i (r.userId)}
 				{@const bubble = bubbles.get(r.userId)}
-				<li class="rw" class:won={r.won > 0} class:me={r.me} style:--i={i}>
-					<span class="place">{r.place}</span>
+				<li class="rw" class:won={r.won > 0} class:me={r.me} class:folded={r.folded} style:--i={i}>
+					<span class="place">{r.place ?? '–'}</span>
 					<span class="avw">
 						{#if r.won > 0}<span class="crown"><Crown size={30} /></span>{/if}
 						<Avatar
@@ -122,15 +145,26 @@
 					</span>
 					<span class="txt">
 						<b>{r.name}</b>
-						<small>{r.hand}</small>
+						<small>{r.secret ? 'Only you see these. Tap to show' : r.hand}</small>
 					</span>
-					<span class="pair">
-						{#each r.cards as c (c)}
+					{#snippet pair(cards: (Card | null)[])}
+						{#each cards as c, ci (ci)}
 							<span class="held">
-								<PCard card={c} w={r.won > 0 ? pairW + 4 : pairW} win={r.won > 0 && lit.has(c)} />
+								<PCard
+									card={c}
+									w={r.won > 0 ? pairW + 4 : pairW}
+									win={r.won > 0 && !!c && lit.has(c)}
+								/>
 							</span>
 						{/each}
-					</span>
+					{/snippet}
+					{#if r.secret}
+						<button class="pair secret" aria-label="Show your cards to everyone" onclick={onshow}>
+							{@render pair(r.cards ?? [])}
+						</button>
+					{:else}
+						<span class="pair">{@render pair(r.cards ?? [null, null])}</span>
+					{/if}
 					{#if r.won > 0}<span class="takes">+{r.won}</span>{/if}
 				</li>
 			{/each}
@@ -147,9 +181,7 @@
 							</span>
 						{/each}
 					</span>
-					<small>
-						{action === 'ready' ? 'Waiting for the others' : `${ready} of ${voters.length} ready`}
-					</small>
+					<small>{status}</small>
 				</div>
 			{/if}
 			<div class="bar">
@@ -165,10 +197,13 @@
 					aria-disabled={action === 'ready'}
 					onclick={onaction}
 				>
-					{action === 'ready' ? 'READY' : action === 'hide' ? 'SEE TABLE' : 'NEXT HAND'}
-					{#key drainKey}
-						<span class="drain" style:--ms="{drainMs}ms"></span>
-					{/key}
+					{action === 'ready'
+						? voters.length > ready
+							? `WAITING FOR ${voters.length - ready}`
+							: 'DEALING'
+						: action === 'hide'
+							? 'SEE TABLE'
+							: 'NEXT HAND'}
 				</button>
 				{#if onemote}
 					<div class="emotes">
@@ -355,6 +390,34 @@
 		display: flex;
 		padding-right: 2px;
 	}
+	/* your hand as only you see it: tap it to turn it up for everyone */
+	.secret {
+		position: relative;
+		padding: 0;
+		border: 0;
+		background: none;
+	}
+	.secret::after {
+		content: '';
+		position: absolute;
+		inset: -5px -6px;
+		border-radius: 12px;
+		border: 2px dashed rgba(255, 243, 214, 0.8);
+		animation: beckon 1.4s ease-in-out infinite;
+	}
+	.calm .secret::after {
+		animation: none;
+	}
+	@keyframes beckon {
+		50% {
+			opacity: 0.35;
+		}
+	}
+	/* folded: there, but out of it */
+	.rw.folded {
+		min-height: 0;
+		opacity: 0.62;
+	}
 	.held:first-child {
 		transform: rotate(-5deg);
 	}
@@ -496,28 +559,11 @@
 		flex: none;
 	}
 	.go {
-		position: relative;
 		flex: 1;
 		min-width: 0;
-		overflow: hidden;
 	}
 	.go[aria-disabled='true'] {
 		pointer-events: none;
-	}
-	.drain {
-		position: absolute;
-		left: 0;
-		bottom: 0;
-		width: 100%;
-		height: 5px;
-		background: rgba(0, 0, 0, 0.28);
-		transform-origin: left;
-		animation: drain var(--ms) linear forwards;
-	}
-	@keyframes drain {
-		to {
-			transform: scaleX(0);
-		}
 	}
 	.emotes {
 		position: relative;

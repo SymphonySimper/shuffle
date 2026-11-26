@@ -58,12 +58,8 @@ try {
 		const p = await player(name, device);
 		await p.goto(`${BASE}/t/${code}`);
 		await devLogin(p, name);
-		await p
-			.getByRole('button', { name: /^Sit in seat/ })
-			.first()
-			.click();
 		others.push(p);
-		step(`${name} joined and sat down`);
+		step(`${name} joined: seated already`);
 	}
 	const all = [alice, ...others];
 	for (const p of others)

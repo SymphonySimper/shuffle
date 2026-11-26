@@ -20,3 +20,14 @@ export const slideUp = (
 ) => fly(node, { y, opacity, duration: ms(duration), easing: cubicOut });
 export const slideDown = (node: Element, { y = '100%' as number | string, duration = 220 } = {}) =>
 	fly(node, { y, opacity: 1, duration: ms(duration), easing: cubicIn });
+/** Grows out of a point on the screen (`at`, client px): the showdown out of Telly's screen. */
+export function growFrom(node: Element, { at = null as [number, number] | null, duration = 460 }) {
+	if (!at || quality.low) return fade(node, { duration: ms(220), easing: cubicOut });
+	(node as HTMLElement).style.transformOrigin = `${at[0]}px ${at[1]}px`;
+	return {
+		duration,
+		easing: cubicOut,
+		css: (t: number) =>
+			`transform: scale(${(0.06 + 0.94 * t).toFixed(4)}); opacity: ${Math.min(1, t * 2.5).toFixed(3)}`
+	};
+}

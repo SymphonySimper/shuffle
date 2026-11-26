@@ -12,11 +12,11 @@ import type { Settings } from './types';
 export const DEALER_NAME = 'Telly';
 export const MAX_SEATS = 8;
 export const MIN_PLAYERS = 2;
-export const NEXT_HAND_DELAY_MS = 6_000;
-/** the table plays the hand out for a few seconds first, then the showdown screen */
-export const SHOWDOWN_DELAY_MS = 15_000;
-export const nextHandDelay = (lastHand: { uncontested: boolean } | null): number =>
-	lastHand && !lastHand.uncontested ? SHOWDOWN_DELAY_MS : NEXT_HAND_DELAY_MS;
+/**
+ * The most the next hand waits after one ends: the showdown screen is up until
+ * everyone taps NEXT HAND, so this only moves on a table where someone has gone quiet.
+ */
+export const NEXT_HAND_DELAY_MS = 30_000;
 export const IDLE_END_MS = 2 * 60 * 60 * 1000;
 export const INTEREST_PERCENT = 2;
 /** How long the next deal waits for a broke player to answer Telly's loan offer. */
@@ -25,7 +25,8 @@ export const LOAN_OFFER_MS = 10_000;
 export const DEFAULT_SETTINGS: Settings = {
 	startingChips: DEFAULT_STARTING_CHIPS,
 	ante: 5,
-	blinds: null
+	blinds: null,
+	showAll: false
 };
 
 export const startingStack = (s: Settings): number => valueOf(s.startingChips);
@@ -55,5 +56,6 @@ export function validateSettings(s: Settings): string | null {
 			return 'BAD_BLINDS';
 	}
 	if (s.ante === 0 && !s.blinds) return 'NO_FORCED_BET';
+	if (s.showAll !== undefined && typeof s.showAll !== 'boolean') return 'BAD_SHOW_ALL';
 	return null;
 }

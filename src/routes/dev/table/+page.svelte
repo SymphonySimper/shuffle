@@ -1,7 +1,10 @@
 <!--
 	Dev only: the real table, fed by the real rules engine, so layouts can be
 	checked at any player count, as a player or a spectator, at any street.
-	/dev/table?n=6&at=flop&bets&spec   (at: preflop | flop | turn | river | show)
+	/dev/table?n=6&at=flop&bets&spec   (at: preflop | flop | turn | river | show | fold)
+	  (fold: everyone folds to one player; &all: the host shows every hand at the end)
+	/dev/table?n=4&at=river&finish&debt  a second in, the hand plays out live (&finish=fold: by folds)
+	  (&debt: everyone owes Telly 100, so the winner pays some back)
 	/dev/table?n=6&allin=2               then the next 2 players to act go all in, a second apart
 	  (allin=you: the others check or call until it's your turn, then you go all in)
 	/dev/table?n=4&at=show&spec&ready=2  then 2 players vote for the next hand, a second apart
@@ -24,7 +27,7 @@
 		legalActions,
 		startHand
 	} from '#lib/rules/holdem/engine.ts';
-	import { DEFAULT_SETTINGS, nextHandDelay } from '#lib/rules/holdem/settings.ts';
+	import { DEFAULT_SETTINGS } from '#lib/rules/holdem/settings.ts';
 	import type { GameEvent, HoldemState, Intent } from '#lib/rules/holdem/types.ts';
 	import { publicView, seatView } from '#lib/rules/holdem/views.ts';
 	import Table from '#lib/ui/Table.svelte';
@@ -41,13 +44,17 @@
 	const ids = NAMES.slice(0, n).map((_, i) => `p${i}`);
 	const seed = (q.get('seed') ?? 'c0ffee').padEnd(64, '7');
 	const meId = spectator ? 'watcher' : 'p0';
+	/** the live table deals sooner than a real one, which waits for everyone's NEXT HAND */
+	const BETWEEN_MS = 9000;
 
 	function fresh(): HoldemState {
-		return createGame(
-			DEFAULT_SETTINGS,
+		const s = createGame(
+			{ ...DEFAULT_SETTINGS, showAll: q.has('all') },
 			1,
 			ids.map((userId, i) => ({ userId, name: NAMES[i]!, seat: i }))
 		);
+		if (q.has('debt')) for (const p of s.players) Object.assign(p, { debt: 100, borrowed: 100 });
+		return s;
 	}
 
 	function staged(): HoldemState {
@@ -55,12 +62,13 @@
 		const r = startHand(s, deriveDeck(seed, 1, 1), 1000);
 		if (!r.ok) throw new Error(r.code);
 		s = r.value;
-		const target = at === 'show' ? 'between' : at;
+		const target = at === 'show' || at === 'fold' ? 'between' : at;
 		let betsPlaced = 0;
 		for (let guard = 0; guard < 200 && s.phase !== target && s.toAct; guard++) {
 			const who = s.toAct;
 			const l = legalActions(s, who)!;
-			const intent: Intent = l.canCheck ? { kind: 'check' } : { kind: 'call' };
+			const intent: Intent =
+				at === 'fold' ? { kind: 'fold' } : l.canCheck ? { kind: 'check' } : { kind: 'call' };
 			const r2 = act(s, who, intent, 2000 + guard);
 			if (!r2.ok) throw new Error(r2.code);
 			s = r2.value;
@@ -128,6 +136,21 @@
 		return () => timers.forEach(clearTimeout);
 	});
 
+	const finish = q.get('finish');
+	$effect(() => {
+		if (live || finish === null) return;
+		const t = setTimeout(() => {
+			while (game.toAct) {
+				const l = legalActions(game, game.toAct)!;
+				const kind = finish === 'fold' ? 'fold' : l.canCheck ? 'check' : 'call';
+				const r = act(game, game.toAct, { kind }, Date.now());
+				if (!r.ok) return;
+				commit(r.value, r.events);
+			}
+		}, 1200);
+		return () => clearTimeout(t);
+	});
+
 	const readyCount = Number(q.get('ready') ?? 0);
 	$effect(() => {
 		if (live || !readyCount) return;
@@ -176,7 +199,7 @@
 			const r = act(s, who, intent, Date.now());
 			if (!r.ok) return;
 			commit(r.value, r.events);
-			t = setTimeout(step, r.value.phase === 'between' ? nextHandDelay(r.value.lastHand) : pace);
+			t = setTimeout(step, r.value.phase === 'between' ? BETWEEN_MS : pace);
 		};
 		t = setTimeout(step, 600);
 		return () => clearTimeout(t);

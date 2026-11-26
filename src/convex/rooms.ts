@@ -3,7 +3,8 @@ import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, type MutationCtx } from './_generated/server';
 import { isValidCode, normalizeCode, randomCode } from '../lib/rules/joinCode';
-import { rulesFor, type RoomSettings } from '../lib/rules/games';
+import { gameOf, rulesFor, type AnyState, type RoomSettings } from '../lib/rules/games';
+import type { Settings } from '../lib/rules/holdem/types';
 import { MAX_SEATS } from '../lib/rules/holdem/settings';
 import { vSettings } from './schema';
 import { userMutation, userQuery } from './model/fn';
@@ -126,12 +127,18 @@ const join_ = userMutation(
 		const user = await rateLimitJoin(ctx, userId, now);
 		if (room.locked) fail('ROOM_LOCKED');
 		await leaveOtherRooms(ctx, userId, room._id, !!a.leaveOthers, now);
+		// before the game, joining is sitting down: watching is the exception (SIT OUT)
+		const taken = new Set((await membersOf(ctx, room._id)).map((m) => m.seat));
+		const free =
+			room.status === 'lobby'
+				? (Array.from({ length: MAX_SEATS }, (_, i) => i).find((i) => !taken.has(i)) ?? null)
+				: null;
 		await ctx.db.insert('members', {
 			roomId: room._id,
 			userId,
 			name: user.name,
 			avatar: user.avatar,
-			seat: null,
+			seat: free,
 			ready: false,
 			kickedFromGame: null,
 			lastEmoteAt: 0
@@ -360,3 +367,25 @@ const setLock_ = userMutation(
 	}
 );
 export const setLock = setLock_.pub;
+
+/** The host's switch: every poker hand is shown at the end, folded or not. */
+const setShowAll_ = userMutation(
+	{ roomId: v.id('rooms'), showAll: v.boolean(), clientBuild: v.number() },
+	async (ctx, userId, { roomId, showAll, clientBuild }) => {
+		checkBuild(clientBuild);
+		const room = await getRoom(ctx, roomId);
+		if (room.creatorId !== userId) fail('NOT_CREATOR');
+		const settings = room.settings as RoomSettings;
+		if (gameOf(settings) !== 'holdem') fail('NOT_POKER');
+		if (!!(settings as Settings).showAll === showAll) return showAll;
+		await ctx.db.patch(roomId, { settings: { ...(settings as Settings), showAll } });
+		if (room.status === 'playing') {
+			const { game, state } = await loadGame(ctx, room);
+			const value = { ...state, settings: { ...(state.settings as Settings), showAll } };
+			await writeGame(ctx, room, game, value as AnyState, [], Date.now(), false);
+		}
+		return showAll;
+	}
+);
+export const setShowAll = setShowAll_.pub;
+export const setShowAllAsUser = setShowAll_.asUser;

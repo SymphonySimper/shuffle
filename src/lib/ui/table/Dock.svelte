@@ -135,10 +135,6 @@
 			<button class="btn call wide" disabled={busy} onclick={() => go({ kind: 'return' })}>
 				I'M BACK
 			</button>
-		{:else if view.phase === 'between' && view.lastHand?.uncontested && view.lastHand.winners[0]?.userId === me.userId && !me.shown}
-			<button class="btn raise wide" disabled={busy} onclick={() => go({ kind: 'show' })}>
-				SHOW MY CARDS
-			</button>
 		{:else}
 			<div class="btn call dim">CALL</div>
 			<div class="btn raise dim">RAISE</div>

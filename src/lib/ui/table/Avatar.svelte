@@ -31,7 +31,13 @@
 	style:background="linear-gradient(135deg, hsl({hue} 38% 42%), hsl({(hue + 40) % 360} 40% 16%))"
 >
 	{#if photo && !broken}
-		<img src={photo} alt="" referrerpolicy="no-referrer" onerror={() => (broken = true)} />
+		<img
+			src={photo}
+			alt=""
+			draggable="false"
+			referrerpolicy="no-referrer"
+			onerror={() => (broken = true)}
+		/>
 	{:else}
 		{name.slice(0, 1).toUpperCase()}
 	{/if}

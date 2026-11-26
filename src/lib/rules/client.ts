@@ -14,7 +14,7 @@ export {
 	IDLE_END_MS,
 	INTEREST_PERCENT,
 	MAX_SEATS,
-	nextHandDelay,
+	NEXT_HAND_DELAY_MS,
 	loanCap,
 	minBet,
 	START_MAX,

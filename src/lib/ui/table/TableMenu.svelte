@@ -3,6 +3,7 @@
 	import { api } from '#convex/_generated/api.js';
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import { call } from '#lib/client/call.svelte.ts';
+	import { toast } from '#lib/client/toast.svelte.ts';
 	import { SKIP_WAIT_MS } from '#lib/rules/client.ts';
 	import LeaveSheet, { type LeaveFrom } from '../kit/LeaveSheet.svelte';
 	import MenuSheet from '../kit/MenuSheet.svelte';
@@ -39,6 +40,7 @@
 		inLobby = false,
 		isCreator = false,
 		seated = false,
+		showAll = null,
 		onclose
 	}: {
 		roomId: Id<'rooms'>;
@@ -55,11 +57,21 @@
 		isCreator?: boolean;
 		/** has a seat at the table (in the lobby too) */
 		seated?: boolean;
+		/** poker: the host's switch to show every hand at the end (null in other games) */
+		showAll?: boolean | null;
 		onclose: () => void;
 	} = $props();
 	async function setLock() {
 		onclose();
 		await call(api.rooms.setLock, { roomId, locked: !locked });
+	}
+	async function flipShowAll() {
+		onclose();
+		const on = !showAll;
+		if ((await call(api.rooms.setShowAll, { roomId, showAll: on })) !== null)
+			toast(on ? 'Every hand shows at the end' : 'Only hands that reach a showdown show', {
+				kind: 'info'
+			});
 	}
 
 	const me = $derived(view?.players.find((p) => p.userId === meId && p.seat !== null) ?? null);
@@ -160,6 +172,11 @@
 					{me?.status === 'sitting_out' ? "I'm back" : 'Sit out'}
 				</Tile>
 				<Tile icon="share" onclick={invite}>Invite</Tile>
+			{/if}
+			{#if isCreator && showAll !== null}
+				<Tile icon="watch" on={showAll} onclick={flipShowAll}>
+					{showAll ? 'All shown' : 'Show all'}
+				</Tile>
 			{/if}
 			<Tile icon="leave" red onclick={() => (asking = true)}>Leave</Tile>
 		{/snippet}

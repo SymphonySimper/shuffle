@@ -214,6 +214,24 @@ export class Dealer {
 		this.shouting = tl;
 	}
 
+	/** The hand is over: a trophy on his screen, and he leans in to pull the showdown up out of it. */
+	present() {
+		this.hush();
+		this.dozeNow(false);
+		this.show('trophy', 2.2);
+		if (this.low()) return;
+		this.kick(1.2);
+		this.poses.to({ zoom: 1.3, leanY: 26, leanX: 0, leanT: 0, duration: 0.5, ease: 'back.out(2)' });
+		this.poses.fromTo({ flash: 0.55 }, { flash: 0, duration: 0.6, delay: 0.5, ease: 'power2.out' });
+		this.poses.to({
+			zoom: 1,
+			leanY: 0,
+			duration: 0.8,
+			delay: 1.6,
+			ease: 'elastic.out(1,.6)'
+		});
+	}
+
 	/**
 	 * While someone is all in he turns his screen red and leans in to watch them
 	 * (x on the stage); null when the hand is over.

@@ -34,6 +34,7 @@ const PAGES = (
 		'/dev/table?n=8&at=river&spec',
 		'/dev/table?n=8&at=show',
 		'/dev/table?n=4&at=show&spec&ready=2',
+		'/dev/table?n=6&at=fold&all',
 		'/dev/table?n=4&offer=you',
 		'/dev/pile?n=6&at=turn',
 		'/dev/pile?n=8&at=pileup',

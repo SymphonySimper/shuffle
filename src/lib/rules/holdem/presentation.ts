@@ -85,7 +85,8 @@ export function rulesSummary(s: Settings): RulesSection[] {
 			lines: [
 				`Everyone starts with ${startingStack(s)} chips.`,
 				...forced,
-				`Smallest bet: ${minBet(s)}. A raise must be at least as big as the last bet or raise.`
+				`Smallest bet: ${minBet(s)}. A raise must be at least as big as the last bet or raise.`,
+				...(s.showAll ? ['Every hand is shown at the end, folded or not.'] : [])
 			]
 		},
 		{

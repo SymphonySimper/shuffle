@@ -133,10 +133,14 @@ input {
 	touch-action: manipulation;
 }
 
+/* a long press is a tap held down, never the browser's menu, selection or drag */
 * {
 	-webkit-user-select: none;
 	user-select: none;
 	-webkit-touch-callout: none;
+}
+img {
+	-webkit-user-drag: none;
 }
 input,
 textarea {

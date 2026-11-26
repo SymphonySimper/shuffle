@@ -124,6 +124,22 @@ describe('a hand with antes only', () => {
 		expect(act(s, 'c', { kind: 'show' }, T).ok).toBe(false);
 	});
 
+	it('with every hand shown, folds turn up at the end too, uncontested or not', () => {
+		const deal = (settings: Settings) =>
+			ok(startHand(game(3, settings), stacked(['As Ah', 'Ks Kh', '2c 7d']), T));
+		let s = play(deal({ ...DEFAULT_SETTINGS, showAll: true }), 'b', { kind: 'fold' });
+		s = play(s, 'c', { kind: 'fold' });
+		expect(s.lastHand).toMatchObject({ uncontested: true, winners: [{ userId: 'a' }] });
+		const shown = new Map(s.lastHand!.revealed.map((r) => [r.userId, r.cards]));
+		expect(shown.get('b')).toEqual(parseCards('As Ah'));
+		expect(shown.get('c')).toEqual(parseCards('Ks Kh'));
+		expect(shown.get('a'), 'the winner too').toEqual(parseCards('2c 7d'));
+		expect(publicView(s).players.find((p) => p.userId === 'b')!.shownName).toBe('Pocket aces');
+
+		const quiet = play(play(deal(DEFAULT_SETTINGS), 'b', { kind: 'fold' }), 'c', { kind: 'fold' });
+		expect(quiet.lastHand!.revealed, 'off: nothing turns up').toEqual([]);
+	});
+
 	it('deals early once everyone still playing has skipped the wait', () => {
 		let s = game(3);
 		s = ok(startHand(s, deriveDeck('c'.repeat(64), 1, 1), T));

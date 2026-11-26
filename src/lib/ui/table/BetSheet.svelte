@@ -149,13 +149,16 @@
 		if (!ok || busy) return;
 		if (loan) return onsend({ kind: 'borrow', amount: added }, []);
 		const l = legal!;
-		const thrown = [...(feltEl?.querySelectorAll<HTMLElement>('.lay') ?? [])].map((c) => ({
-			d: Number(c.dataset.d),
-			from: c.getBoundingClientRect()
-		}));
+		// the chips leave the felt for the table: hidden at once, since the
+		// sheet stops updating as it slides away
+		const chips = [...(feltEl?.querySelectorAll<HTMLElement>('.lay') ?? [])].map((c) => {
+			const from = c.getBoundingClientRect();
+			c.style.visibility = 'hidden';
+			return { d: Number(c.dataset.d), from };
+		});
 		onsend(
 			allIn ? { kind: 'allIn' } : l.canBet ? { kind: 'bet', amount: to } : { kind: 'raise', to },
-			thrown
+			chips
 		);
 	}
 </script>

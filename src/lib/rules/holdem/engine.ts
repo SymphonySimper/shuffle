@@ -558,6 +558,14 @@ function finishHand(s: HoldemState, now: number, events: GameEvent[]) {
 			});
 		}
 	}
+	if (s.settings.showAll)
+		for (const p of s.players) {
+			if (!p.inHand || p.hole.length !== 2) continue;
+			if (result.revealed.some((r) => r.userId === p.userId)) continue;
+			const r = revealOf(p, s.board);
+			result.revealed.push(r);
+			events.push({ t: 'reveal', ...r });
+		}
 	const pots = buildPots(
 		s.players
 			.filter((p) => p.inHand)
@@ -693,15 +701,19 @@ function show(state: HoldemState, userId: string): Result<HoldemState> {
 	if (last.revealed.some((r) => r.userId === userId) || p.hole.length !== 2)
 		return { ok: true, value: state, events: [] };
 	const s = clone(state);
-	const q = findPlayer(s, userId)!;
-	const cards = [...q.hole];
-	const v = s.board.length >= 3 ? bestHand([...cards, ...s.board]) : null;
-	const category = v?.category ?? 'highCard';
-	s.lastHand!.revealed.push({ userId, cards, category, best: v?.cards ?? cards });
+	const r = revealOf(findPlayer(s, userId)!, s.board);
+	s.lastHand!.revealed.push(r);
+	return { ok: true, value: s, events: [{ t: 'reveal', ...r }] };
+}
+
+/** A hand turned up: its best five once there is a flop, otherwise just the two cards. */
+function revealOf(p: Player, board: Card[]): HandResult['revealed'][number] {
+	const v = board.length >= 3 ? bestHand([...p.hole, ...board]) : null;
 	return {
-		ok: true,
-		value: s,
-		events: [{ t: 'reveal', userId, cards, category, best: v?.cards ?? cards }]
+		userId: p.userId,
+		cards: [...p.hole],
+		category: v?.category ?? 'highCard',
+		best: v?.cards ?? [...p.hole]
 	};
 }
 
