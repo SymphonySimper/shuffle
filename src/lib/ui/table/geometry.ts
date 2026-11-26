@@ -64,6 +64,9 @@ export function upright(u: number, v: number, front: number, size: number) {
 	return { at, m: [ax - ox, ay - oy, bx - ox, by - oy] as const, eye };
 }
 
+/** How the camera sees something round: see `upright`. */
+export type View = ReturnType<typeof upright>;
+
 export interface Slot {
 	avatar: Pt;
 	seat: Pt;

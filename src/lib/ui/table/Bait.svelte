@@ -7,11 +7,25 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { quality } from '#lib/client/quality.svelte.ts';
-	import TrayChip from '../kit/TrayChip.svelte';
+	import ChipStack from './ChipStack.svelte';
+	import { CHIP_T } from './chips';
 	import type { Dealer } from './dealer.svelte';
-	import type { Pt } from './geometry';
+	import type { Pt, View } from './geometry';
 
 	let { dealer, target, close }: { dealer: Dealer; target: Pt; close: boolean } = $props();
+
+	const CHIPS = [50, 25, 50, 5];
+	/** The stack hangs in the air, seen from a little above: faces squashed to `SQUASH`. */
+	const SQUASH = 0.5;
+	const RISE = Math.sqrt(1 - SQUASH ** 2);
+	const VIEW: View = {
+		at: (x, y, h = 0) => [x, y * SQUASH - h * RISE],
+		m: [1, 0, 0, SQUASH],
+		eye: [0, 1]
+	};
+	/** A little bigger than a pile on the felt, and hung by the middle of its top chip. */
+	const SIZE = 1.15;
+	const hang = `scale(${SIZE}) translateY(${(CHIPS.length * CHIP_T * RISE).toFixed(2)}px)`;
 
 	let el = $state<HTMLElement>();
 	let rope = $state<HTMLElement>();
@@ -28,7 +42,7 @@
 				`translate(${sx}px, ${sy}px) rotate(${angle.toFixed(1)}deg)`
 			);
 			rope?.style.setProperty('transform', `scaleY(${len})`);
-			stack?.style.setProperty('transform', `translateY(${len - 6}px)`);
+			stack?.style.setProperty('transform', `translateY(${len}px)`);
 		})
 	);
 </script>
@@ -37,9 +51,9 @@
 	<div class="swing">
 		<div class="rope" bind:this={rope}></div>
 		<div class="stack" bind:this={stack}>
-			{#each [50, 25, 50, 5] as d, i (i)}
-				<span class="disc" style:--i={i}><TrayChip {d} size={34} /></span>
-			{/each}
+			<div class="hang" style:transform={hang}>
+				<ChipStack view={VIEW} chips={CHIPS} seed={7} />
+			</div>
 		</div>
 	</div>
 </div>
@@ -97,19 +111,13 @@
 		background: #ffd0d6;
 		opacity: 0.85;
 	}
-	.stack {
-		position: absolute;
-		left: -17px;
-		top: 0;
-		width: 34px;
-	}
-	.disc {
+	.stack,
+	.hang {
 		position: absolute;
 		left: 0;
-		top: calc(var(--i) * -5px);
-		display: block;
-		height: 34px;
-		transform: scaleY(0.62);
-		filter: brightness(calc(0.72 + var(--i) * 0.093));
+		top: 0;
+	}
+	.hang {
+		transform-origin: 0 0;
 	}
 </style>

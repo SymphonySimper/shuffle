@@ -83,3 +83,13 @@ export function stackColumns(stack: Chips) {
 		dv: cols.length <= 2 ? 0 : i < 2 ? -9 : 9
 	}));
 }
+
+/** A chip's radius and thickness, in table units, as `ChipStack` draws it. */
+export const CHIP_R = 15;
+export const CHIP_T = 4;
+
+/** The shadow a pile of `n` chips casts on the felt: its size and how far it falls. */
+export function chipCast(n: number) {
+	const m = Math.min(n, 8);
+	return { s: 32 + n * 1.4, x: 2 + m * 0.9, y: 4 + m * 1.7, a: 0.6 - m * 0.02 };
+}
