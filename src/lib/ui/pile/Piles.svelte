@@ -1,67 +1,65 @@
 <!--
-	What lies on the felt in Pile-Up: the glow in the colour to match under
-	the discard pile (the draw and discard piles themselves are drawn flat
-	above the table, FlatPiles.svelte), the line round the felt that shows
-	which way play goes, a pile-up's running total, and the cards a spin
-	flipped. Placed in felt coordinates, inside table/Felt.
+	What lies on the felt in Pile-Up: the arrows round the discard pile that
+	show which way play goes (the draw and discard piles themselves are drawn
+	flat above the table, FlatPiles.svelte), a pile-up's running total, and
+	the cards a spin flipped.
+	Placed in felt coordinates, inside table/Felt.
 -->
 <script lang="ts">
 	import { quality } from '#lib/client/quality.svelte.ts';
 	import type { Color } from '#lib/rules/client.ts';
 	import Face, { SWATCH } from './Face.svelte';
-	import { DISCARD_AT, FLIPS_AT, PENDING_AT, TRACK, TRACK_LEN, trackAt } from './geometry';
+	import { TH, TW } from '../table/geometry';
+	import { COMPASS_R, DISCARD_AT, FLIPS_AT, PENDING_AT } from './geometry';
 
 	let {
-		color,
 		direction,
 		pending,
 		flips = null
 	}: {
-		color: Color | null;
 		direction: 1 | -1;
 		pending: number;
 		/** the cards a spin just flipped */
 		flips?: { cards: number[]; color: Color } | null;
 	} = $props();
 
-	const ring = $derived(color ? SWATCH[color] : '#f6ead2');
-	/** arrowheads round the track, none at the top (the deck) or the bottom middle */
-	const heads = Array.from({ length: 8 }, (_, k) => trackAt(((k + 0.5) / 8) * TRACK_LEN));
+	/** two arcs round the discard pile, each with its head on, turning clockwise */
+	const arrows = [200, 20].map((from) => {
+		const [cx, cy] = DISCARD_AT;
+		const at = (deg: number) => {
+			const a = (deg * Math.PI) / 180;
+			return [cx + COMPASS_R * Math.cos(a), cy + COMPASS_R * Math.sin(a)];
+		};
+		const [x1, y1] = at(from);
+		const [x2, y2] = at(from + 120);
+		const [hx, hy] = at(from + 123);
+		return {
+			arc: `M${x1} ${y1}A${COMPASS_R} ${COMPASS_R} 0 0 1 ${x2} ${y2}`,
+			head: `translate(${hx} ${hy}) rotate(${from + 214})`
+		};
+	});
 </script>
 
-<svg class="track" width={TRACK.w} height={TRACK.h} style:color={ring} aria-hidden="true">
-	{#each [9, 2.2] as width, i (i)}
-		<rect
-			class:halo={i === 0}
-			x={TRACK.inset}
-			y={TRACK.inset}
-			width={TRACK.w - 2 * TRACK.inset}
-			height={TRACK.h - 2 * TRACK.inset}
-			rx={TRACK.w / 2 - TRACK.inset}
-			fill="none"
-			stroke="currentColor"
-			stroke-width={width}
-		/>
-	{/each}
-	{#each heads as h, i (i)}
-		<g transform="translate({h.x} {h.y}) rotate({h.along})">
+<svg class="compass" width={TW} height={TH} aria-hidden="true">
+	<g
+		class="turn"
+		class:back={direction < 0}
+		class:calm={quality.low}
+		style:transform-origin="{DISCARD_AT[0]}px {DISCARD_AT[1]}px"
+	>
+		{#each arrows as a, i (i)}
+			<path d={a.arc} fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" />
 			<path
-				class="head"
-				class:back={direction < 0}
-				class:calm={quality.low}
-				d="M-6 -6.5L7 0L-6 6.5Q-3.5 0-6-6.5z"
-				fill="currentColor"
+				d="M-8 -14L12 0L-8 14z"
+				transform={a.head}
+				fill="#fff"
+				stroke="#fff"
+				stroke-width="3"
+				stroke-linejoin="round"
 			/>
-		</g>
-	{/each}
+		{/each}
+	</g>
 </svg>
-
-<div
-	class="glow"
-	style:left="{DISCARD_AT[0]}px"
-	style:top="{DISCARD_AT[1]}px"
-	style:--glow={color ? SWATCH[color] : 'rgba(255, 255, 255, 0.5)'}
-></div>
 
 {#if flips}
 	{@const n = flips.cards.length}
@@ -90,36 +88,21 @@
 {/if}
 
 <style>
-	.track {
+	.compass {
 		position: absolute;
 		left: 0;
 		top: 0;
-		opacity: 0.7;
+		opacity: 0.28;
 	}
-	.halo {
-		opacity: 0.16;
-	}
-	/* a turn back spins every arrowhead round */
-	.head {
-		transform-box: fill-box;
-		transform-origin: center;
+	/* a turn back flips the arrows over */
+	.turn {
 		transition: transform 0.6s cubic-bezier(0.3, 1.3, 0.5, 1);
 	}
-	.head.back {
-		transform: rotate(180deg);
+	.turn.back {
+		transform: scaleX(-1);
 	}
-	.head.calm {
+	.turn.calm {
 		transition: none;
-	}
-	.glow {
-		position: absolute;
-		width: 240px;
-		height: 240px;
-		margin: -120px 0 0 -120px;
-		border-radius: 50%;
-		background: radial-gradient(circle, var(--glow), transparent 68%);
-		opacity: 0.45;
-		transition: opacity 0.5s ease;
 	}
 	.placed {
 		position: absolute;

@@ -58,7 +58,7 @@ compare on one device before blaming a browser.
   flat picture there, drawn with `upright()` (`table/geometry.ts`),
   perspective included. Inside a flat picture detail is free (gradients,
   masks, SVG): it is drawn once and reused. `tests/design.test.ts` keeps
-  `preserve-3d` to `Felt` (Pile-Up's track, which covers the whole felt)
+  `preserve-3d` to `Felt` (Pile-Up's direction arrows, drawn the size of the felt)
   and `MyCards`.
 - **Script doesn't move things frame by frame.** Any transform written from
   script, even a plain move, makes Chrome re-sort every layer on the page

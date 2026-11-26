@@ -8,40 +8,9 @@ export const DRAW_W = 44;
 /** the middle of the felt */
 export const RING = { c: [160, 268] as Pt };
 
-/**
- * The line round the felt that shows which way play goes: painted parallel to
- * the rail like poker's all-in inlay (the felt is a 320 x 560 stadium).
- */
-export const TRACK = { inset: 24, w: 320, h: 560 };
-const TR = TRACK.w / 2 - TRACK.inset;
-const SIDE = TRACK.h - TRACK.w;
-const QUARTER = (Math.PI * TR) / 2;
-export const TRACK_LEN = 4 * QUARTER + 2 * SIDE;
-
-/** A point on the track, `s` along it clockwise from the top middle, and which way it runs there (degrees). */
-export function trackAt(s: number): { x: number; y: number; along: number } {
-	s = ((s % TRACK_LEN) + TRACK_LEN) % TRACK_LEN;
-	const cx = TRACK.w / 2;
-	const top = TRACK.w / 2;
-	const bottom = TRACK.h - TRACK.w / 2;
-	const arc = (cy: number, from: number, d: number) => {
-		const a = from + d / TR;
-		return {
-			x: cx + TR * Math.cos(a),
-			y: cy + TR * Math.sin(a),
-			along: ((a + Math.PI / 2) * 180) / Math.PI
-		};
-	};
-	if (s < QUARTER) return arc(top, -Math.PI / 2, s);
-	s -= QUARTER;
-	if (s < SIDE) return { x: cx + TR, y: top + s, along: 90 };
-	s -= SIDE;
-	if (s < 2 * QUARTER) return arc(bottom, 0, s);
-	s -= 2 * QUARTER;
-	if (s < SIDE) return { x: cx - TR, y: bottom - s, along: 270 };
-	return arc(top, Math.PI, s - SIDE);
-}
-/** the discard pile, in the middle of the ring */
+/** the arrows round the discard pile that show which way play goes */
+export const COMPASS_R = 84;
+/** the discard pile, in the middle of the felt */
 export const DISCARD_AT: Pt = RING.c;
 export const PILE_CARD_W = 66;
 /** the running total of a pile-up */

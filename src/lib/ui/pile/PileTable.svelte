@@ -40,7 +40,6 @@
 	import { zoomCards } from './faceArt.svelte';
 	import HeldFan from '../table/HeldFan.svelte';
 	import Labels, { Sayings } from '../table/Labels.svelte';
-	import Lights from '../table/Lights.svelte';
 	import SeatTile from '../table/SeatTile.svelte';
 	import { flat, Stage } from '../table/stage.svelte';
 	import Tv from '../table/Tv.svelte';
@@ -391,10 +390,6 @@
 	data-round={view.roundNo}
 	data-turn={view.turnNo}
 >
-	<Lights
-		down={pendingShown > 0}
-		half={pendingShown > 0 && view.toAct !== me?.userId && !cards.takers.has(me?.userId ?? '')}
-	/>
 	<div class="box" bind:clientWidth={stage.boxW} bind:clientHeight={stage.boxH}>
 		<div
 			class="stage"
@@ -404,12 +399,7 @@
 			style:transform="translate({stage.offX}px, {stage.offY}px) scale({stage.scale})"
 		>
 			<Felt>
-				<Piles
-					color={view.stage === 'pick' ? null : view.color}
-					direction={view.direction}
-					pending={pendingShown}
-					{flips}
-				/>
+				<Piles direction={view.direction} pending={pendingShown} {flips} />
 			</Felt>
 
 			<div class="overlay">
@@ -418,6 +408,9 @@
 						(c) => !cards.hidden.has(c)
 					)}
 					drawCount={view.drawCount}
+					named={view.top !== null && !cards.hidden.has(view.top) && view.stage !== 'pick'
+						? view.color
+						: null}
 					lit={cards.holdingDeck > 0}
 				/>
 				<BeamLayer {dealer} height={stage.height} scale={stage.scale} />

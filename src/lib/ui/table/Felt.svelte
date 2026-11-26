@@ -5,7 +5,7 @@
 	thing in a table/Lie (or placed with `project`, like ChipPile), so the
 	tilted table stays one picture the phone just moves. `children` go inside
 	the 3D table, in felt coordinates: only for what covers the whole felt
-	(Pile-Up's track), as each one is a layer redrawn every frame.
+	(Pile-Up's direction arrows), as each one is a layer redrawn every frame.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';

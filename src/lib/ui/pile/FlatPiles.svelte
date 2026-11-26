@@ -3,25 +3,31 @@
 	in the middle, thrown on any old how. They are drawn outside the tilted 3D
 	table, in the flat layer above it: each card is turned, then squashed the
 	way the felt is seen, which is exactly how a thrown card lands
-	(Thrown.svelte). Inside the 3D table each card was its own depth-sorted
+	(Thrown.svelte). A card with no colour of its own on top (a wild, a spin)
+	wears a badge with the colour named for it. Inside the 3D table each card was its own depth-sorted
 	layer, and Telly's beam re-lights the deck every frame it holds it: the
 	two held an old phone to 30 fps during play (AGENTS.md, "Smooth on old
 	phones").
 -->
 <script lang="ts">
+	import { cardOf, type Color } from '#lib/rules/client.ts';
 	import { LIE } from '../table/flights.svelte';
 	import { project } from '../table/geometry';
 	import PCard from '../table/PCard.svelte';
-	import Face from './Face.svelte';
+	import Face, { SWATCH } from './Face.svelte';
 	import { DISCARD_AT, DRAW_AT, DRAW_W, messy, PILE_CARD_W } from './geometry';
+	import Shape from './Shape.svelte';
 
 	let {
 		cards,
 		drawCount,
+		named = null,
 		lit = false
 	}: {
 		cards: number[];
 		drawCount: number;
+		/** the colour to match, when the top card has none of its own */
+		named?: Color | null;
 		/** Telly's beam is taking cards off the deck */
 		lit?: boolean;
 	} = $props();
@@ -59,12 +65,17 @@
 			<PCard card={null} w={d.w} />
 		</div>
 	{/each}
-	{#each placed as p (p.card)}
+	{#each placed as p, i (p.card)}
 		<div
 			class="lying"
 			style:transform="translate({p.x}px, {p.y}px) translate(-50%, -50%) scale(1, {LIE}) rotate({p.rot}deg)"
 		>
 			<Face card={p.card} w={p.w} />
+			{#if named && i === placed.length - 1 && cardOf(p.card).color === null}
+				<div class="named" style:--w="{p.w}px" style:background={SWATCH[named]}>
+					<Shape color={named} size="calc(var(--w) * 0.2)" />
+				</div>
+			{/if}
 		</div>
 	{/each}
 </div>
@@ -99,5 +110,19 @@
 		position: absolute;
 		left: 0;
 		top: 0;
+	}
+	.named {
+		position: absolute;
+		right: calc(var(--w) * -0.15);
+		top: calc(var(--w) * -0.15);
+		width: calc(var(--w) * 0.42);
+		height: calc(var(--w) * 0.42);
+		box-sizing: border-box;
+		display: grid;
+		place-items: center;
+		border: calc(var(--w) * 0.04) solid #fff;
+		border-radius: 50%;
+		color: #fff;
+		box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
 	}
 </style>

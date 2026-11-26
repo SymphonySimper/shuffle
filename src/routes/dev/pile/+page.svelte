@@ -2,8 +2,9 @@
 	Dev only: the Pile-Up table, fed by the real rules engine in the page, so it
 	can be played and checked without a backend. Your moves go to the engine;
 	the others play by themselves.
-	/dev/pile?n=5&at=turn     at: turn | pileup | pick | drawn | between | out | swap | wild | cards
-	                          (cards: the coloured action cards, spread out)
+	/dev/pile?n=5&at=turn     at: turn | pileup | pick | drawn | between | out | swap | wild | cards | named
+	                          (cards: the coloured action cards, spread out;
+	                          named: a wild on the pile, blue named)
 	/dev/pile?spec            watch instead of play
 	/dev/pile?live&pace=900   the others play on (ms between their moves)
 	/dev/pile?live&auto       everyone plays by themselves, you too
@@ -118,6 +119,10 @@
 			s.color = 'gold';
 			s.pending = 14;
 			s.lastDraw = 4;
+		}
+		if (at === 'named') {
+			pile(s, [num('red', 7, 1), find('wild', null, 0, 1)]);
+			s.color = 'blue';
 		}
 		if (at === 'pick') {
 			pile(s, [num('red', 7, 1), find('spin', null)]);
