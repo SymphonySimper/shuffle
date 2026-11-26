@@ -1,7 +1,7 @@
 <!--
 	The lights going down round the table: for someone all in, and for Telly's
 	loan offer (half way, for those watching someone else get it). The lounge's
-	rays dim with them (layout.css, `data-lights`).
+	card-back pattern dims with them (layout.css, `data-lights`).
 -->
 <script lang="ts">
 	import { quality } from '#lib/client/quality.svelte.ts';

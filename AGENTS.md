@@ -90,8 +90,8 @@ compare on one device before blaming a browser.
 Every screen is built from the same few pieces, so none drifts into its own
 style. The test fails when one does.
 
-- **Lounge**: every screen's `<main>` has the `lounge` background (plum, soft
-  rays) and one centred `column` (`layout.css`: `--column` wide, `--gutter`
+- **Lounge**: every screen's `<main>` has the `lounge` background (plum, an
+  even card-back lattice with no focal point) and one centred `column` (`layout.css`: `--column` wide, `--gutter`
   sides). Sheets are `--sheet` wide.
 - **Top bar**: a page reached from home starts with `kit/TopBar` (back button,
   title in yellow capitals).

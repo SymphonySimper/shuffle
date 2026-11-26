@@ -200,12 +200,13 @@ html {
 	:is(.btn-brass, .btn-ghost, .btn-white, .btn-red, .btn-green):disabled {
 		opacity: 0.5;
 	}
+	/* solid, so the background never shows through a button */
 	.btn-ghost,
 	.btn-white,
 	.btn-red {
 		color: #fff;
-		background: rgba(255, 255, 255, 0.1);
-		--lip: rgba(0, 0, 0, 0.35);
+		background: linear-gradient(#64347f, #552b6e);
+		--lip: #2a0e3c;
 		box-shadow: 0 6px 0 var(--lip);
 	}
 	:is(.btn-ghost, .btn-white, .btn-red):active:not(:disabled) {
@@ -245,36 +246,31 @@ html {
 		transition-duration: 1ms !important;
 	}
 }
+/* lit evenly, with no focal point: whatever a screen puts in the middle, the
+   background never seems to point somewhere else */
 .lounge {
-	background: radial-gradient(
-		ellipse 80% 55% at 50% 42%,
-		#8a3aa0 0%,
-		#5a1f78 38%,
-		#34104e 70%,
-		#1e0830 100%
-	);
+	background:
+		radial-gradient(ellipse 130% 95% at 50% 50%, transparent 55%, rgba(12, 0, 22, 0.55) 100%),
+		linear-gradient(#6a2690, #4c1a6a 45%, #2e0c46);
 	position: relative;
 	overflow: hidden;
 }
+/* the diamond lattice off a playing-card back */
 .lounge::before {
 	content: '';
 	position: absolute;
 	inset: 0;
-	opacity: 0.14;
+	opacity: 0.08;
 	pointer-events: none;
-	background: repeating-conic-gradient(
-		from 0deg at 50% 42%,
-		#ffd6ff 0 5deg,
-		transparent 5deg 15deg
-	);
-	mask: radial-gradient(circle at 50% 42%, transparent 18%, #000 40%, transparent 85%);
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cg fill='none' stroke='%23ffd6ff' stroke-width='1.1'%3E%3Cpath d='M0 13L13 0L26 13L13 26Z'/%3E%3Cpath d='M13 5L21 13L13 21L5 13Z' stroke-width='.7'/%3E%3C/g%3E%3Cg fill='%23ffd6ff'%3E%3Ccircle r='1.6'/%3E%3Ccircle cx='26' r='1.6'/%3E%3Ccircle cy='26' r='1.6'/%3E%3Ccircle cx='26' cy='26' r='1.6'/%3E%3Ccircle cx='13' cy='13' r='1.2'/%3E%3C/g%3E%3C/svg%3E")
+		0 0 / 26px 26px;
 }
-/* the table's lights going down (table/Lights.svelte) dim the rays too */
+/* the table's lights going down (table/Lights.svelte) dim the pattern too */
 .lounge:has([data-lights])::before {
 	transition: opacity 0.8s ease;
 }
 .lounge:has([data-lights='down'])::before {
-	opacity: 0.05;
+	opacity: 0.03;
 	transition: opacity 1.4s ease 0.6s;
 }
 .lounge:has([data-lights][data-calm])::before {

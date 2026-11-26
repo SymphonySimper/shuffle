@@ -203,14 +203,6 @@
 		inset: 0;
 		z-index: 40;
 	}
-	.showdown::before {
-		background: repeating-conic-gradient(
-			from 0deg at 50% 22%,
-			#ffd6ff 0 5deg,
-			transparent 5deg 15deg
-		);
-		mask: radial-gradient(circle at 50% 22%, transparent 10%, #000 30%, transparent 75%);
-	}
 	.col {
 		height: 100%;
 		display: flex;
