@@ -5,7 +5,7 @@ import { untrack } from 'svelte';
 import { quality } from '#lib/client/quality.svelte.ts';
 import { play } from '#lib/client/sound.svelte.ts';
 import type { GameEvent } from '#lib/rules/client.ts';
-import { RISE_S, SETTLE_S } from './ShuffleDeck.svelte';
+import { RISE_S, SETTLE_S, type ShuffleBeam } from './ShuffleDeck.svelte';
 import { flyMs, uid } from './flights.svelte';
 import { BOARD, BOARD_W, DECK, MY_CARDS, project, type HeldCard, type Pt } from './geometry';
 import type { Lying } from './Pickup.svelte';
@@ -50,7 +50,7 @@ export class Dealing {
 		held: Record<string, boolean>;
 	} | null>(null);
 	/** the shuffle in the air: where the beam aims and what it holds */
-	#shuffled: { aim: () => Pt; cards: () => Element[] } | null = null;
+	#shuffled: ShuffleBeam | null = null;
 	#boardSeen = 0;
 
 	#parts: TableParts;
@@ -110,7 +110,7 @@ export class Dealing {
 	}
 
 	/** The ShuffleDeck in the air tells the beam what to follow. */
-	shuffledBy(d: { aim: () => Pt; cards: () => Element[] } | null) {
+	shuffledBy(d: ShuffleBeam | null) {
 		this.#shuffled = d;
 	}
 
@@ -137,7 +137,8 @@ export class Dealing {
 		}
 		const deckBeam = dealer.grab(() => this.#shuffled?.aim() ?? DECK_PT, {
 			halo: 16,
-			hold: () => this.#shuffled?.cards() ?? stage.el?.querySelectorAll('[data-tag="deck"]') ?? []
+			hold: () => this.#shuffled?.cards() ?? stage.el?.querySelectorAll('[data-tag="deck"]') ?? [],
+			cover: () => this.#shuffled?.cover() ?? []
 		});
 		dealer.look(DECK_PT[0]);
 		(['load1', 'load2', 'load3'] as const).forEach((f, i) =>

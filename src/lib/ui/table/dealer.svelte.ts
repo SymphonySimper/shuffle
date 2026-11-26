@@ -29,6 +29,8 @@ export interface Beam {
 	halo: number;
 	seed: number;
 	hold?: () => Iterable<Element | null | undefined>;
+	/** outlines of what passes in front of the beam's tip (cards circling it) */
+	cover?: () => Pt[][];
 }
 export type Held = Element | Element[] | (() => Iterable<Element | null | undefined>);
 
@@ -649,7 +651,14 @@ export class Dealer {
 
 	grab(
 		target: Pt | (() => Pt),
-		opts: { halo?: number; flow?: number; power?: number; quiet?: boolean; hold?: Held } = {}
+		opts: {
+			halo?: number;
+			flow?: number;
+			power?: number;
+			quiet?: boolean;
+			hold?: Held;
+			cover?: () => Pt[][];
+		} = {}
 	): Beam | null {
 		if (this.low()) return null;
 		const b: Beam = {
@@ -660,7 +669,8 @@ export class Dealer {
 			flow: opts.flow ?? 1,
 			halo: opts.halo ?? 14,
 			seed: rnd(0, 100),
-			hold: held(opts.hold)
+			hold: held(opts.hold),
+			cover: opts.cover
 		};
 		this.beams.add(b);
 		if (!opts.quiet) this.hum('reach', 0.55 * b.power);
@@ -813,7 +823,23 @@ export class Dealer {
 		const mote = this.moteSprite();
 		const S0 = this.source();
 		ctx.globalCompositeOperation = 'lighter';
-		for (const b of this.beams) this.drawBeam(ctx, b, mote);
+		// Beams with something in front of them first, then cut that out of the
+		// canvas: the beam is drawn over the page, so cards it reaches between
+		// would otherwise all sit behind it.
+		const covers = [...this.beams].flatMap((b) => b.cover?.() ?? []);
+		for (const b of this.beams) if (b.cover) this.drawBeam(ctx, b, mote);
+		if (covers.length) {
+			ctx.globalCompositeOperation = 'destination-out';
+			ctx.beginPath();
+			for (const q of covers) {
+				ctx.moveTo(q[0]![0], q[0]![1]);
+				for (const p of q) ctx.lineTo(p[0], p[1]);
+				ctx.closePath();
+			}
+			ctx.fill('nonzero');
+			ctx.globalCompositeOperation = 'lighter';
+		}
+		for (const b of this.beams) if (!b.cover) this.drawBeam(ctx, b, mote);
 		for (const r of this.rings) {
 			const k = easeOut(r.t / 0.5);
 			ctx.strokeStyle = `rgba(255,212,106,${(0.8 * (1 - k)).toFixed(3)})`;

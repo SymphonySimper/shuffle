@@ -5,11 +5,15 @@ export interface Deck {
 	order: number[];
 	focus: { x: number; y: number };
 	track: HTMLElement | null;
+	/** cards in front of where the beam ends: they cover its tip */
+	front: HTMLElement[];
 	look: (x: number) => void;
 }
 
 export const rest = (k: number) => -k * 2.2;
 export const HOLD = { x: 0, y: -50 };
+/** from a card's middle to its top edge, where the beam holds it */
+const TOP = 32;
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const int = (a: number, b: number) => Math.floor(rnd(a, b + 1));
@@ -49,7 +53,8 @@ function riffle(d: Deck) {
 		{ x: 30, y: (j) => rest(j) - 6, rotation: 14, duration: 0.32, ease: 'power2.out' },
 		0.04
 	);
-	tl.to(d.focus, { y: -36, duration: 0.3 }, 0);
+	// into the gap as the halves open, then back up to the top as they close
+	tl.to(d.focus, { y: -36, duration: 0.32, ease: 'power2.out' }, 0.04);
 	const next: number[] = [];
 	const l = [...left];
 	const r = [...right];
@@ -59,6 +64,7 @@ function riffle(d: Deck) {
 		next.push(...src.splice(0, int(1, 2)));
 		fromLeft = src !== l;
 	}
+	tl.to(d.focus, { y: HOLD.y, duration: 0.3, ease: 'power1.inOut' }, 0.5);
 	next.forEach((e, k) => {
 		tl.set(el(d, e), { zIndex: k }, 0.5);
 		tl.to(
@@ -80,7 +86,11 @@ function overhand(d: Deck) {
 		{ x: 14, y: (j) => rest(j) - 36, rotation: 6, duration: 0.3, ease: 'power2.out' },
 		0
 	);
-	tl.to(d.focus, { x: 14, y: HOLD.y - 36, duration: 0.3, ease: 'power2.out' }, 0);
+	tl.to(
+		d.focus,
+		{ x: 14, y: rest(held.length - 1) - 36 - TOP, duration: 0.3, ease: 'power2.out' },
+		0
+	);
 	tl.call(() => d.look(20), [], 0);
 	const pile: number[] = [];
 	let t = 0.42;
@@ -96,6 +106,14 @@ function overhand(d: Deck) {
 			);
 		});
 		pile.push(...packet);
+		// the beam keeps hold of what is left in the hand, then of the pile
+		tl.to(
+			d.focus,
+			held.length
+				? { y: rest(held.length - 1) - 36 - TOP, duration: 0.17, ease: 'power2.in' }
+				: { x: 0, y: rest(pile.length - 1) - TOP, duration: 0.17, ease: 'power2.in' },
+			t
+		);
 		if (held.length)
 			tl.to(
 				held.map((e) => el(d, e)),
@@ -126,7 +144,17 @@ function cutOnce(tl: gsap.core.Timeline, d: Deck, at: number, side: number) {
 		},
 		at
 	);
-	tl.to(d.focus, { x: X, y: HOLD.y + 6, duration: 0.3, ease: 'power2.inOut' }, at);
+	tl.to(
+		d.focus,
+		{
+			keyframes: [
+				{ x: X / 2, y: rest(n - 1) - 18 - TOP, duration: 0.14 },
+				{ x: X, y: rest(top.length - 1) - TOP, duration: 0.16 }
+			],
+			ease: 'power1.inOut'
+		},
+		at
+	);
 	tl.call(() => d.look(X), [], at);
 	bottom.forEach((e, j) => tl.set(el(d, e), { zIndex: 50 + j }, at + 0.32));
 	tl.to(
@@ -145,7 +173,17 @@ function cutOnce(tl: gsap.core.Timeline, d: Deck, at: number, side: number) {
 		},
 		at + 0.32
 	);
-	tl.to(d.focus, { x: X / 2, y: HOLD.y - 20, duration: 0.15, yoyo: true, repeat: 1 }, at + 0.32);
+	tl.to(
+		d.focus,
+		{
+			keyframes: [
+				{ x: X / 2, y: rest(n - 1) - 26 - TOP, duration: 0.15 },
+				{ x: X, y: rest(n - 1) - TOP, duration: 0.15 }
+			],
+			ease: 'power1.inOut'
+		},
+		at + 0.32
+	);
 	d.order = [...top, ...bottom];
 	d.order.forEach((e, k) => tl.set(el(d, e), { zIndex: k }, at + 0.64));
 	tl.to(
@@ -211,10 +249,12 @@ function orbit(d: Deck) {
 	const ring = [...d.order];
 	const n = ring.length;
 	const o = { a: Math.PI / 2, r: 0, lift: 0 };
-	const place = () =>
+	const place = () => {
+		d.front = [];
 		ring.forEach((e, j) => {
 			const ang = o.a + (j * 2 * Math.PI) / n;
 			const s = Math.sin(ang);
+			if (s > 0) d.front.push(el(d, e));
 			gsap.set(el(d, e), {
 				x: Math.cos(ang) * o.r,
 				y: rest(j) * (1 - o.lift) - 30 * o.lift + s * o.r * 0.22,
@@ -223,14 +263,17 @@ function orbit(d: Deck) {
 				zIndex: Math.round(50 + s * 20)
 			});
 		});
+	};
 	tl.to(o, { lift: 1, r: 62, duration: 0.45, ease: 'power2.out', onUpdate: place }, 0);
 	tl.to(o, { a: `+=${Math.PI * 2.5}`, duration: 1.3, ease: 'sine.inOut', onUpdate: place }, 0.05);
-	tl.to(d.focus, { x: 0, y: -40, duration: 0.4, ease: 'power2.out' }, 0);
+	// the beam holds the ring from its middle: the near cards pass in front of it
+	tl.to(d.focus, { x: 0, y: -30, duration: 0.4, ease: 'power2.out' }, 0);
 	tl.call(() => d.look(-30), [], 0.3);
 	tl.call(() => d.look(30), [], 0.85);
 	const next = [...ring].sort(() => Math.random() - 0.5);
 	next.forEach((e, k) => {
-		tl.set(el(d, e), { zIndex: k }, 1.4);
+		tl.call(() => void (d.front = d.front.filter((c) => c !== el(d, e))), [], 1.4 + k * 0.05);
+		tl.set(el(d, e), { zIndex: k }, 1.4 + k * 0.05);
 		tl.to(
 			el(d, e),
 			{ x: 0, y: rest(k), rotation: 0, scaleX: 1, duration: 0.18, ease: 'power2.in' },

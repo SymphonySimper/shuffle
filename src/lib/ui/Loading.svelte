@@ -6,7 +6,7 @@
 	import { Dealer, TV_PIVOT } from './table/dealer.svelte';
 	import type { Face } from './table/faces';
 	import { STAGE_W, type Pt } from './table/geometry';
-	import ShuffleDeck from './table/ShuffleDeck.svelte';
+	import ShuffleDeck, { type ShuffleBeam } from './table/ShuffleDeck.svelte';
 	import Tv from './table/Tv.svelte';
 
 	let {
@@ -21,7 +21,7 @@
 	const S = 1.3;
 	const DECK: Pt = [TV_PIVOT[0], 232];
 	const dealer = new Dealer(() => quality.low);
-	let deck: { aim: () => Pt; cards: () => Element[] } | null = null;
+	let deck: ShuffleBeam | null = null;
 
 	onMount(() => {
 		const stop = dealer.start();
@@ -32,8 +32,8 @@
 		let beam: ReturnType<Dealer['grab']> = null;
 		const reach = setTimeout(() => {
 			if (!deck) return;
-			const { aim, cards } = deck;
-			beam = dealer.grab(aim, { quiet: true, halo: 10, power: 0.6, hold: cards });
+			const { aim, cards, cover } = deck;
+			beam = dealer.grab(aim, { quiet: true, halo: 10, power: 0.6, hold: cards, cover });
 		}, 350);
 		return () => {
 			clearInterval(counter);
