@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	startingChips: DEFAULT_STARTING_CHIPS,
 	ante: 5,
 	blinds: null,
-	showAll: false
+	showAll: true
 };
 
 export const startingStack = (s: Settings): number => valueOf(s.startingChips);

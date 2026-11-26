@@ -72,6 +72,18 @@
 		}
 	});
 
+	/**
+	 * A press held this long is a long press, not a tap, and does nothing, as on
+	 * a phone. With a mouse it would otherwise CHECK on release.
+	 */
+	const HOLD_MS = 500;
+	let downAt = 0;
+	const tap = (f: () => void) => () => {
+		const long = downAt > 0 && performance.now() - downAt > HOLD_MS;
+		downAt = 0;
+		if (!long) f();
+	};
+
 	async function go(intent: Intent) {
 		busy = true;
 		try {
@@ -91,7 +103,13 @@
 </script>
 
 <div class="dock" class:waiting={!legal} class:out={me.folded || me.status !== 'active'}>
-	<div class="row1" class:covered={!!open}>
+	<div
+		class="row1"
+		class:covered={!!open}
+		role="group"
+		aria-label="Your move"
+		onpointerdown={() => (downAt = performance.now())}
+	>
 		<div class="me" class:turn={!!legal}>
 			{#if me.debt > 0}<em class="debt">owes {me.debt}</em>{/if}
 			<span class="stack" aria-label="You have {me.stackValue}"><Num value={me.stackValue} /></span>
@@ -108,31 +126,31 @@
 
 		{#if legal}
 			{#if legal.canCheck}
-				<button class="btn call" disabled={busy} onclick={() => go({ kind: 'check' })}>
+				<button class="btn call" disabled={busy} onclick={tap(() => go({ kind: 'check' }))}>
 					CHECK
 				</button>
 			{:else if shove}
-				<button class="btn call" disabled={busy} onclick={() => go({ kind: 'allIn' })}>
+				<button class="btn call" disabled={busy} onclick={tap(() => go({ kind: 'allIn' }))}>
 					ALL IN {legal.stack}
 				</button>
 			{:else}
-				<button class="btn call" disabled={busy} onclick={() => go({ kind: 'call' })}>
+				<button class="btn call" disabled={busy} onclick={tap(() => go({ kind: 'call' }))}>
 					CALL {legal.toCall}
 				</button>
 			{/if}
 			<button
 				class="btn raise"
 				disabled={busy || shove || !(legal.canBet || legal.canRaise)}
-				onclick={() => (sheet = 'bet')}
+				onclick={tap(() => (sheet = 'bet'))}
 			>
 				{legal.canBet ? 'BET' : 'RAISE'}
 			</button>
 		{:else if canLoan}
-			<button class="btn raise wide" disabled={busy} onclick={() => (sheet = 'borrow')}>
+			<button class="btn raise wide" disabled={busy} onclick={tap(() => (sheet = 'borrow'))}>
 				BORROW
 			</button>
 		{:else if me.status === 'sitting_out'}
-			<button class="btn call wide" disabled={busy} onclick={() => go({ kind: 'return' })}>
+			<button class="btn call wide" disabled={busy} onclick={tap(() => go({ kind: 'return' }))}>
 				I'M BACK
 			</button>
 		{:else}

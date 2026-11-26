@@ -111,7 +111,9 @@ Two constraints shape the solution:
 3.  **Bet with chips**: Call and Check are one tap. Bet or Raise opens the bet
     sheet, which opens empty: pick a preset (min, ½ pot, pot, all in) or tap
     chips onto its felt, then send; the pile is thrown onto the table. Fold by
-    flicking your cards up.
+    flicking your cards up, your turn or not: folding early takes you out at
+    once and the turn stays where it is. Holding a button down (over half a
+    second) is a long press, not a tap, and does nothing.
 4.  **Borrow**: bust, the next hand waits while Telly makes you an offer: the
     lights drop, his screen goes red and he dangles chips at you; the bet sheet
     opens in his voice with the cap and the interest; pick how much (¼, ½, ¾,
@@ -251,9 +253,9 @@ deck as an input; tests pass fixed decks.
 *   **Short ante**: all-in for what you have; a side pot forms.
 *   **Showdown**: every hand still in is revealed and ranked by the server.
     An uncontested winner may show their cards from the showdown screen.
-    With the host's **show all cards** (a switch when creating the table, and
-    in the host's menu at any time), every hand dealt is revealed at the end,
-    folded or not, uncontested or not.
+    With the host's **show all cards** (on by default; a switch when creating
+    the table, and in the host's menu at any time), every hand dealt is
+    revealed at the end, folded or not, uncontested or not.
 *   **Odd chips**: a pot split that leaves a remainder smaller than 5 per
     winner gives the remainder to the dealer, who pockets it with an
     animation.

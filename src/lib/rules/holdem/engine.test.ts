@@ -111,7 +111,7 @@ describe('a hand with antes only', () => {
 	});
 
 	it('everyone folding to a bet ends the hand uncontested', () => {
-		let s = game(3);
+		let s = game(3, { ...DEFAULT_SETTINGS, showAll: false });
 		s = ok(startHand(s, deriveDeck('c'.repeat(64), 1, 1), T));
 		s = play(s, 'b', { kind: 'bet', amount: 20 });
 		s = play(s, 'c', { kind: 'fold' });
@@ -136,8 +136,30 @@ describe('a hand with antes only', () => {
 		expect(shown.get('a'), 'the winner too').toEqual(parseCards('2c 7d'));
 		expect(publicView(s).players.find((p) => p.userId === 'b')!.shownName).toBe('Pocket aces');
 
-		const quiet = play(play(deal(DEFAULT_SETTINGS), 'b', { kind: 'fold' }), 'c', { kind: 'fold' });
+		const hidden = { ...DEFAULT_SETTINGS, showAll: false };
+		const quiet = play(play(deal(hidden), 'b', { kind: 'fold' }), 'c', { kind: 'fold' });
 		expect(quiet.lastHand!.revealed, 'off: nothing turns up').toEqual([]);
+	});
+
+	it('a fold before your turn takes you out at once and leaves the turn where it is', () => {
+		let s = ok(startHand(game(4), deriveDeck('c'.repeat(64), 1, 1), T));
+		expect(s.toAct).toBe('b');
+		const turnNo = s.turnNo;
+		const early = act(s, 'd', { kind: 'fold' }, T);
+		expect(early.ok && early.events).toEqual([{ t: 'act', userId: 'd', kind: 'fold' }]);
+		s = ok(early);
+		expect(s.players.find((p) => p.userId === 'd')!.folded).toBe(true);
+		expect([s.toAct, s.turnNo]).toEqual(['b', turnNo]);
+		for (const id of ['b', 'c', 'a']) s = play(s, id, { kind: 'check' });
+		expect(s.phase, 'd is skipped: the flop comes').toBe('flop');
+		expect(act(s, 'd', { kind: 'fold' }, T).ok, 'once is enough').toBe(false);
+		s = ok(act(s, 'c', { kind: 'fold' }, T));
+		s = ok(act(s, 'a', { kind: 'fold' }, T));
+		expect(s.lastHand, 'the last early fold ends the hand').toMatchObject({
+			uncontested: true,
+			winners: [{ userId: 'b' }]
+		});
+		expect(act(s, 'b', { kind: 'fold' }, T)).toEqual({ ok: false, code: 'NO_HAND' });
 	});
 
 	it('deals early once everyone still playing has skipped the wait', () => {

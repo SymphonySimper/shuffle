@@ -41,7 +41,7 @@
 	let start = $state(startingStack(DEFAULT_SETTINGS));
 	let ante = $state(DEFAULT_SETTINGS.ante);
 	let useBlinds = $state(false);
-	let showAll = $state(false);
+	let showAll = $state(!!DEFAULT_SETTINGS.showAll);
 	let small = $state(5);
 	let big = $state(10);
 	let locked = $state(false);

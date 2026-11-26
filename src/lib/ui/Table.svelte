@@ -581,8 +581,8 @@
 						held={cards.holding(me.userId)}
 						shown={!!me.shown}
 						hidden={lineup.some((h) => h.userId === me?.userId)}
-						canFold={!!seat.legal}
-						hint={!rise}
+						canFold={handLive && !me.allIn}
+						hint={!rise && !!seat.legal}
 						{rise}
 						lit={cardState}
 						scale={stage.scale}

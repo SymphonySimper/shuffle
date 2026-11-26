@@ -62,7 +62,8 @@ export interface Rules {
 	pendingOffer(s: AnyState): string[];
 }
 
-const HOLDEM_TURN = new Set(['fold', 'check', 'call', 'bet', 'raise', 'allIn']);
+/** a fold needs no turn: you may fold before yours comes */
+const HOLDEM_TURN = new Set(['check', 'call', 'bet', 'raise', 'allIn']);
 const PILE_TURN = new Set(['play', 'draw', 'take', 'keep', 'pick']);
 
 const holdemRules: Rules = {

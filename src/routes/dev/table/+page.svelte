@@ -2,7 +2,7 @@
 	Dev only: the real table, fed by the real rules engine, so layouts can be
 	checked at any player count, as a player or a spectator, at any street.
 	/dev/table?n=6&at=flop&bets&spec   (at: preflop | flop | turn | river | show | fold)
-	  (fold: everyone folds to one player; &all: the host shows every hand at the end)
+	  (fold: everyone folds to one player; &hidden: the host turned show all cards off)
 	/dev/table?n=4&at=river&finish&debt  a second in, the hand plays out live (&finish=fold: by folds)
 	  (&debt: everyone owes Telly 100, so the winner pays some back)
 	/dev/table?n=6&allin=2               then the next 2 players to act go all in, a second apart
@@ -49,7 +49,7 @@
 
 	function fresh(): HoldemState {
 		const s = createGame(
-			{ ...DEFAULT_SETTINGS, showAll: q.has('all') },
+			{ ...DEFAULT_SETTINGS, showAll: !q.has('hidden') },
 			1,
 			ids.map((userId, i) => ({ userId, name: NAMES[i]!, seat: i }))
 		);

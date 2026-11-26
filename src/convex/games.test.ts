@@ -315,6 +315,24 @@ describe('acting', () => {
 			expect.objectContaining({ t: 'act', kind: 'bet', amount: 20 })
 		);
 	});
+
+	it('a fold needs no turn: before yours, or from a view a turn behind', async () => {
+		const { t, users, roomId } = await startGame(3);
+		const view = async () =>
+			(await t.query(internal.games.tableViewAsUser, { asUser: users[0]!, roomId }))!.view;
+		const before = await view();
+		const waiting = users.find((u) => u !== before.toAct)!;
+		await t.mutation(internal.games.actAsUser, {
+			asUser: waiting,
+			roomId,
+			turnNo: before.turnNo - 1,
+			intent: { kind: 'fold' },
+			...build
+		});
+		const after = await view();
+		expect(after.players.find((p: { userId: string }) => p.userId === waiting)!.folded).toBe(true);
+		expect(after.toAct, 'the turn stays put').toBe(before.toAct);
+	});
 });
 
 describe('votes and game end', () => {

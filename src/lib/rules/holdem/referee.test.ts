@@ -332,7 +332,7 @@ function playGame(n: number, settings: Settings, seed: string, moves: [number, n
 			expect(legalActions(s, actor.userId), `${actor.userId}'s options`).toMatchObject(l);
 
 			const other = s.players.find((p) => p.inHand && p.userId !== actor.userId);
-			if (other) expect(act(s, other.userId, { kind: 'fold' }, 0).ok, 'out of turn').toBe(false);
+			if (other) expect(act(s, other.userId, { kind: 'check' }, 0).ok, 'out of turn').toBe(false);
 
 			const [pick, size] = moves[i++ % moves.length]!;
 			const intent = pickIntent(s, l, pick, size);

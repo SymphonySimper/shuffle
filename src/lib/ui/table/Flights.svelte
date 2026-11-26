@@ -82,7 +82,8 @@
 		position: fixed;
 		inset: 0;
 		pointer-events: none;
-		z-index: 60;
+		/* over the table and your dock, under the showdown and any sheet */
+		z-index: 30;
 	}
 	.fly {
 		position: absolute;
