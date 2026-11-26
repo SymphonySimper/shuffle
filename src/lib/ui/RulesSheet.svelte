@@ -73,7 +73,10 @@
 						</div>
 					{/each}
 				</div>
-				<p>A betting round after each. Last one in, or the best hand at the end, wins.</p>
+				<p>
+					A betting round after each{settings.skipPreflop ? ' from the flop on' : ''}. Last one in,
+					or the best hand at the end, wins.
+				</p>
 				<p>
 					Same hand? The rest of the best five (the kickers) decide. All five the same splits the
 					pot.
@@ -109,6 +112,7 @@
 							: 'No blinds'}
 					</span>
 					<span>Min bet {minBet(settings)}</span>
+					{#if settings.skipPreflop}<span>Starts at the flop</span>{/if}
 				</div>
 				<p>A raise is at least the size of the last bet or raise.</p>
 			</section>

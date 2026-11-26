@@ -312,6 +312,10 @@ export function startHand(state: HoldemState, deck: Card[], now: number): Result
 		for (const p of dealt) if (p.allIn) p.needsAction = false;
 		firstToAct = nextFrom(s, s.button, (p) => p.inHand && !p.allIn);
 	}
+	if (s.settings.skipPreflop) {
+		dealStreet(s, events);
+		firstToAct = nextFrom(s, s.button, canAct);
+	}
 	setTurn(s, null, now);
 	if (firstToAct && needsToAct(s, firstToAct)) setTurn(s, firstToAct.userId, now);
 	else advance(s, now, events, s.button);

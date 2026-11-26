@@ -26,7 +26,8 @@ export const DEFAULT_SETTINGS: Settings = {
 	startingChips: DEFAULT_STARTING_CHIPS,
 	ante: 5,
 	blinds: null,
-	showAll: true
+	showAll: true,
+	skipPreflop: false
 };
 
 export const startingStack = (s: Settings): number => valueOf(s.startingChips);
@@ -57,5 +58,6 @@ export function validateSettings(s: Settings): string | null {
 	}
 	if (s.ante === 0 && !s.blinds) return 'NO_FORCED_BET';
 	if (s.showAll !== undefined && typeof s.showAll !== 'boolean') return 'BAD_SHOW_ALL';
+	if (s.skipPreflop !== undefined && typeof s.skipPreflop !== 'boolean') return 'BAD_SKIP_PREFLOP';
 	return null;
 }

@@ -8,6 +8,8 @@ export interface Settings {
 	blinds: { small: number; big: number } | null;
 	/** the host's choice: every hand dealt is shown at the end, folded or not */
 	showAll?: boolean;
+	/** no betting before the flop: the hand opens with the flop dealt */
+	skipPreflop?: boolean;
 }
 
 export type SeatStatus = 'active' | 'sitting_out' | 'left' | 'kicked';

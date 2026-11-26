@@ -102,7 +102,7 @@ Two constraints shape the solution:
 ## Critical User Journeys
 
 1.  **Create and share**: tap "New table", review settings (starting chips,
-    ante, blinds, show all cards, lock), create; the lobby shows the code and
+    ante, blinds, start at the flop, show all cards, lock), create; the lobby shows the code and
     a Share button.
 2.  **Join from a link**: open the link, sign in with Google (an in-app
     browser that blocks Google shows "Open in your browser"), land back in the
@@ -247,6 +247,9 @@ deck as an input; tests pass fixed decks.
 *   **Button** moves one active seat clockwise each hand.
 *   **First to act**: ante only, the first active player left of the button on
     every street. With blinds, preflop starts left of the big blind.
+*   **Start at the flop** (room setting, off by default): no preflop betting.
+    After the forced bets the flop is dealt at once and betting opens left of
+    the button; blinds stay in the pot as dead money.
 *   **Minimum bet**: 5 (ante only) or the big blind. **Minimum raise**: the
     size of the previous bet or raise on this street. A short all-in does not
     reopen betting for players who already acted.

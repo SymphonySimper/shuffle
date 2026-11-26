@@ -312,6 +312,49 @@ describe('turn numbers', () => {
 	});
 });
 
+describe('starting at the flop', () => {
+	const flop: Settings = { ...DEFAULT_SETTINGS, skipPreflop: true };
+	it('takes antes, deals the flop and opens betting left of the button', () => {
+		let s = game(3, flop);
+		const r = startHand(s, stacked(['Ah Ad', 'Kh Kd', '2c 7d'], 'As 9c 5h 3s 8d'), T);
+		s = ok(r);
+		expect(s.phase).toBe('flop');
+		expect(s.board).toEqual(parseCards('As 9c 5h'));
+		expect(valueOf(s.pot)).toBe(15);
+		expect(s.toAct).toBe('b');
+		expect(r.ok && r.events.some((e) => e.t === 'board' && e.street === 'flop')).toBe(true);
+		for (let street = 0; street < 3; street++)
+			for (const id of ['b', 'c', 'a']) s = play(s, id, { kind: 'check' });
+		expect(s.lastHand!.winners).toEqual([expect.objectContaining({ userId: 'b', amount: 15 })]);
+		expect(conservationGap(s)).toBe(0);
+	});
+
+	it('with blinds, the blinds stay in the pot and nobody owes a call', () => {
+		let s = game(3, { ...flop, ante: 0, blinds: { small: 5, big: 10 } });
+		s = ok(startHand(s, deriveDeck('e'.repeat(64), 1, 1), T));
+		expect(s.phase).toBe('flop');
+		expect(valueOf(s.pot)).toBe(15);
+		expect(s.currentBet).toBe(0);
+		expect(s.toAct).toBe('b');
+		expect(legalActions(s, 'b')!.canCheck).toBe(true);
+	});
+
+	it('runs out the board when only one player can still bet', () => {
+		let s = game(2, flop);
+		setStack(s, 'b', 5);
+		s = ok(startHand(s, deriveDeck('ab'.repeat(32), 1, 1), T));
+		expect(s.phase).toBe('between');
+		expect(s.board).toHaveLength(5);
+	});
+
+	it('is a setting the table checks', () => {
+		expect(validateSettings(flop)).toBeNull();
+		expect(validateSettings({ ...flop, skipPreflop: 'yes' as unknown as boolean })).toBe(
+			'BAD_SKIP_PREFLOP'
+		);
+	});
+});
+
 describe('nobody left to bet against', () => {
 	it('runs out the board when the only other player is all-in from the ante', () => {
 		let s = game(2);

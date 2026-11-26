@@ -136,6 +136,13 @@ class Referee {
 			if (after.phase !== 'between') expect(stackOf(q)).toBe(start - owed);
 			this.put.set(p.userId, owed);
 		}
+		if (this.settings.skipPreflop) {
+			this.newStreet(0, minBet(this.settings));
+			if (after.phase === 'between') return;
+			expect(after.phase, 'the hand starts at the flop').toBe('flop');
+			expect(after.toAct, 'first to act').toBe(this.expectedNext(after, after.button!));
+			return;
+		}
 		const bet = Math.max(0, ...inHand.map((p) => p.streetBet));
 		this.newStreet(bet, b ? b.big : minBet(this.settings));
 		if (after.phase !== 'preflop') return;
@@ -401,6 +408,29 @@ describe('referee', () => {
 				fc.array(fc.tuple(fc.nat(), fc.nat(30)), { minLength: 40, maxLength: 300 }),
 				(n, seed, moves) =>
 					playGame(n, { ...DEFAULT_SETTINGS, blinds: { small: 5, big: 10 } }, seed, moves)
+			),
+			{ numRuns: GAMES }
+		);
+	});
+
+	it('every hand follows the rules, starting at the flop', () => {
+		fc.assert(
+			fc.property(
+				fc.integer({ min: 2, max: 8 }),
+				fc.boolean(),
+				fc.string({ unit: fc.constantFrom(...'0123456789abcdef'), minLength: 64, maxLength: 64 }),
+				fc.array(fc.tuple(fc.nat(), fc.nat(30)), { minLength: 40, maxLength: 300 }),
+				(n, blinds, seed, moves) =>
+					playGame(
+						n,
+						{
+							...DEFAULT_SETTINGS,
+							skipPreflop: true,
+							blinds: blinds ? { small: 5, big: 10 } : null
+						},
+						seed,
+						moves
+					)
 			),
 			{ numRuns: GAMES }
 		);

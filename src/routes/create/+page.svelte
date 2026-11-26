@@ -42,6 +42,7 @@
 	let ante = $state(DEFAULT_SETTINGS.ante);
 	let useBlinds = $state(false);
 	let showAll = $state(!!DEFAULT_SETTINGS.showAll);
+	let skipPreflop = $state(!!DEFAULT_SETTINGS.skipPreflop);
 	let small = $state(5);
 	let big = $state(10);
 	let locked = $state(false);
@@ -51,7 +52,8 @@
 		startingChips: startingChipsFor(start),
 		ante,
 		blinds: useBlinds ? { small, big } : null,
-		showAll
+		showAll,
+		skipPreflop
 	});
 	const problem = $derived(game === 'holdem' ? validateSettings(settings) : null);
 	const summary = $derived(
@@ -216,6 +218,12 @@
 						</div>
 					</div>
 				{/if}
+				<label class="line">
+					<span class="lbl">
+						Start at the flop<small>No betting until the first three cards are out</small>
+					</span>
+					<Switch bind:checked={skipPreflop} />
+				</label>
 				<label class="line">
 					<span class="lbl">
 						Show all cards<small>Every hand turns up at the end, folded or not</small>

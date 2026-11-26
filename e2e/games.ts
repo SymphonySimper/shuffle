@@ -4,6 +4,7 @@
 // nothing off screen or scrolling sideways, one player to act, and every
 // screen agreeing on every stack.
 //   GAMES=2,4,6 HANDS=3 SEED=7 node e2e/games.ts   (needs `just dev-local`)
+//   FLOP=1 plays tables that start each hand at the flop
 import { mkdirSync } from 'node:fs';
 import { chromium, type Page } from 'playwright-core';
 import { DEVICES } from './devices.ts';
@@ -13,6 +14,7 @@ const SHOTS = process.env.SHOTS ?? 'e2e/shots/games';
 const executablePath = process.env.CHROMIUM ?? 'chromium';
 const HANDS = Number(process.env.HANDS ?? 3);
 const SIZES = (process.env.GAMES ?? '2,4,6').split(',').map(Number);
+const FLOP = !!process.env.FLOP;
 const LINEUP: (keyof typeof DEVICES)[] = [
 	'phone',
 	'small-phone',
@@ -316,6 +318,7 @@ async function game(size: number) {
 	console.log(`• ${size} players: ${LINEUP.slice(0, size).join(', ')}`);
 	const host = await join(`${NAMES[0]}${size}`, LINEUP[0]!, '/');
 	await host.page.getByRole('link', { name: 'NEW TABLE' }).click();
+	if (FLOP) await host.page.getByText('Start at the flop').click();
 	await host.page.getByRole('button', { name: 'Open the table' }).click();
 	await host.page.waitForURL(/\/t\/[A-Z0-9]{5}$/);
 	const code = host.page.url().split('/').pop()!;

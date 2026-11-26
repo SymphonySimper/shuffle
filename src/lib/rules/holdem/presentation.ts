@@ -75,7 +75,9 @@ export function rulesSummary(s: Settings): RulesSection[] {
 			title: 'How a hand goes',
 			lines: [
 				'You get two cards only you can see.',
-				'Bet, then three shared cards (the flop), bet, one more (the turn), bet, one more (the river), bet.',
+				s.skipPreflop
+					? 'Three shared cards (the flop), bet, one more (the turn), bet, one more (the river), bet.'
+					: 'Bet, then three shared cards (the flop), bet, one more (the turn), bet, one more (the river), bet.',
 				'Best five cards from your two plus the five shared ones wins.',
 				'Fold to give up the hand. Check to pass without betting. Call to match. Raise to bet more.'
 			]
@@ -86,6 +88,7 @@ export function rulesSummary(s: Settings): RulesSection[] {
 				`Everyone starts with ${startingStack(s)} chips.`,
 				...forced,
 				`Smallest bet: ${minBet(s)}. A raise must be at least as big as the last bet or raise.`,
+				...(s.skipPreflop ? ['No betting before the flop: every hand starts at the flop.'] : []),
 				...(s.showAll ? ['Every hand is shown at the end, folded or not.'] : [])
 			]
 		},
