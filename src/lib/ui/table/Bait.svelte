@@ -2,15 +2,16 @@
 	Telly's loan offer: a red beam from his bow tie with a stack of chips swinging
 	on the end, dangled at `target` (where a broke player's stack would sit), or
 	straight down in front of him when the offer is yours. Stage coordinates;
-	follows him every frame.
+	it follows his planned pose on the GPU (`Poses.follow`).
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { quality } from '#lib/client/quality.svelte.ts';
 	import ChipStack from './ChipStack.svelte';
 	import { CHIP_T } from './chips';
-	import type { Dealer } from './dealer.svelte';
+	import { IDLE, type Dealer } from './dealer.svelte';
 	import type { Pt, View } from './geometry';
+	import { loopOnGpu } from './gpu';
+	import type { Pose } from './pose';
 
 	let { dealer, target, close }: { dealer: Dealer; target: Pt; close: boolean } = $props();
 
@@ -27,32 +28,57 @@
 	const SIZE = 1.15;
 	const hang = `scale(${SIZE}) translateY(${(CHIPS.length * CHIP_T * RISE).toFixed(2)}px)`;
 
+	let bob = $state<HTMLElement>();
 	let el = $state<HTMLElement>();
 	let rope = $state<HTMLElement>();
 	let stack = $state<HTMLElement>();
-	onMount(() =>
-		dealer.onFrame(() => {
-			const [sx, sy] = dealer.source();
-			const dx = close ? 0 : target[0] - sx;
-			const dy = close ? 1 : target[1] - sy;
-			const angle = (-Math.atan2(dx, dy) * 180) / Math.PI;
-			const len = close ? 64 : Math.max(40, Math.hypot(dx, dy) - 20);
-			el?.style.setProperty(
-				'transform',
-				`translate(${sx}px, ${sy}px) rotate(${angle.toFixed(1)}deg)`
-			);
-			rope?.style.setProperty('transform', `scaleY(${len})`);
-			stack?.style.setProperty('transform', `translateY(${len}px)`);
-		})
-	);
+	const uses = ['tilt', 'leanT', 'dx', 'leanX', 'leanY'] as const;
+	$effect(() => {
+		const [tx, ty] = target;
+		const reach = (p: Pose) => {
+			const [sx, sy] = dealer.sourceOf(p);
+			const dx = close ? 0 : tx - sx;
+			const dy = close ? 1 : ty - sy;
+			return {
+				sx,
+				sy,
+				angle: (-Math.atan2(dx, dy) * 180) / Math.PI,
+				len: close ? 64 : Math.max(40, Math.hypot(dx, dy) - 20)
+			};
+		};
+		return dealer.poses.follow([
+			{
+				el: () => el,
+				uses,
+				look: (p) => {
+					const { sx, sy, angle } = reach(p);
+					return { transform: `translate(${sx}px, ${sy}px) rotate(${angle.toFixed(1)}deg)` };
+				}
+			},
+			{ el: () => rope, uses, look: (p) => ({ transform: `scaleY(${reach(p).len})` }) },
+			{ el: () => stack, uses, look: (p) => ({ transform: `translateY(${reach(p).len}px)` }) }
+		]);
+	});
+	$effect(() => {
+		if (dealer.calm || !bob) return;
+		const a = loopOnGpu(
+			bob,
+			[{ transform: 'none' }, { transform: `translateY(${IDLE.bob}px)` }],
+			IDLE.bobMs,
+			dealer.idleStart
+		);
+		return () => a.cancel();
+	});
 </script>
 
-<div class="bait" class:still={quality.low} bind:this={el} aria-hidden="true">
-	<div class="swing">
-		<div class="rope" bind:this={rope}></div>
-		<div class="stack" bind:this={stack}>
-			<div class="hang" style:transform={hang}>
-				<ChipStack view={VIEW} chips={CHIPS} seed={7} />
+<div class="bait" bind:this={bob} aria-hidden="true">
+	<div class="bait" class:still={quality.low} bind:this={el}>
+		<div class="swing">
+			<div class="rope" bind:this={rope}></div>
+			<div class="stack" bind:this={stack}>
+				<div class="hang" style:transform={hang}>
+					<ChipStack view={VIEW} chips={CHIPS} seed={7} />
+				</div>
 			</div>
 		</div>
 	</div>

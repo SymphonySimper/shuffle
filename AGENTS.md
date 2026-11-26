@@ -60,14 +60,22 @@ compare on one device before blaming a browser.
   masks, SVG): it is drawn once and reused. `tests/design.test.ts` keeps
   `preserve-3d` to `Felt` (Pile-Up's track, which covers the whole felt)
   and `MyCards`.
-- **Script doesn't move things frame by frame.** A transform written from
-  script that is more than a plain move (a turn, a scale) makes Chrome
-  re-sort every layer on the page that frame, and changing an SVG
-  attribute repaints the whole SVG. Play a motion as a Web Animation the
-  GPU runs by itself (`table/gpu.ts`: sample the path, gsap only keeps the
-  time), loop endless motion the same way (Telly's float), and write a
-  style only when it changes. Telly rewritten as an SVG every frame, and
-  flights moved by gsap, held live poker to 62 fps.
+- **Script doesn't move things frame by frame.** Any transform written from
+  script, even a plain move, makes Chrome re-sort every layer on the page
+  that frame (it skips that only for an element already running a Web
+  Animation), and changing an SVG attribute repaints the whole SVG. Play a
+  motion as a Web Animation the GPU runs by itself (`table/gpu.ts`: sample
+  the path, gsap only keeps the time), loop endless motion the same way
+  (Telly's float), and write a style only when it changes. Telly's pose is
+  planned moves (`table/pose.ts`), handed to the GPU whole by `follow`;
+  move him with `dealer.poses`, never by writing his styles. Telly rewritten
+  as an SVG every frame, and flights moved by gsap, held live poker to 62
+  fps.
+- **Many small parts are one picture.** Each element and each transform
+  inside an SVG is more for Chrome to re-sort every frame: a chip pile is
+  one SVG with its faces flattened into paths (`ChipStack`), which took live
+  poker from 73 to 78 fps. The beam is drawn in a worker
+  (`BeamLayer`, `OffscreenCanvas`).
 - **Things that move get their own layer** (`will-change: transform`, or a
   running Web Animation), or everything they overlap is redrawn with them.
   Telly without one held an 8-player Pile-Up table to 55 fps.

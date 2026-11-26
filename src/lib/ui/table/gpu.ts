@@ -1,17 +1,14 @@
 import { gsap } from 'gsap';
 
 /**
- * Plays a motion on the GPU: `at(t)` (t from 0 to 1 through it) is sampled
- * into keyframes that the compositor plays by itself, so the page does no work
- * for it per frame. Writing a transform from script every frame instead makes
- * Chrome redo its layers for the whole page each frame (unless the transform
- * is a plain move), which held live poker on a Moto G52 under 70 fps.
- * Sampled every frame at 60 Hz, so springs and bounces keep their shape.
+ * Plays a motion on the GPU: `at(t)` (t from 0 to 1 through it) is sampled at
+ * 60 Hz into keyframes the compositor plays by itself, so springs and bounces
+ * keep their shape and the page does no work for it per frame.
  */
 export function playOnGpu(el: Element, at: (t: number) => Keyframe, ms: number): Animation {
 	const n = Math.max(2, Math.ceil(ms / 16));
 	const frames = Array.from({ length: n + 1 }, (_, i) => ({ ...at(i / n), offset: i / n }));
-	return el.animate(frames, { duration: ms, fill: 'forwards', easing: 'linear' });
+	return el.animate(frames, { duration: ms, fill: 'both', easing: 'linear' });
 }
 
 /**
@@ -36,4 +33,16 @@ export function onPath<T extends object>(
 		},
 		kill: () => void tl.kill()
 	};
+}
+
+/** An endless back-and-forth sine on the GPU, in step with other loops from `start`. */
+export function loopOnGpu(el: Element, frames: Keyframe[], ms: number, start: number) {
+	const a = el.animate(frames, {
+		duration: ms,
+		iterations: Infinity,
+		direction: 'alternate',
+		easing: 'cubic-bezier(0.37, 0, 0.63, 1)'
+	});
+	a.startTime = start;
+	return a;
 }
