@@ -35,8 +35,8 @@
 	.spot {
 		position: fixed;
 		inset: 0;
-		/* over the table and your dock, under flying chips and the showdown */
-		z-index: 25;
+		/* over the table, your dock and anything flying; under the showdown */
+		z-index: 35;
 		overflow: hidden;
 		pointer-events: none;
 		opacity: 0;
