@@ -603,9 +603,9 @@ until the monthly reset.
 ### Rollout
 
 Two Convex deployments (`dev`, `prod`), one Google OAuth client each. Deploy
-backend before frontend; do not deploy `prod` while a game is running. Roll
-back by promoting the previous Vercel deployment and redeploying the previous
-backend commit.
+backend before frontend; do not deploy `prod` while a game is running. Vercel
+keeps only the live production deployment, so roll back by pushing the
+previous commit to `release` and redeploying the previous backend commit.
 
 ## Build order
 

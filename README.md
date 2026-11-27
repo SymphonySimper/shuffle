@@ -71,9 +71,11 @@ CHECK), votes the game over from the smallest phone and saves screenshots to
 4. **Vercel**: import the repository; Vercel detects SvelteKit and pnpm.
    Before the first build, set `PUBLIC_CONVEX_URL` to the production
    `.convex.cloud` URL. Add the custom domain. Set the production branch to
-   `release` (Settings → Environments → Production); `vercel.json` skips every
-   other branch, so there are no preview builds. Never set `DEV_LOGIN` on a
-   cloud Convex deployment (it is refused there anyway).
+   `release` (Settings → Environments → Production); `vercel.json` turns off
+   deployments for every other branch, so there are no preview builds. The
+   only public address is the custom domain: keep Deployment Protection on
+   "Standard" so the generated `*.vercel.app` URLs need a Vercel login. Never
+   set `DEV_LOGIN` on a cloud Convex deployment (it is refused there anyway).
 
 ## Release checklist
 
