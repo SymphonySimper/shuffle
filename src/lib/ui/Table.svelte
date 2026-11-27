@@ -64,6 +64,7 @@
 	import { Reveal } from './table/reveal.svelte';
 	import SeatTile, { type Move } from './table/SeatTile.svelte';
 	import Showdown, { type ShowdownAction } from './table/Showdown.svelte';
+	import Spotlight from './table/Spotlight.svelte';
 	import ShuffleDeck from './table/ShuffleDeck.svelte';
 	import { DECK_PT, even, Stage } from './table/stage.svelte';
 	import Tv from './table/Tv.svelte';
@@ -163,9 +164,15 @@
 		() => view,
 		() => chips.busyUntil
 	);
+	/** the winners of a showdown, in the light from when the pot leaves till the results */
+	const spotlit = $derived(
+		result && showdown && reveal.spot === result.handNo && reveal.presenting !== result.handNo
+			? [...winners].filter((id) => stage.has(id))
+			: []
+	);
 	// Telly pulls the showdown up out of his screen
 	$effect(() => {
-		if (reveal.presenting >= 0) untrack(() => dealer.present());
+		if (reveal.presenting >= 0) untrack(() => (chips.settle(), dealer.present()));
 	});
 	/** Back at the table after SEE TABLE: Telly counts down to the deal, ready seats get a tick. */
 	const waiting = $derived(!!result && lineup.length > 0 && hiddenHand === result.handNo && !offer);
@@ -644,6 +651,13 @@
 		/>
 	{/if}
 </div>
+
+<Spotlight
+	at={spotlit.map((id) =>
+		id === me?.userId ? (stage.myStack() ?? [0, 0]) : stage.toScreen(stage.avatarAt(id))
+	)}
+	r={Math.max(56, 70 * stage.scale)}
+/>
 
 <div class="privacy" class:on={peeking} style:--px="{peekAt[0]}px" style:--py="{peekAt[1]}px"></div>
 

@@ -200,6 +200,13 @@ export class ChipMoves {
 		else this.#cuts.set(userId, [...(this.#cuts.get(userId) ?? []), land]);
 	}
 
+	/** The table is done with the hand (the showdown is coming up): every stack shows what it holds. */
+	settle() {
+		this.#holdsFor = -1;
+		this.unlanded = {};
+		this.#cuts.clear();
+	}
+
 	clearTossed() {
 		this.tossed = [];
 		this.flying = [];

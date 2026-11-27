@@ -35,6 +35,7 @@
 	import Felt from '../table/Felt.svelte';
 	import Flights from '../table/Flights.svelte';
 	import { Flights as FlightList } from '../table/flights.svelte';
+	import Spotlight from '../table/Spotlight.svelte';
 	import { HAND, STAGE_W, type Pt } from '../table/geometry';
 	import { CardWork, THROW_MS, type Lift } from './cardWork.svelte';
 	import { zoomCards } from './faceArt.svelte';
@@ -224,6 +225,12 @@
 	let flipTimer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => () => clearTimeout(flipTimer));
 
+	/** the round's winner, in the light for a moment */
+	let spotlit = $state<string | null>(null);
+	let spotTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => () => clearTimeout(spotTimer));
+	const SPOT_MS = 3500;
+
 	async function confetti(power: number) {
 		if (quality.low) return;
 		const { default: c } = await import('canvas-confetti');
@@ -315,6 +322,11 @@
 				break;
 			case 'roundEnd':
 				dealer.show('happy', 2);
+				if (e.winner && stage.has(e.winner)) {
+					clearTimeout(spotTimer);
+					spotlit = e.winner;
+					spotTimer = setTimeout(() => (spotlit = null), SPOT_MS);
+				}
 				if (e.winner) say(stage.labelAt(e.winner), 'WINS THE ROUND');
 				if (e.winner === me?.userId) {
 					sound('win', { volume: 0.8, delayMs: 200 });
@@ -526,6 +538,17 @@
 		/>
 	{/if}
 </div>
+
+<Spotlight
+	at={spotlit
+		? [
+				spotlit === me?.userId
+					? (stage.myStack() ?? [0, 0])
+					: stage.toScreen(stage.avatarAt(spotlit))
+			]
+		: []}
+	r={Math.max(56, 70 * stage.scale)}
+/>
 
 <Flights {flights} />
 
