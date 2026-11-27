@@ -111,8 +111,17 @@ async function counts(p: Player) {
 	}, p.name);
 }
 
-/** Every screen agrees on every count, and your bar matches the cards in your hand. */
+const inFlight = (p: Player) => p.page.locator('.flights .fly').count();
+
+/**
+ * Every screen agrees on every count, and your bar matches the cards in your hand,
+ * once the cards in the air have landed: a passed or swapped hand flies in one
+ * card at a time on its owner's screen while everyone else's count changes at once.
+ */
 async function agree(players: Player[], when: string) {
+	const landedBy = Date.now() + 15_000;
+	while (Date.now() < landedBy && (await Promise.all(players.map(inFlight))).some((n) => n > 0))
+		await players[0]!.page.waitForTimeout(200);
 	const until = Date.now() + 3_000;
 	for (;;) {
 		await players[0]!.page.waitForTimeout(300);
@@ -155,19 +164,51 @@ async function turnShownToOthers(players: Player[], actor: Player) {
 	}
 }
 
-/** Tap a card where it shows, as a thumb would: the fan overlaps, so find a spot on top. */
+/** Wait for the hand to stop moving: cards stand up on your turn and spread out after a draw. */
+const settled = (page: Page) =>
+	page.evaluate(() =>
+		Promise.all(
+			[...document.querySelectorAll('button.card')].flatMap((c) =>
+				c.getAnimations().map((a) => a.finished.catch(() => {}))
+			)
+		)
+	);
+
+/**
+ * Tap a card where it shows, as a thumb would: the fan overlaps, so find a spot
+ * on top once the hand is still. Under a mouse the card nearest the pointer
+ * grows over the others (magnify.ts), so a mouse points at the card's middle,
+ * measured with the pointer off the hand, and taps once that card is on top.
+ */
 async function tapCard(page: Page, nth: number) {
 	const card = page.locator('button.card.ok').nth(nth);
+	const onTop = (x: number, y: number) =>
+		card.evaluate(
+			(el, [x, y]) => {
+				const at = document.elementFromPoint(x!, y!);
+				return !!at && el.contains(at);
+			},
+			[x, y]
+		);
+	await page.mouse.move(1, 1);
+	await settled(page);
+	const box = (await card.boundingBox())!;
+	const [cx, cy] = [box.x + box.width / 2, box.y + box.height * 0.6];
+	await page.mouse.move(cx, cy);
+	await settled(page);
+	if (await onTop(cx, cy)) return page.mouse.click(cx, cy);
+	// a finger: nothing grew, so any part of the card that shows will do
 	const spot = await card.evaluate((el) => {
 		const r = el.getBoundingClientRect();
 		for (let y = 0.2; y < 0.9; y += 0.1)
 			for (let x = 0.1; x < 0.95; x += 0.08) {
 				const at = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
-				if (at && el.contains(at)) return { x: r.width * x, y: r.height * y };
+				if (at && el.contains(at)) return { x: r.left + r.width * x, y: r.top + r.height * y };
 			}
 		return null;
 	});
-	await card.click({ position: spot ?? { x: 8, y: 24 } });
+	if (!spot) throw new Error(`${await card.getAttribute('aria-label')} is covered`);
+	await page.mouse.click(spot.x, spot.y);
 }
 
 /** One move for whoever has the turn; says what it did. */
@@ -177,8 +218,9 @@ async function move(p: Player): Promise<string> {
 	const swatches = bar.locator('.swatch');
 	if (await swatches.count()) {
 		const i = Math.floor(rand() * 4);
+		const color = await swatches.nth(i).getAttribute('aria-label');
 		await swatches.nth(i).click();
-		return `named ${await swatches.nth(i).getAttribute('aria-label')}`;
+		return `named ${color}`;
 	}
 	const ok = await page.locator('button.card.ok').count();
 	const take = bar.getByRole('button', { name: /^TAKE/ });
@@ -195,8 +237,9 @@ async function move(p: Player): Promise<string> {
 		await page.waitForTimeout(250);
 		if (await swatches.count()) {
 			const i = Math.floor(rand() * 4);
+			const color = await swatches.nth(i).getAttribute('aria-label');
 			await swatches.nth(i).click();
-			return `played ${name} as ${await swatches.nth(i).getAttribute('aria-label')}`;
+			return `played ${name} as ${color}`;
 		}
 		return `played ${name}`;
 	}
