@@ -18,6 +18,7 @@
 		view,
 		seat,
 		me,
+		stack,
 		photo,
 		onthrow,
 		onsheet,
@@ -30,6 +31,8 @@
 		view: PublicView;
 		seat: SeatView | null;
 		me: PublicPlayer;
+		/** your stack as it shows: winnings once they land */
+		stack: number;
 		photo: string | null;
 		onthrow: (denom: number, from: DOMRect) => void;
 		onsheet: (sheet: HTMLElement | null) => void;
@@ -112,7 +115,7 @@
 	>
 		<div class="me" class:turn={!!legal}>
 			{#if me.debt > 0}<em class="debt">owes {me.debt}</em>{/if}
-			<span class="stack" aria-label="You have {me.stackValue}"><Num value={me.stackValue} /></span>
+			<span class="stack" aria-label="You have {stack}"><Num value={stack} /></span>
 			<span class="face" bind:this={face}>
 				<Avatar name={me.name} userId={me.userId} {photo} size={42} />
 			</span>

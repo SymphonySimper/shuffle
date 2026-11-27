@@ -121,7 +121,11 @@ async function stacks(p: Player) {
 			'.stk[aria-label], .dock .stack[aria-label]'
 		)) {
 			const label = el.getAttribute('aria-label')!;
-			const m = /^(.*) (?:has|have) (\d+)$/.exec(label)!;
+			const m = /^(.*) (?:has|have) (\d+)$/.exec(label);
+			if (!m) {
+				shown.push(`a stack reads "${label}"`);
+				continue;
+			}
 			const who = m[1] === 'You' ? me : m[1]!;
 			out[who] = Number(m[2]);
 			if (el.textContent!.trim() !== m[2])

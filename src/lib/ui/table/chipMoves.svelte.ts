@@ -1,6 +1,7 @@
 // Chips moving round the table: bets swept into the pot, winnings carried
 // home by the dealer's beam, chips you throw from the bet sheet. The pot and
-// the bets on the felt show what has landed, not what the server already counts.
+// the bets on the felt and the stacks show what has landed, not what the
+// server already counts.
 import { untrack } from 'svelte';
 import { quality } from '#lib/client/quality.svelte.ts';
 import { play } from '#lib/client/sound.svelte.ts';
@@ -51,6 +52,13 @@ export class ChipMoves {
 	busyUntil = 0;
 	tossed = $state<Tossed[]>([]);
 	flying = $state<Tossed[]>([]);
+	/** chips the server already counts in a stack that haven't got there on screen (or left it) */
+	unlanded = $state<Record<string, number>>({});
+	#landsWith = new WeakMap<GameEvent, () => void>();
+	/** Telly's cut and its change, shown on the stack once he takes it (`repaid`) */
+	#cuts = new Map<string, (() => void)[]>();
+	/** the hand the holds are for: a new hand starts with every stack as the server has it */
+	#holdsFor = $state(-1);
 
 	#view: TableParts['view'];
 	#me: TableParts['me'];
@@ -150,6 +158,48 @@ export class ChipMoves {
 		});
 	}
 
+	/** A stack as it shows: winnings count once they land, Telly's cut once he takes it. */
+	stackOf(userId: string, value: number) {
+		if (this.#view().handNo !== this.#holdsFor) return value;
+		return Math.max(0, value - (this.unlanded[userId] ?? 0));
+	}
+	stackChips(p: { userId: string; stack: Chips; stackValue: number }): Chips {
+		if (this.stackOf(p.userId, p.stackValue) === p.stackValue) return p.stack;
+		const list = looksLike(this.stackOf(p.userId, p.stackValue));
+		return DENOMS.map((d) => list.filter((x) => x === d).length) as unknown as Chips;
+	}
+
+	/** As a commit arrives, before it paints: a hand's winnings stay off the stacks till they land. */
+	expect(e: GameEvent) {
+		if (e.t !== 'chips' || quality.low || !this.#stage.el) return;
+		const v = valueOf(e.chips);
+		const [userId, amount] =
+			e.reason === 'win' || e.reason === 'change'
+				? [e.to, v]
+				: e.reason === 'repay'
+					? [e.from, -v]
+					: [null, 0];
+		if (!userId || !amount) return;
+		const hand = this.#view().handNo;
+		if (hand !== this.#holdsFor) {
+			this.#holdsFor = hand;
+			this.unlanded = {};
+			this.#cuts.clear();
+		}
+		this.unlanded[userId] = (this.unlanded[userId] ?? 0) + amount;
+		let done = false;
+		const land = () => {
+			if (done || hand !== this.#holdsFor) return;
+			done = true;
+			const left = (this.unlanded[userId] ?? 0) - amount;
+			if (left) this.unlanded[userId] = left;
+			else delete this.unlanded[userId];
+		};
+		setTimeout(land, 15_000);
+		if (e.reason === 'win') this.#landsWith.set(e, land);
+		else this.#cuts.set(userId, [...(this.#cuts.get(userId) ?? []), land]);
+	}
+
 	clearTossed() {
 		this.tossed = [];
 		this.flying = [];
@@ -203,6 +253,8 @@ export class ChipMoves {
 	 * the player's chips off their stack and up into his screen.
 	 */
 	repaid(userId: string, amount: number) {
+		for (const land of this.#cuts.get(userId) ?? []) land();
+		this.#cuts.delete(userId);
 		const dealer = this.#dealer;
 		const stage = this.#stage;
 		dealer.show('cash', 2.6);
@@ -229,7 +281,7 @@ export class ChipMoves {
 	}
 
 	/** Winnings carried from the pot to a player's stack by the beam. */
-	#deliver(to: string, chips: Chips) {
+	#deliver(to: string, chips: Chips, landed: () => void) {
 		const amount = valueOf(chips);
 		const me = this.#me();
 		const dest: Pt | null =
@@ -253,7 +305,8 @@ export class ChipMoves {
 			},
 			ondrop: () => {
 				play('pot', { volume: 0.8 });
-				if (to === me?.userId) this.#toMe(this.#stage.toScreen(dest), chips);
+				if (to === me?.userId) this.#toMe(this.#stage.toScreen(dest), chips, undefined, landed);
+				else landed();
 			}
 		});
 		return true;
@@ -277,22 +330,22 @@ export class ChipMoves {
 		return done;
 	}
 
-	#toMe(src: Pt, chips: Chips, startScale = 0.75 * this.#stage.scale) {
+	#toMe(src: Pt, chips: Chips, startScale = 0.75 * this.#stage.scale, done?: () => void) {
 		const r = this.#stage.myStack();
-		if (!r) return;
+		const list = chipList(chips).slice(0, 5);
+		if (!r || !list.length) return done?.();
 		this.#flights.add(
-			...chipList(chips)
-				.slice(0, 5)
-				.map((d, i) => ({
-					kind: 'chip' as const,
-					d,
-					from: src,
-					to: r,
-					startScale,
-					endScale: MINE_K,
-					endSq: 1,
-					delay: i * 60
-				}))
+			...list.map((d, i) => ({
+				kind: 'chip' as const,
+				d,
+				from: src,
+				to: r,
+				startScale,
+				endScale: MINE_K,
+				endSq: 1,
+				delay: i * 60,
+				done: i === list.length - 1 ? done : undefined
+			}))
 		);
 	}
 
@@ -317,14 +370,16 @@ export class ChipMoves {
 	moved(e: Extract<GameEvent, { t: 'chips' }>) {
 		const stage = this.#stage;
 		const me = this.#me();
+		const landed = this.#landsWith.get(e) ?? (() => {});
 		if (
 			e.reason === 'win' &&
 			e.from === 'pot' &&
 			!quality.low &&
 			stage.el &&
-			this.#deliver(e.to, e.chips)
+			this.#deliver(e.to, e.chips, landed)
 		)
 			return;
+		landed();
 		// Telly's cut is shown once the pot has landed (`repaid`)
 		if (e.reason === 'repay') return;
 		if (e.reason === 'change') this.#dealer.show('cash', 1.3);

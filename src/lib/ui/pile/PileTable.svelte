@@ -231,7 +231,18 @@
 		sampleFrames();
 	}
 
-	function handle(e: PileEvent) {
+	/** who passes their hand to whom on a 0, in the order it goes */
+	function passRing(direction: 1 | -1) {
+		const ring = view.players
+			.filter((p) => p.seat !== null && p.inRound && !p.out)
+			.sort((a, b) => (a.seat! - b.seat!) * direction);
+		return ring.map((p, i) => ({
+			from: ring[(i - 1 + ring.length) % ring.length]!.userId,
+			to: p.userId
+		}));
+	}
+
+	function handle(e: PileEvent, counts: Record<string, number>) {
 		switch (e.t) {
 			case 'round':
 				dealer.hush();
@@ -272,17 +283,14 @@
 			case 'swap':
 				say(stage.labelAt(e.userId), 'SWAP!');
 				say(stage.labelAt(e.with), 'SWAP!');
-				cards.swap(e.userId, e.with);
+				cards.handOver(e.with, e.userId, counts[e.userId] ?? 0, true);
+				cards.handOver(e.userId, e.with, counts[e.with] ?? 0, true);
 				break;
-			case 'passHands': {
+			case 'passHands':
 				say(middle(), 'PASS IT ON');
-				const ring = view.players
-					.filter((p) => p.seat !== null && p.inRound && !p.out)
-					.sort((a, b) => (a.seat! - b.seat!) * e.direction);
-				const i = ring.findIndex((p) => p.userId === me?.userId);
-				if (i >= 0) cards.fromHand(ring[(i - 1 + ring.length) % ring.length]!.userId);
+				for (const { from, to } of passRing(e.direction))
+					cards.handOver(from, to, counts[to] ?? 0, false);
 				break;
-			}
 			case 'dump':
 				if (e.cards.length) say(stage.labelAt(e.userId), `DUMPED ${e.cards.length}`);
 				break;
@@ -315,10 +323,13 @@
 				break;
 		}
 	}
+	/** each hand's count as the last commit left it */
+	let counted: Record<string, number> = {};
 	/** one after another: whatever follows a played card waits for it to land */
 	const feed = new CommitFeed((events: GameEvent[]) => {
 		let at = 0;
 		let thrown = -1;
+		const counts = Object.fromEntries(view.players.map((p) => [p.userId, p.count]));
 		for (const e of events as unknown as PileEvent[]) {
 			// hold back what the new view already shows, before it paints
 			if (e.t === 'play') {
@@ -329,12 +340,22 @@
 			if (e.t === 'drew') cards.expect(e.userId, e.count, e.reason === 'take');
 			if (e.t === 'spin') cards.expect(e.userId, e.flipped.length);
 			if (e.t === 'round') for (const id of e.dealt) cards.expect(id, 7);
-			if (at === 0) untrack(() => handle(e));
-			else setTimeout(() => handle(e), at);
+			const moved =
+				e.t === 'swap'
+					? [e.userId, e.with]
+					: e.t === 'passHands'
+						? passRing(e.direction).map((r) => r.to)
+						: [];
+			for (const id of moved) cards.holdHand(id, counted[id] ?? 0, counts[id] ?? 0);
+			if (at === 0) untrack(() => handle(e, counts));
+			else setTimeout(() => handle(e, counts), at);
 			at += e.t === 'play' ? THROW_MS * 0.85 : e.t === 'pileUp' ? 150 : 120;
 		}
 	});
-	$effect(() => feed.ingest(gameId, commits));
+	$effect(() => {
+		feed.ingest(gameId, commits);
+		counted = untrack(() => Object.fromEntries(view.players.map((p) => [p.userId, p.count])));
+	});
 
 	/** New cards in your hand fly in from the deck (or a swapped hand) and show as they land. */
 	let known: Set<number> | null = null;

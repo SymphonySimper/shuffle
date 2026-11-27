@@ -48,6 +48,17 @@ export class CardWork {
 	incoming = $state.raw(new Set<number>());
 	/** cards still flying to each other player, so their count climbs as they land */
 	owed = $state<Record<string, number>>({});
+	/** bumped when a player's whole hand goes: cards still flying to the old one count no more */
+	#hands: Record<string, number> = {};
+	/** A delivery to a player's hand: `n` cards off their count when it lands. */
+	#lands(userId: string, n: number) {
+		const hand = this.#hands[userId] ?? 0;
+		return () => {
+			const left = this.owed[userId] ?? 0;
+			if (hand === (this.#hands[userId] ?? 0) && left > 0)
+				this.owed[userId] = Math.max(0, left - n);
+		};
+	}
 	/** who is taking a pile-up right now: the total counts down as their cards land */
 	takers = $state.raw(new Set<string>());
 	/** a pile-up's total before the draw card on its way lands (null: show the real one) */
@@ -192,7 +203,7 @@ export class CardWork {
 			for (const id of others)
 				cards.push({
 					userId: id,
-					landed: () => (this.owed[id] = Math.max(0, (this.owed[id] ?? 0) - 1))
+					landed: this.#lands(id, 1)
 				});
 		this.#deliver(cards, gap, 0, null);
 	}
@@ -205,7 +216,8 @@ export class CardWork {
 		cards: { userId: string; landed: () => void }[],
 		gap: number,
 		wait: number,
-		source: Pt | null
+		source: Pt | null,
+		beam = true
 	) {
 		const stage = this.#stage;
 		const dealer = this.#dealer;
@@ -218,7 +230,7 @@ export class CardWork {
 			if (!stage.el) return cards.forEach((c) => c.landed());
 			// the deck glows while the beam holds it (FlatPiles), as a fade, not the beam's
 			// per-frame filter: in Pile-Up the beam is at the deck nearly all the time
-			const beam = dealer.grab(from, { halo: 16 });
+			const held = beam ? dealer.grab(from, { halo: 16 }) : null;
 			if (!source) this.holdingDeck += 1;
 			let lookedAt = '';
 			cards.forEach((c, i) => {
@@ -236,14 +248,14 @@ export class CardWork {
 				});
 				play('deal', { volume: 0.6, delayMs: i * gap });
 				// Telly follows the cards round the table, not every single one
-				if (c.userId !== lookedAt) {
+				if (beam && c.userId !== lookedAt) {
 					lookedAt = c.userId;
 					gsap.delayedCall((i * gap) / 1000, () => dealer.look(at[0]));
 				}
 			});
 			gsap.delayedCall((cards.length * gap + dealFlyMs()) / 1000, () => {
 				if (!source) this.holdingDeck = Math.max(0, this.holdingDeck - 1);
-				dealer.release(beam);
+				dealer.release(held);
 				if (!dealer.busy) dealer.rest();
 			});
 		});
@@ -276,22 +288,33 @@ export class CardWork {
 		});
 	}
 
-	/** Hands changing places (a 7): the beam carries the cards across. Yours come in by `arrive`. */
-	swap(a: string, b: string) {
-		const me = this.#me();
-		if (a === me) this.fromHand(b);
-		if (b === me) this.fromHand(a);
-		for (const [from, to] of [
-			[a, b],
-			[b, a]
-		] as const)
-			if (to !== me && this.#stage.el && !quality.low)
-				this.#deliver(
-					[0, 1, 2].map(() => ({ userId: to, landed: () => {} })),
-					90,
-					0,
-					this.handAt(from)
-				);
+	/** Before it paints: a hand about to change owner (a 7, a 0) shows its old count till it moves. */
+	holdHand(userId: string, was: number, now: number) {
+		if (userId === this.#me() || quality.low || !this.#stage.el) return;
+		this.owed[userId] = (this.owed[userId] ?? 0) + now - was;
+	}
+
+	/**
+	 * A whole hand going to another player: their count starts from nothing and
+	 * climbs as the cards land, as yours does (`arrive`). A few cards fly for a big hand.
+	 */
+	handOver(from: string, to: string, count: number, beam: boolean) {
+		if (to === this.#me()) return this.fromHand(from);
+		this.#hands[to] = (this.#hands[to] ?? 0) + 1;
+		if (quality.low || !this.#stage.el || count < 1) return void (this.owed[to] = 0);
+		this.owed[to] = count;
+		const n = Math.min(count, 8);
+		const share = (i: number) => Math.floor((count * (i + 1)) / n) - Math.floor((count * i) / n);
+		this.#deliver(
+			Array.from({ length: n }, (_, i) => ({
+				userId: to,
+				landed: this.#lands(to, share(i))
+			})),
+			n > 3 ? 150 : 110,
+			0,
+			this.handAt(from),
+			beam
+		);
 	}
 
 	/** The discards go back into the deck: the pile dissolves into the beam. */

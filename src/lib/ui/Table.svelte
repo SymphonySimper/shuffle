@@ -358,6 +358,7 @@
 	}
 	const feed = new CommitFeed((events) => {
 		let delay = 0;
+		for (const e of events) chips.expect(e);
 		for (const e of events) {
 			setTimeout(() => handle(e), delay);
 			if (e.t === 'chips' || e.t === 'win') delay += 140;
@@ -433,7 +434,7 @@
 					{/each}
 					{#each others as p (p.userId)}
 						{@const s = stage.slotOf(p.userId)}
-						{#each stackColumns(p.stack) as col, ci (col.d)}
+						{#each stackColumns(chips.stackChips(p)) as col, ci (col.d)}
 							<ChipPile
 								u={s.stack[0] + col.du}
 								v={s.stack[1] + col.dv}
@@ -519,16 +520,12 @@
 					<Carry {dealer} {...c} ondone={() => chips.carried(c.id)} />
 				{/each}
 				{#each others as p (p.userId)}
-					{#if p.stackValue > 0}
+					{@const shown = chips.stackOf(p.userId, p.stackValue)}
+					{#if shown > 0}
 						{@const s = stage.slotOf(p.userId)}
 						{@const [x, y] = project(s.stack[0], s.stack[1] + 20)}
-						<div
-							class="stk"
-							style:left="{x}px"
-							style:top="{y}px"
-							aria-label="{p.name} has {p.stackValue}"
-						>
-							<Num value={p.stackValue} />
+						<div class="stk" style:left="{x}px" style:top="{y}px" aria-label="{p.name} has {shown}">
+							<Num value={shown} />
 						</div>
 					{/if}
 				{/each}
@@ -635,6 +632,7 @@
 			{view}
 			{seat}
 			{me}
+			stack={chips.stackOf(me.userId, me.stackValue)}
 			photo={avatars.get(me.userId) ?? null}
 			onthrow={(d, from) => chips.throwChip(d, from)}
 			{onsheet}
