@@ -120,20 +120,30 @@
 			transform: rotate(-7deg);
 		}
 	}
+	/* 1px tall, stretched to length: its glow is drawn inside its box, as a shadow would stretch too */
 	.rope {
 		position: absolute;
-		left: -4px;
+		left: -18px;
 		top: 0;
-		width: 8px;
+		width: 36px;
 		height: 1px;
 		transform-origin: top;
-		background: linear-gradient(rgba(255, 90, 110, 0.95), rgba(255, 90, 110, 0.4));
-		box-shadow: 0 0 12px 3px rgba(255, 60, 90, 0.45);
+		background: linear-gradient(
+			90deg,
+			transparent,
+			rgba(255, 60, 90, 0.2) 25%,
+			rgba(255, 60, 90, 0.45) 36%,
+			rgba(255, 90, 110, 0.95) 39% 61%,
+			rgba(255, 60, 90, 0.45) 64%,
+			rgba(255, 60, 90, 0.2) 75%,
+			transparent
+		);
+		mask-image: linear-gradient(#000, rgba(0, 0, 0, 0.45));
 	}
 	.rope::before {
 		content: '';
 		position: absolute;
-		inset: 0 2.5px;
+		inset: 0 16.5px;
 		background: #ffd0d6;
 		opacity: 0.85;
 	}
