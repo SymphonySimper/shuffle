@@ -66,13 +66,20 @@ CHECK), votes the game over from the smallest phone and saves screenshots to
    application" client with the redirect URI
    `https://<prod>.convex.site/oauth/google/callback`.
 3. **`.env.prod`** (git-ignored): fill in the template from `.env.example`,
-   then `just deploy-convex`. It pushes the variables to the production
-   deployment and deploys. Rerun it after rotating a secret.
+   then `just convex-env`. It pushes the variables to the production
+   deployment. Rerun it after rotating a secret, before the release that
+   needs a new one.
 4. **Vercel**: import the repository; Vercel detects SvelteKit and pnpm.
-   Before the first build, set `PUBLIC_CONVEX_URL` to the production
-   `.convex.cloud` URL. Add the custom domain. Set the production branch to
+   Before the first build, set `CONVEX_DEPLOY_KEY` to the production deploy
+   key, for the Production environment only. `vercel.json`'s build command
+   runs `convex deploy`, which builds the site with `PUBLIC_CONVEX_URL` set
+   to that deployment, then pushes the backend; if either fails, the build
+   fails and the live site and backend stay as they were. Add the custom
+   domain. Set the production branch to
    `release` (Settings → Environments → Production); `vercel.json` turns off
-   deployments for every other branch, so there are no preview builds. The
+   deployments for every other branch, so there are no preview builds. To go
+   back, use Instant Rollback: Redeploy rebuilds that commit and pushes its
+   backend to Convex too. The
    only public address is the custom domain: keep Deployment Protection on
    "Standard" so the generated `*.vercel.app` URLs need a Vercel login. Never
    set `DEV_LOGIN` on a cloud Convex deployment (it is refused there anyway).
@@ -81,8 +88,9 @@ CHECK), votes the game over from the smallest phone and saves screenshots to
 
 1. No game is running on `prod` (check `games` with status `playing`).
 2. `just ci`, and `just e2e`, `just games` and `just pile` against `just dev-local`.
-3. `just release` from an up-to-date `main`: it runs `just ci`, deploys Convex,
-   then fast-forwards `release`, the only branch Vercel builds.
+3. `just release` from an up-to-date `main`: it runs `just ci`, then
+   fast-forwards `release`, the only branch Vercel builds. Vercel deploys
+   Convex and the site from it; watch the build there.
 4. If old open tabs must not talk to the new backend, bump `CLIENT_BUILD` in
    `src/lib/build.ts` and set `MIN_CLIENT_BUILD` on Convex to match.
 5. On real devices (an older budget Android, an iPhone, and a tablet or

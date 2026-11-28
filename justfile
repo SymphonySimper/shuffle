@@ -75,8 +75,8 @@ pile base="http://localhost:5173":
 # Everything that should pass before a release
 ci: check test-deep build
 
-# Push .env.prod to the Convex production deployment, then deploy the backend
-deploy-convex:
+# Push .env.prod's variables to the Convex production deployment (Vercel deploys the code)
+convex-env:
     #!/usr/bin/env bash
     set -euo pipefail
     [ -f .env.prod ] || { echo "Missing .env.prod; copy the template in .env.example"; exit 1; }
@@ -86,9 +86,8 @@ deploy-convex:
     export CONVEX_DEPLOY_KEY="$key"
     [ -n "$CONVEX_DEPLOY_KEY" ] || { echo "CONVEX_DEPLOY_KEY is empty in .env.prod"; exit 1; }
     grep -vE '^[[:space:]]*(#|$|CONVEX_DEPLOY_KEY=)' .env.prod | pnpm exec convex env set --force
-    pnpm exec convex deploy
 
-# Ship main to production: checks, Convex deploy, fast-forward `release` (Vercel builds only that)
+# Ship main to production: checks, then fast-forward `release`; Vercel deploys Convex and the site from it
 release:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -97,5 +96,4 @@ release:
     git fetch -q origin
     [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "Push main first"; exit 1; }
     just ci
-    just deploy-convex
     git push origin HEAD:release
