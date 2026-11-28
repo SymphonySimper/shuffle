@@ -5,6 +5,7 @@
 	everyone sees; Telly's beam moves every card (cardWork.svelte.ts).
 -->
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { useQuery } from 'convex-svelte';
 	import { onMount, untrack } from 'svelte';
 	import { api } from '#convex/_generated/api.js';
@@ -28,6 +29,7 @@
 		type PileView
 	} from '#lib/rules/client.ts';
 	import { readyLine } from '../format';
+	import BackToEnd from '../table/BackToEnd.svelte';
 	import BeamLayer from '../table/BeamLayer.svelte';
 	import { Dealer, TV_PIVOT } from '../table/dealer.svelte';
 	import EmoteBubble from '../table/EmoteBubble.svelte';
@@ -42,12 +44,15 @@
 	import { zoomCards } from './faceArt.svelte';
 	import HeldFan from '../table/HeldFan.svelte';
 	import Labels, { Sayings } from '../table/Labels.svelte';
+	import { Reveal } from '../table/reveal.svelte';
+	import RoundEnd, { type RoundEndAction } from '../table/RoundEnd.svelte';
 	import SeatTile from '../table/SeatTile.svelte';
 	import { flat, Stage } from '../table/stage.svelte';
 	import Tv from '../table/Tv.svelte';
 	import { HAND_CARD_W, RING } from './geometry';
 	import FlatPiles from './FlatPiles.svelte';
 	import Hand from './Hand.svelte';
+	import { pileLineup } from './lineup';
 	import PileDock from './PileDock.svelte';
 	import Piles from './Piles.svelte';
 	import Thrown from './Thrown.svelte';
@@ -169,11 +174,11 @@
 		!!me && !!result && (skippers.has(me.userId) || skippedRound === result.roundNo)
 	);
 	const voters = $derived(view.players.filter((p) => p.seat !== null && p.status === 'active'));
+	const isReady = (userId: string) => skippers.has(userId) || (userId === me?.userId && iSkipped);
 	const readyStatus = $derived(
 		result
 			? readyLine(
-					voters.filter((p) => skippers.has(p.userId) || (p.userId === me?.userId && iSkipped))
-						.length,
+					voters.filter((p) => isReady(p.userId)).length,
 					voters.length,
 					result.dealAt ?? null,
 					clock.now
@@ -185,6 +190,45 @@
 		skippedRound = result.roundNo;
 		sound('tap', { volume: 0.5 });
 		void send({ kind: 'skip' });
+	}
+
+	// the round-end screen, as in every game: the table plays the round out, the
+	// lights go on the winner, then Telly pulls the screen up out of his own
+	const reveal = new Reveal(() => ({
+		ended: result?.roundNo ?? null,
+		playing: view.phase === 'playing' ? view.roundNo : null
+	}));
+	$effect(() => {
+		if (reveal.presenting >= 0) untrack(() => dealer.present());
+	});
+	const spotlit = $derived(
+		result?.winner &&
+			reveal.spot === result.roundNo &&
+			reveal.presenting !== result.roundNo &&
+			stage.has(result.winner)
+			? result.winner
+			: null
+	);
+	const lineup = $derived(pileLineup(view, me?.userId ?? null, avatars));
+	/** SEE TABLE: the round you put the screen away on */
+	let hiddenRound = $state(-1);
+	const endShown = $derived(
+		!!result &&
+			lineup.length > 0 &&
+			reveal.shown === result.roundNo &&
+			hiddenRound !== result.roundNo
+	);
+	const endAction: RoundEndAction = $derived(
+		me?.status === 'active' ? (iSkipped ? 'ready' : 'next') : 'hide'
+	);
+	function endGo() {
+		if (!result) return;
+		if (endAction === 'hide') hiddenRound = result.roundNo;
+		else if (!iSkipped) nextRound();
+	}
+	async function leave() {
+		await call(api.rooms.leaveRoom, { roomId });
+		goto('/');
 	}
 
 	// Telly: a pile-up's total on his screen, or the seconds to the next round
@@ -227,12 +271,6 @@
 	let flips = $state<{ cards: number[]; color: Color } | null>(null);
 	let flipTimer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => () => clearTimeout(flipTimer));
-
-	/** the round's winner, in the light for a moment */
-	let spotlit = $state<string | null>(null);
-	let spotTimer: ReturnType<typeof setTimeout> | undefined;
-	$effect(() => () => clearTimeout(spotTimer));
-	const SPOT_MS = 3500;
 
 	async function confetti(power: number) {
 		if (quality.low) return;
@@ -325,11 +363,6 @@
 				break;
 			case 'roundEnd':
 				dealer.show('happy', 2);
-				if (e.winner && stage.has(e.winner)) {
-					clearTimeout(spotTimer);
-					spotlit = e.winner;
-					spotTimer = setTimeout(() => (spotlit = null), SPOT_MS);
-				}
 				if (e.winner) say(stage.labelAt(e.winner), 'WINS THE ROUND');
 				if (e.winner === me?.userId) {
 					sound('win', { volume: 0.8, delayMs: 200 });
@@ -513,6 +546,9 @@
 				<Labels {sayings} />
 			</div>
 		</div>
+		{#if result && lineup.length && hiddenRound === result.roundNo}
+			<BackToEnd onclick={() => (hiddenRound = -1)} />
+		{/if}
 	</div>
 
 	{#if me}
@@ -525,7 +561,7 @@
 			legal={legal && !landing && colorFor === null && swapWith === null ? legal : null}
 			colors={!landing && (!!legal?.pick || colorFor !== null)}
 			swapping={swapWith !== null}
-			between={result && me.status === 'active' ? (iSkipped ? 'ready' : 'next') : null}
+			between={result && me.status === 'active' && !endShown ? (iSkipped ? 'ready' : 'next') : null}
 			status={readyStatus}
 			away={me.status === 'sitting_out'}
 			out={playing && me.inRound && me.out}
@@ -553,6 +589,32 @@
 		: []}
 	r={Math.max(56, 70 * stage.scale)}
 />
+
+{#if endShown && result}
+	<RoundEnd
+		no={result.roundNo}
+		title="ROUND OVER"
+		label="Round over"
+		next="NEXT ROUND"
+		rows={lineup}
+		voters={voters.map((p) => ({
+			userId: p.userId,
+			name: p.userId === me?.userId ? 'You' : p.name,
+			photo: avatars.get(p.userId) ?? null,
+			done: isReady(p.userId)
+		}))}
+		action={endAction}
+		dealAt={result.dealAt ?? null}
+		from={stage.toScreen(TV_PIVOT)}
+		bubbles={new Map(
+			bubbles.map((b) => [b.userId, { id: String(b.id), char: EMOJI[b.emote] ?? '' }])
+		)}
+		onaction={endGo}
+		onleave={leave}
+		seated={!!me}
+		onemote={me ? emote : null}
+	/>
+{/if}
 
 <Flights {flights} />
 

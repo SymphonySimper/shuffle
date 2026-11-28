@@ -29,9 +29,8 @@
 		type PublicView,
 		type SeatView
 	} from '#lib/rules/client.ts';
-	import Icon from './kit/Icon.svelte';
 	import Num from './kit/Num.svelte';
-	import { fadeIn } from './motion';
+	import BackToEnd from './table/BackToEnd.svelte';
 	import Bait from './table/Bait.svelte';
 	import BeamLayer from './table/BeamLayer.svelte';
 	import Board from './table/Board.svelte';
@@ -162,7 +161,11 @@
 		goto('/');
 	}
 	const reveal = new Reveal(
-		() => view,
+		() => ({
+			ended: result?.handNo ?? null,
+			playing: view.phase !== 'between' ? view.handNo : null,
+			offer: !!offer
+		}),
 		() => chips.busyUntil
 	);
 	const offerMade = $derived(!!offer || (!!result && reveal.offered === result.handNo));
@@ -631,16 +634,7 @@
 				<Labels {sayings} />
 			</div>
 		</div>
-		{#if waiting}
-			<button
-				class="btn-ghost results"
-				aria-label="Back to the showdown"
-				onclick={() => (hiddenHand = -1)}
-				in:fadeIn
-			>
-				<Icon name="trophy" size={28} stroke={2.2} />
-			</button>
-		{/if}
+		{#if waiting}<BackToEnd onclick={() => (hiddenHand = -1)} />{/if}
 	</div>
 
 	{#if me}
@@ -739,14 +733,6 @@
 		pointer-events: auto;
 	}
 	/* back to the showdown, in the empty top corner while you wait at the table */
-	.results {
-		position: absolute;
-		z-index: 5;
-		top: 10px;
-		right: 12px;
-		width: 64px;
-		padding: 0;
-	}
 	.stk {
 		position: absolute;
 		transform: translate(-50%, 0);

@@ -1,10 +1,10 @@
-// The end of a hand you watched: the table plays it out first (Telly deals
-// the last board cards, the hands turn up, the pot goes to the winner), a
-// moment to take it in, then Telly pulls the showdown screen up out of his own.
+// The end of a hand or round you watched, the same in every game: the table
+// plays it out first (poker's last board cards, the hands turning up, the pot
+// going to the winner), the lights on the winner, a moment to take it in, then
+// Telly pulls the round-end screen up out of his own.
 import { quality } from '#lib/client/quality.svelte.ts';
-import type { PublicView } from '#lib/rules/client.ts';
 
-/** the beam carrying the pot to the winner */
+/** the winner's moment: poker's beam carries the pot over it */
 const CARRY_MS = 1300;
 /** a moment to see who won at the table */
 const LOOK_MS = 2600;
@@ -14,6 +14,15 @@ const LOOK_LOW_MS = 3000;
 const PRESENT_MS = 1000;
 /** for the deal and chip events of the last commit to queue their moves */
 const SETTLE_MS = 300;
+
+/** Where the game is: the hand or round that just ended, the one in play, and Telly's loan offer. */
+export interface RevealAt {
+	/** null while one is in play */
+	ended: number | null;
+	/** null between hands */
+	playing: number | null;
+	offer?: boolean;
+}
 
 export class Reveal {
 	/** the hand whose winners the lights are on: from the pot leaving till the showdown */
@@ -25,15 +34,16 @@ export class Reveal {
 	/** the hand Telly made his loan offer after: the deal is next, the showdown doesn't come back */
 	offered = $state(-1);
 
-	/** `busyUntil`: when the beam is done with the board and the bets */
-	constructor(view: () => PublicView, busyUntil: () => number) {
+	/** `busyUntil`: when the table is done playing the hand out (poker's beam) */
+	constructor(at: () => RevealAt, busyUntil: () => number = () => 0) {
 		let liveHand = -1;
 		$effect(() => {
-			if (view().phase !== 'between') liveHand = view().handNo;
+			const playing = at().playing;
+			if (playing !== null) liveHand = playing;
 		});
-		const ended = $derived(view().phase === 'between' ? (view().lastHand?.handNo ?? null) : null);
+		const ended = $derived(at().ended);
 		$effect(() => {
-			if (ended !== null && view().offer) this.offered = ended;
+			if (ended !== null && at().offer) this.offered = ended;
 		});
 		$effect(() => {
 			const h = ended;

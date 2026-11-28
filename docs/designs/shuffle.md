@@ -280,7 +280,10 @@ deck as an input; tests pass fixed decks.
     Telly count down; then it is dealt anyway. Every game deals this way
     (`rules/nextDeal.ts`: `DEAL_CLOCK_MS`, stored as the last hand's or
     round's `dealAt`).
-*   **Showdown screen**: every hand ends on it, a fold-out too. First the
+*   **Showdown screen**: poker's round-end screen (`table/RoundEnd`, which
+    every game shares with its timing, `table/reveal`: the frame, rows, ready
+    faces and bar are the same; each game fills in what's on top and on each
+    row's right). Every hand ends on it, a fold-out too. First the
     table plays the hand out (Telly deals the last board cards, the hands turn
     up, the pot goes to the winner, he takes any loan repayment), a moment to
     take it in, then Telly shows a trophy, leans in and the showdown grows
@@ -309,7 +312,10 @@ A shedding game with harsh stacking. Its rules are a pure reducer in
 `rules/games.ts` (create, deal, act, views, seats, skip votes, end), so rooms,
 seats, votes and the next-deal scheduling are shared. A game is a run of rounds,
 dealt like poker's hands (see Next hand): once everyone taps NEXT ROUND, or 60
-seconds after half the table has.
+seconds after half the table has. A round ends the way a hand does: the lights
+on the winner, then Telly pulls up the same round-end screen (ROUND OVER: the
+winner with their rounds won, then everyone by cards left, then whoever was
+knocked out), with the same ready faces, NEXT ROUND, SEE TABLE and trophy.
 
 *   **Deck**: 160 cards. Four colours, each with its own shape on the card so
     colour is never the only cue (red circle, gold triangle, green square, blue
