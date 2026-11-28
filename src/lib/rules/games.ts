@@ -3,7 +3,7 @@
 // own state, intents, events and views; this module only routes to them.
 import { deriveDeck, shuffleWith } from './deck';
 import * as holdem from './holdem/engine';
-import { NEXT_HAND_DELAY_MS, validateSettings } from './holdem/settings';
+import { validateSettings } from './holdem/settings';
 import type { GameEvent, HoldemState, Intent, Settings } from './holdem/types';
 import { publicView, seatView } from './holdem/views';
 import { allCards } from './pileup/cards';
@@ -51,7 +51,12 @@ export interface Rules {
 	between(s: AnyState): boolean;
 	/** these events end a hand or round: the next one is scheduled */
 	handOver(events: AnyEvent[]): boolean;
-	nextDelay(s: AnyState): number;
+	/** how long after a hand ends the next is dealt; null: when the players say (`dealDue`) */
+	nextDelay(s: AnyState): number | null;
+	/** when the next deal is due between hands (0: now), or null while it waits for players */
+	dealDue(s: AnyState): number | null;
+	/** any change between hands may start the deal clock: every write goes through this */
+	settle(s: AnyState, now: number): AnyState;
 	/** anything due before the next deal (poker's loan offer), and how long it waits */
 	beforeNext(
 		s: AnyState,
@@ -85,7 +90,9 @@ const holdemRules: Rules = {
 	handNo: (s) => (s as HoldemState).handNo,
 	between: (s) => s.phase === 'between',
 	handOver: (events) => events.some((e) => e.t === 'handEnd'),
-	nextDelay: () => NEXT_HAND_DELAY_MS,
+	nextDelay: () => null,
+	dealDue: (s) => holdem.dealDue(s as HoldemState),
+	settle: (s, now) => holdem.startDealClock(s as HoldemState, now),
 	beforeNext: (s, now) => holdem.beforeHand(s as HoldemState, now),
 	everyoneSkipped: (s) => holdem.everyoneSkipped(s as HoldemState),
 	pendingOffer: (s) => holdem.pendingOffer(s as HoldemState)
@@ -117,6 +124,8 @@ const pileRules: Rules = {
 	between: (s) => s.phase === 'between',
 	handOver: (events) => events.some((e) => e.t === 'roundEnd'),
 	nextDelay: () => NEXT_ROUND_DELAY_MS,
+	dealDue: () => 0,
+	settle: (s) => s,
 	beforeNext: (s) => ({ value: s, events: [], wait: null }),
 	everyoneSkipped: (s) => pile.everyoneSkipped(s as PileState),
 	pendingOffer: () => []

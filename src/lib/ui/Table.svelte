@@ -21,7 +21,7 @@
 	import {
 		DEALER_NAME,
 		effectTier,
-		NEXT_HAND_DELAY_MS,
+		DEAL_CLOCK_MS,
 		SKIP_WAIT_MS,
 		type Card,
 		type GameEvent,
@@ -176,17 +176,16 @@
 	$effect(() => {
 		if (reveal.presenting >= 0) untrack(() => (chips.settle(), dealer.present()));
 	});
-	/** Back at the table after SEE TABLE: Telly counts down to the deal, ready seats get a tick. */
+	/** Back at the table after SEE TABLE: ready seats get a tick; Telly counts down once the clock runs. */
 	const waiting = $derived(
 		!!result && lineup.length > 0 && hiddenHand === result.handNo && !offerMade
 	);
 	$effect(() => {
-		if (!waiting || !result) return;
-		const total = NEXT_HAND_DELAY_MS - 400;
-		const end = reveal.endedAt + total;
+		const end = waiting ? result?.dealAt : undefined;
+		if (!end) return;
 		const tick = () => {
 			const left = end - Date.now();
-			dealer.count = left > 0 ? countdown(Math.ceil(left / 1000), left / total) : null;
+			dealer.count = left > 0 ? countdown(Math.ceil(left / 1000), left / DEAL_CLOCK_MS) : null;
 		};
 		tick();
 		const t = setInterval(tick, 200);
@@ -686,7 +685,7 @@
 			done: skippers.has(p.userId) || (p.userId === me?.userId && iSkipped)
 		}))}
 		action={showdownAction}
-		dealAt={reveal.endedAt + NEXT_HAND_DELAY_MS - 400}
+		dealAt={result.dealAt ?? null}
 		from={stage.toScreen(TV_PIVOT)}
 		bubbles={new Map(
 			bubbles.map((b) => [b.userId, { id: String(b.id), char: EMOJI[b.emote] ?? '' }])

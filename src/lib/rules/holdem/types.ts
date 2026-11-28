@@ -44,7 +44,10 @@ export interface HandResult {
 	winners: { userId: string; amount: number; category: Category | null; cards: Card[] }[];
 	revealed: { userId: string; cards: Card[]; category: Category; best: Card[] }[];
 	pocketed: number;
+	/** who tapped NEXT HAND (or borrowed) */
 	skipped?: string[];
+	/** when the next hand is dealt anyway: set once half the table is ready (ms) */
+	dealAt?: number;
 }
 
 export interface HoldemState {

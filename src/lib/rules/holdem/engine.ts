@@ -14,6 +14,7 @@ import {
 import { bestHand, compareScores, type HandValue } from '../evaluator';
 import {
 	INTEREST_PERCENT,
+	DEAL_CLOCK_MS,
 	LOAN_OFFER_MS,
 	loanCap,
 	MAX_SEATS,
@@ -737,6 +738,22 @@ export function everyoneSkipped(s: HoldemState): boolean {
 	return (
 		s.phase === 'between' && active.length > 0 && active.every((p) => skipped.includes(p.userId))
 	);
+}
+
+/** Between hands: once half the active players are ready, the clock starts on the rest. */
+export function startDealClock(s: HoldemState, now: number): HoldemState {
+	if (s.phase !== 'between' || !s.lastHand || s.lastHand.dealAt !== undefined) return s;
+	const active = s.players.filter((p) => p.status === 'active');
+	const ready = active.filter((p) => s.lastHand!.skipped?.includes(p.userId)).length;
+	if (!active.length || ready * 2 < active.length) return s;
+	return { ...s, lastHand: { ...s.lastHand, dealAt: now + DEAL_CLOCK_MS } };
+}
+
+/** When the next hand is due (0: now), or null while the table waits for players. */
+export function dealDue(s: HoldemState): number | null {
+	if (s.phase !== 'between') return null;
+	if (!s.lastHand || everyoneSkipped(s) || s.offer?.handNo === s.handNo) return 0;
+	return s.lastHand.dealAt ?? null;
 }
 
 /** Broke, seated and still able to borrow: Telly makes this player an offer. */

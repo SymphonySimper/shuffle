@@ -48,6 +48,7 @@ export async function writeGame(
 	gameAction = true
 ) {
 	const rules = rulesOf(state);
+	state = rules.settle(state, now);
 	const commitNo = game.commitNo + 1;
 	await ctx.db.patch(game._id, {
 		state,
@@ -99,8 +100,16 @@ export async function writeGame(
 		}
 	}
 
-	if (rules.handOver(events) && rules.between(state))
-		await ctx.scheduler.runAfter(rules.nextDelay(state), internal.games.nextHand, {
+	const delay = rules.nextDelay(state);
+	if (delay !== null && rules.handOver(events) && rules.between(state))
+		await ctx.scheduler.runAfter(delay, internal.games.nextHand, {
+			gameId: game._id,
+			handNo: rules.handNo(state)
+		});
+	// the deal clock started, or everyone is ready: deal when it is due
+	const due = rules.dealDue(state);
+	if (due !== null && due !== rules.dealDue(game.state as AnyState))
+		await ctx.scheduler.runAfter(Math.max(700, due - now), internal.games.nextHand, {
 			gameId: game._id,
 			handNo: rules.handNo(state)
 		});
@@ -149,6 +158,8 @@ export async function tryNextHand(ctx: MutationCtx, gameId: Id<'games'>, now: nu
 	const state = game.state as AnyState;
 	const rules = rulesOf(state);
 	if (!rules.between(state)) return;
+	const due = rules.dealDue(state);
+	if (due === null || due > now) return;
 	const room = (await ctx.db.get(game.roomId))!;
 	if (room.vote?.status === 'open' && room.vote.type === 'end') return;
 	const before = rules.beforeNext(state, now);

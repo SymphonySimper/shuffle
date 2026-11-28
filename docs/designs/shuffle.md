@@ -274,10 +274,11 @@ deck as an input; tests pass fixed decks.
     amount: any chip can be tapped whatever your stack holds, the bet sends
     just the amount, and the chip bank picks the chips and makes change.
 *   **Next hand** is dealt once every active player has tapped NEXT HAND
-    (if at least 2 active players have chips or can borrow). A table where
-    someone has gone quiet moves on by itself 40 seconds after the hand ended
-    (`NEXT_HAND_DELAY_MS`), about 30 of them on the showdown screen, which
-    counts them down.
+    (if at least 2 active players have chips or can borrow; borrowing counts
+    as a tap). Until half of them have, it waits for as long as it takes
+    (the idle end still applies). Once half have, the rest get 60 seconds
+    (`DEAL_CLOCK_MS`, stored as the hand's `dealAt`), which the showdown
+    screen and Telly count down; then it is dealt anyway.
 *   **Showdown screen**: every hand ends on it, a fold-out too. First the
     table plays the hand out (Telly deals the last board cards, the hands turn
     up, the pot goes to the winner, he takes any loan repayment), a moment to

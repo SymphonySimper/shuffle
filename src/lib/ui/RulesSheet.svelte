@@ -131,6 +131,7 @@
 					<ul>
 						<li>Kick, skip (60 s wait), end, lock</li>
 						<li>Passes at over half yes, or more yes than no at 60 s</li>
+						<li>Next hand: once half tap it, the rest get 60 s</li>
 						<li>The next hand waits while an end vote is open</li>
 						<li>Ends itself after {IDLE_END_MS / 3_600_000} h idle</li>
 					</ul>

@@ -98,13 +98,21 @@ const act_ = userMutation(
 			value,
 			intent.kind === 'skip' || intent.kind === 'borrow'
 		);
-		const handEndedAt = value.turnStartedAt;
-		const nextHandDue = rules.handNo(value) > 0 ? handEndedAt + rules.nextDelay(value) : now;
-		if (rules.between(value) && (intent.kind === 'borrow' || intent.kind === 'return'))
-			await ctx.scheduler.runAfter(Math.max(1_500, nextHandDue - now), internal.games.nextHand, {
-				gameId: game._id,
-				handNo: rules.handNo(value)
-			});
+		// back in, or funded again: a table that couldn't deal may deal now
+		if (rules.between(value) && (intent.kind === 'borrow' || intent.kind === 'return')) {
+			const delay = rules.nextDelay(value);
+			const due =
+				delay === null
+					? rules.dealDue(value)
+					: rules.handNo(value) > 0
+						? value.turnStartedAt + delay
+						: now;
+			if (due !== null)
+				await ctx.scheduler.runAfter(Math.max(1_500, due - now), internal.games.nextHand, {
+					gameId: game._id,
+					handNo: rules.handNo(value)
+				});
+		}
 		return null;
 	}
 );

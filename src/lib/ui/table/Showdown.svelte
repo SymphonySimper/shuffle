@@ -4,7 +4,7 @@
 	row is cream. A hand that won uncontested stays face down; its player sees
 	theirs and may tap to show it. The bottom bar leaves the table, moves on (a
 	skip vote, SEE TABLE when you can't vote) and sends reactions. The next hand
-	waits for everyone's NEXT HAND (or NEXT_HAND_DELAY_MS). A bust player votes
+	waits for everyone's NEXT HAND; once half are ready the rest get DEAL_CLOCK_MS. A bust player votes
 	too: Telly offers the loan before the next hand.
 -->
 <script lang="ts" module>
@@ -32,6 +32,7 @@
 
 <script lang="ts">
 	import { ticking } from '#lib/client/clock.svelte.ts';
+	import { DEAL_CLOCK_MS } from '#lib/rules/client.ts';
 	import { quality } from '#lib/client/quality.svelte.ts';
 	import Crown from '../kit/Crown.svelte';
 	import Icon from '../kit/Icon.svelte';
@@ -65,8 +66,8 @@
 		rows: ShowdownRow[];
 		voters: ShowdownVoter[];
 		action: ShowdownAction;
-		/** when the next hand is dealt even if not everyone is ready (ms) */
-		dealAt: number;
+		/** when the next hand is dealt even if not everyone is ready (ms): once half are */
+		dealAt: number | null;
 		/** where it grows from: Telly's screen (client px) */
 		from?: [number, number] | null;
 		bubbles: Map<string, { id: string; char: string }>;
@@ -84,9 +85,16 @@
 	const ready = $derived(voters.filter((v) => v.done).length);
 	const clock = ticking(1000);
 	/** the seconds before the deal goes ahead anyway */
-	const soon = $derived(Math.ceil((dealAt - clock.now) / 1000));
+	const soon = $derived(dealAt ? Math.ceil((dealAt - clock.now) / 1000) : 0);
+	/** how many more NEXT HANDs start the clock */
+	const toClock = $derived(Math.ceil(voters.length / 2) - ready);
 	const status = $derived(
-		`${ready} of ${voters.length} ready` + (soon > 0 ? ` · dealing in ${soon}` : '')
+		`${ready} of ${voters.length} ready` +
+			(soon > 0
+				? ` · dealing in ${soon}`
+				: !dealAt && toClock > 0
+					? ` · ${toClock} more starts a ${DEAL_CLOCK_MS / 1000} s clock`
+					: '')
 	);
 	let boardBox = $state(0);
 	const boardW = $derived(

@@ -25,6 +25,7 @@
 		beforeHand,
 		createGame,
 		legalActions,
+		startDealClock,
 		startHand
 	} from '#lib/rules/holdem/engine.ts';
 	import { DEFAULT_SETTINGS } from '#lib/rules/holdem/settings.ts';
@@ -114,7 +115,7 @@
 	function commit(next: HoldemState, events: GameEvent[]) {
 		const mine = events.filter((e) => !e.only || e.only === meId);
 		commits = [...commits, { no: ++commitNo, at: Date.now(), events: mine }].slice(-20);
-		game = next;
+		game = startDealClock(next, Date.now());
 	}
 
 	const allInArg = q.get('allin');

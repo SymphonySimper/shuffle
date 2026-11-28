@@ -13,11 +13,10 @@ export const DEALER_NAME = 'Telly';
 export const MAX_SEATS = 8;
 export const MIN_PLAYERS = 2;
 /**
- * The most the next hand waits after one ends: the showdown screen is up until
- * everyone taps NEXT HAND, so this only moves on a table where someone has gone quiet.
- * The table plays the hand out first, which leaves about 30 s on the showdown screen.
+ * The next hand waits for everyone's NEXT HAND, for as long as it takes. Once
+ * half the table is ready, the rest get this long before it is dealt anyway.
  */
-export const NEXT_HAND_DELAY_MS = 40_000;
+export const DEAL_CLOCK_MS = 60_000;
 export const IDLE_END_MS = 2 * 60 * 60 * 1000;
 export const INTEREST_PERCENT = 2;
 /** How long the next deal waits for a broke player to answer Telly's loan offer. */

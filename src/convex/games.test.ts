@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import schema from './schema';
-import { DEFAULT_SETTINGS, LOAN_OFFER_MS, NEXT_HAND_DELAY_MS } from '../lib/rules/holdem/settings';
+import { DEFAULT_SETTINGS, DEAL_CLOCK_MS, LOAN_OFFER_MS } from '../lib/rules/holdem/settings';
 import { LOBBY_TTL_MS } from './maintenance';
 
 const modules = import.meta.glob(['./**/*.*s', '!./**/*.test.*s']);
@@ -397,12 +397,55 @@ describe('votes and game end', () => {
 				intent: { kind: 'fold' },
 				...build
 			});
+		for (const u of users)
+			await t.mutation(internal.games.actAsUser, {
+				asUser: u,
+				roomId,
+				intent: { kind: 'skip' },
+				...build
+			});
 		vi.advanceTimersByTime(20_000);
 		await t.finishInProgressScheduledFunctions();
-		expect((await view()).handNo).toBe(1);
+		expect((await view()).handNo, 'everyone is ready, but the vote is open').toBe(1);
 		vi.advanceTimersByTime(45_000);
 		await t.finishInProgressScheduledFunctions();
 		expect((await view()).handNo).toBe(2);
+	});
+
+	it('the next hand waits for NEXT HAND; half the table ready starts the clock', async () => {
+		const { t, users, roomId } = await startGame(4);
+		const view = async () =>
+			(await t.query(internal.games.tableViewAsUser, { asUser: users[0]!, roomId }))!.view;
+		const skip = (u: Id<'users'>) =>
+			t.mutation(internal.games.actAsUser, {
+				asUser: u,
+				roomId,
+				intent: { kind: 'skip' },
+				...build
+			});
+		for (let v = await view(); v.phase !== 'between'; v = await view())
+			await t.mutation(internal.games.actAsUser, {
+				asUser: v.toAct as Id<'users'>,
+				roomId,
+				turnNo: v.turnNo,
+				intent: { kind: 'fold' },
+				...build
+			});
+		const wait = async (ms: number) => {
+			vi.advanceTimersByTime(ms);
+			await t.finishInProgressScheduledFunctions();
+		};
+		await wait(10 * 60_000);
+		expect((await view()).handNo, 'nobody ready: it waits').toBe(1);
+		await skip(users[0]!);
+		await wait(10 * 60_000);
+		expect((await view()).lastHand.dealAt, 'one of four: no clock yet').toBeUndefined();
+		await skip(users[1]!);
+		expect((await view()).lastHand.dealAt).toBe(Date.now() + DEAL_CLOCK_MS);
+		await wait(DEAL_CLOCK_MS - 1_000);
+		expect((await view()).handNo, 'the clock is still running').toBe(1);
+		await wait(1_500);
+		expect((await view()).handNo, 'the clock ran out: deal').toBe(2);
 	});
 
 	it('borrowing during the showdown does not cut it short, and counts as a skip', async () => {
@@ -502,7 +545,14 @@ describe('votes and game end', () => {
 		const broke = (await view()).players.find((p: Seat) => p.stackValue === 0);
 		expect(broke, 'the fixed seed busts someone').toBeTruthy();
 		if (!broke) return;
-		vi.advanceTimersByTime(NEXT_HAND_DELAY_MS + 500);
+		const other = (await view()).players.find((p: Seat) => p.userId !== broke.userId)!;
+		await t.mutation(internal.games.actAsUser, {
+			asUser: other.userId as Id<'users'>,
+			roomId,
+			intent: { kind: 'skip' },
+			...build
+		});
+		vi.advanceTimersByTime(DEAL_CLOCK_MS + 500);
 		await t.finishInProgressScheduledFunctions();
 		expect((await view()).offer?.userIds).toEqual([broke.userId]);
 		vi.advanceTimersByTime(LOAN_OFFER_MS + 500);

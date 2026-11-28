@@ -16,8 +16,6 @@ const PRESENT_MS = 1000;
 const SETTLE_MS = 300;
 
 export class Reveal {
-	/** when the last hand ended, as this screen saw it */
-	endedAt = $state(0);
 	/** the hand whose winners the lights are on: from the pot leaving till the showdown */
 	spot = $state(-1);
 	/** the hand whose showdown Telly is pulling up */
@@ -40,7 +38,6 @@ export class Reveal {
 		$effect(() => {
 			const h = ended;
 			if (h === null || h === this.shown) return;
-			this.endedAt = Date.now();
 			// came in on it (a reload, joining late): nothing left to play out
 			if (h !== liveHand) return void (this.shown = h);
 			let spot: ReturnType<typeof setTimeout> | undefined;
