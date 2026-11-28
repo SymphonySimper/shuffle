@@ -24,6 +24,8 @@ export class Reveal {
 	presenting = $state(-1);
 	/** the hand whose showdown screen may show */
 	shown = $state(-1);
+	/** the hand Telly made his loan offer after: the deal is next, the showdown doesn't come back */
+	offered = $state(-1);
 
 	/** `busyUntil`: when the beam is done with the board and the bets */
 	constructor(view: () => PublicView, busyUntil: () => number) {
@@ -32,6 +34,9 @@ export class Reveal {
 			if (view().phase !== 'between') liveHand = view().handNo;
 		});
 		const ended = $derived(view().phase === 'between' ? (view().lastHand?.handNo ?? null) : null);
+		$effect(() => {
+			if (ended !== null && view().offer) this.offered = ended;
+		});
 		$effect(() => {
 			const h = ended;
 			if (h === null || h === this.shown) return;

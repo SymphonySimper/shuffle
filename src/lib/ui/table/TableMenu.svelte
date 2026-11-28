@@ -3,6 +3,7 @@
 	import { api } from '#convex/_generated/api.js';
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import { call } from '#lib/client/call.svelte.ts';
+	import { ticking } from '#lib/client/clock.svelte.ts';
 	import { toast } from '#lib/client/toast.svelte.ts';
 	import { SKIP_WAIT_MS } from '#lib/rules/client.ts';
 	import LeaveSheet, { type LeaveFrom } from '../kit/LeaveSheet.svelte';
@@ -88,8 +89,19 @@
 			voting = 'kick';
 		}
 	});
+	const clock = ticking(1000);
 	const skippable = (userId: string) =>
-		view?.toAct === userId && Date.now() - (view?.turnStartedAt ?? 0) >= SKIP_WAIT_MS;
+		view?.toAct === userId && clock.now - (view?.turnStartedAt ?? 0) >= SKIP_WAIT_MS;
+	/** why nobody can be picked to skip yet, or who can */
+	const skipHint = $derived.by(() => {
+		const on = others.find((p) => p.userId === view?.toAct);
+		if (view?.toAct === meId) return "It's your turn, so there's nobody to skip.";
+		if (!on) return "Skip is for whoever's turn it is. Nobody's on the clock right now.";
+		const left = Math.ceil((SKIP_WAIT_MS - (clock.now - view!.turnStartedAt)) / 1000);
+		return left > 0
+			? `${on.name} gets a minute to play first. You can vote to skip them in ${left} s.`
+			: `${on.name} has had a minute. Tap them to vote to skip their turn.`;
+	});
 
 	async function vote(
 		type: 'kick' | 'skip' | 'end' | 'lock' | 'unlock',
@@ -210,6 +222,7 @@
 						</button>
 					{/each}
 				</div>
+				{#if voting === 'skip'}<p class="why">{skipHint}</p>{/if}
 			{/if}
 		{/if}
 	</MenuSheet>
@@ -257,5 +270,10 @@
 	}
 	.person.pick {
 		--avatar-shadow: 0 0 0 3px #ffcf4a;
+	}
+	.why {
+		margin: 2px 2px 0;
+		font: 700 13px/1.35 var(--font-body);
+		color: rgba(255, 246, 230, 0.78);
 	}
 </style>

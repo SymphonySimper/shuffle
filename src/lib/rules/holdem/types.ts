@@ -88,7 +88,13 @@ export type Intent =
 	| { kind: 'skip' };
 
 export type GameEvent = { only?: string } & (
-	| { t: 'hand'; handNo: number; button: number; dealt: string[] }
+	| {
+			t: 'hand';
+			handNo: number;
+			button: number;
+			/** in deal order, from the button's left */
+			dealt: string[];
+	  }
 	| { t: 'hole'; cards: Card[] }
 	| { t: 'chips'; from: string; to: string; chips: Chips; reason: ChipReason }
 	| {

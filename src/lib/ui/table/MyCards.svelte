@@ -1,7 +1,8 @@
 <!--
 	Your two cards, in your hand at the bottom of the table. Hold them to peek
 	(they flip up toward you; the page darkens round them, see `peeking`), flick
-	them up to fold. Until you have flicked once, a hint says so on your turn.
+	them up to fold: they spring back while `ask` checks you mean it. Until you
+	have flicked once, a hint says so on your turn.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -25,6 +26,7 @@
 		lit,
 		scale,
 		toScreen,
+		ask,
 		onfold,
 		peeking = $bindable(false),
 		peekAt = $bindable([0, 0])
@@ -47,6 +49,8 @@
 		lit: (c: Card) => 'win' | 'lose' | null;
 		scale: number;
 		toScreen: (p: Pt) => Pt;
+		/** after a flick: do you really fold? */
+		ask: () => Promise<boolean>;
 		/** Fold. Rejects if the fold doesn't go through, and the cards come back. */
 		onfold: () => Promise<unknown>;
 		/** you're holding them up to look: the page darkens round `peekAt` (screen px) */
@@ -88,7 +92,7 @@
 		dragging = true;
 		flingAt = [0, dy / scale];
 	}
-	function up(e: PointerEvent) {
+	async function up(e: PointerEvent) {
 		if (!fling) return;
 		clearTimeout(fling.peek);
 		const dy = e.clientY - fling.y0;
@@ -97,12 +101,11 @@
 		peeking = false;
 		dragging = false;
 		const flick = dy < -70 * scale || (dy < -24 && speed < -0.45);
-		if (!flick || !canFold) {
-			flingAt = [0, 0];
-			return;
-		}
+		flingAt = [0, 0];
+		if (!flick || !canFold) return;
 		knowsFlick = true;
 		writeStored(FLICK_KEY, '1');
+		if (!(await ask()) || !canFold) return;
 		const [fx, fy] = project(...MY_CARDS);
 		flingAt = [fx - x, fy - (y - 50) + rise];
 		flung = true;

@@ -247,7 +247,7 @@ deck as an input; tests pass fixed decks.
 *   **Button** moves one active seat clockwise each hand.
 *   **First to act**: ante only, the first active player left of the button on
     every street. With blinds, preflop starts left of the big blind.
-*   **Start at the flop** (room setting, off by default): no preflop betting.
+*   **Start at the flop** (room setting, on by default): no preflop betting.
     After the forced bets the flop is dealt at once and betting opens left of
     the button; blinds stay in the pot as dead money.
 *   **Minimum bet**: 5 (ante only) or the big blind. **Minimum raise**: the
@@ -275,8 +275,9 @@ deck as an input; tests pass fixed decks.
     just the amount, and the chip bank picks the chips and makes change.
 *   **Next hand** is dealt once every active player has tapped NEXT HAND
     (if at least 2 active players have chips or can borrow). A table where
-    someone has gone quiet moves on by itself 30 seconds after the hand ended
-    (`NEXT_HAND_DELAY_MS`).
+    someone has gone quiet moves on by itself 40 seconds after the hand ended
+    (`NEXT_HAND_DELAY_MS`), about 30 of them on the showdown screen, which
+    counts them down.
 *   **Showdown screen**: every hand ends on it, a fold-out too. First the
     table plays the hand out (Telly deals the last board cards, the hands turn
     up, the pot goes to the winner, he takes any loan repayment), a moment to
@@ -360,7 +361,7 @@ dealt automatically 8 seconds apart (sooner once everyone taps NEXT ROUND).
 
 *   **When**: before a hand. When the next hand is due and a seated player is
     at zero chips with room under the cap (and a hand could follow), Telly
-    makes them an offer and the deal waits up to 10 seconds (`LOAN_OFFER_MS`).
+    makes them an offer and the deal waits up to 60 seconds (`LOAN_OFFER_MS`).
     Borrowing, sitting out or leaving answers it; once everyone has, the hand
     is dealt. Whoever never answers sits out (I'm back brings the offer
     again). The showdown has no loan button: a bust player votes like anyone.

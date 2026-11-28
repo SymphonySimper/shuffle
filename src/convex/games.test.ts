@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import schema from './schema';
-import { DEFAULT_SETTINGS, NEXT_HAND_DELAY_MS } from '../lib/rules/holdem/settings';
+import { DEFAULT_SETTINGS, LOAN_OFFER_MS, NEXT_HAND_DELAY_MS } from '../lib/rules/holdem/settings';
 import { LOBBY_TTL_MS } from './maintenance';
 
 const modules = import.meta.glob(['./**/*.*s', '!./**/*.test.*s']);
@@ -505,7 +505,7 @@ describe('votes and game end', () => {
 		vi.advanceTimersByTime(NEXT_HAND_DELAY_MS + 500);
 		await t.finishInProgressScheduledFunctions();
 		expect((await view()).offer?.userIds).toEqual([broke.userId]);
-		vi.advanceTimersByTime(10_500);
+		vi.advanceTimersByTime(LOAN_OFFER_MS + 500);
 		await t.finishInProgressScheduledFunctions();
 		const after = await view();
 		expect(after.offer).toBeNull();

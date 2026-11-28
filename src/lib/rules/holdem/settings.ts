@@ -15,19 +15,20 @@ export const MIN_PLAYERS = 2;
 /**
  * The most the next hand waits after one ends: the showdown screen is up until
  * everyone taps NEXT HAND, so this only moves on a table where someone has gone quiet.
+ * The table plays the hand out first, which leaves about 30 s on the showdown screen.
  */
-export const NEXT_HAND_DELAY_MS = 30_000;
+export const NEXT_HAND_DELAY_MS = 40_000;
 export const IDLE_END_MS = 2 * 60 * 60 * 1000;
 export const INTEREST_PERCENT = 2;
 /** How long the next deal waits for a broke player to answer Telly's loan offer. */
-export const LOAN_OFFER_MS = 10_000;
+export const LOAN_OFFER_MS = 60_000;
 
 export const DEFAULT_SETTINGS: Settings = {
 	startingChips: DEFAULT_STARTING_CHIPS,
 	ante: 5,
 	blinds: null,
 	showAll: true,
-	skipPreflop: false
+	skipPreflop: true
 };
 
 export const startingStack = (s: Settings): number => valueOf(s.startingChips);

@@ -1,6 +1,6 @@
 <!--
 	The one "leave the table?" question, wherever you can leave: the table
-	menu, the showdown screen, and joining another table.
+	menu, the showdown screen, and joining another table. Folding asks it too.
 -->
 <script lang="ts" module>
 	/** where you are when you leave, which decides what leaving costs you */
@@ -16,7 +16,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import DealerAvatar from '../table/DealerAvatar.svelte';
-	import Icon from './Icon.svelte';
+	import Icon, { type IconName } from './Icon.svelte';
 	import Sheet from './Sheet.svelte';
 
 	let {
@@ -24,6 +24,7 @@
 		title = 'LEAVE THE TABLE?',
 		text,
 		label = 'LEAVE',
+		icon = 'leave',
 		busy = false,
 		onleave,
 		onclose,
@@ -35,6 +36,7 @@
 		/** replaces the line picked by `from` */
 		text?: string;
 		label?: string;
+		icon?: IconName;
 		busy?: boolean;
 		onleave: () => void;
 		onclose: () => void;
@@ -57,7 +59,7 @@
 				disabled={busy}
 				onclick={onleave}
 			>
-				<Icon name="leave" size={24} stroke={2.6} />
+				<Icon name={icon} size={24} stroke={2.6} />
 				{label}
 			</button>
 			{#if stay}{@render stay()}{:else}

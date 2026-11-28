@@ -22,6 +22,7 @@ import {
 } from './engine';
 import {
 	DEFAULT_SETTINGS,
+	LOAN_OFFER_MS,
 	START_MAX,
 	START_MIN,
 	startingChipsFor,
@@ -31,8 +32,10 @@ import type { HoldemState, Intent, Settings } from './types';
 import { publicView, seatView } from './views';
 
 const T = 1_000;
+/** betting before the flop too, which most of these hands walk through */
+const PREFLOP: Settings = { ...DEFAULT_SETTINGS, skipPreflop: false };
 
-function game(n = 3, settings: Settings = DEFAULT_SETTINGS) {
+function game(n = 3, settings: Settings = PREFLOP) {
 	const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].slice(0, n);
 	return createGame(
 		settings,
@@ -84,6 +87,19 @@ describe('a hand with antes only', () => {
 		expect(conservationGap(s)).toBe(0);
 	});
 
+	it('tells the table the deal order: from the button round to the left', () => {
+		let s = game(4);
+		const dealtTo = () => {
+			const r = startHand(s, deriveDeck('ab'.repeat(32), 1, s.handNo + 1), T);
+			const e = r.ok ? r.events.find((e) => e.t === 'hand') : null;
+			s = ok(r);
+			return e?.t === 'hand' ? e.dealt : [];
+		};
+		expect(dealtTo()).toEqual(['b', 'c', 'd', 'a']);
+		s = play(play(play(s, 'b', { kind: 'fold' }), 'c', { kind: 'fold' }), 'd', { kind: 'fold' });
+		expect(dealtTo()).toEqual(['c', 'd', 'a', 'b']);
+	});
+
 	it('rejects moves out of turn and illegal checks', () => {
 		let s = game(3);
 		s = ok(startHand(s, deriveDeck('c'.repeat(64), 1, 1), T));
@@ -111,7 +127,7 @@ describe('a hand with antes only', () => {
 	});
 
 	it('everyone folding to a bet ends the hand uncontested', () => {
-		let s = game(3, { ...DEFAULT_SETTINGS, showAll: false });
+		let s = game(3, { ...PREFLOP, showAll: false });
 		s = ok(startHand(s, deriveDeck('c'.repeat(64), 1, 1), T));
 		s = play(s, 'b', { kind: 'bet', amount: 20 });
 		s = play(s, 'c', { kind: 'fold' });
@@ -127,7 +143,7 @@ describe('a hand with antes only', () => {
 	it('with every hand shown, folds turn up at the end too, uncontested or not', () => {
 		const deal = (settings: Settings) =>
 			ok(startHand(game(3, settings), stacked(['As Ah', 'Ks Kh', '2c 7d']), T));
-		let s = play(deal({ ...DEFAULT_SETTINGS, showAll: true }), 'b', { kind: 'fold' });
+		let s = play(deal({ ...PREFLOP, showAll: true }), 'b', { kind: 'fold' });
 		s = play(s, 'c', { kind: 'fold' });
 		expect(s.lastHand).toMatchObject({ uncontested: true, winners: [{ userId: 'a' }] });
 		const shown = new Map(s.lastHand!.revealed.map((r) => [r.userId, r.cards]));
@@ -136,7 +152,7 @@ describe('a hand with antes only', () => {
 		expect(shown.get('a'), 'the winner too').toEqual(parseCards('2c 7d'));
 		expect(publicView(s).players.find((p) => p.userId === 'b')!.shownName).toBe('Pocket aces');
 
-		const hidden = { ...DEFAULT_SETTINGS, showAll: false };
+		const hidden = { ...PREFLOP, showAll: false };
 		const quiet = play(play(deal(hidden), 'b', { kind: 'fold' }), 'c', { kind: 'fold' });
 		expect(quiet.lastHand!.revealed, 'off: nothing turns up').toEqual([]);
 	});
@@ -229,14 +245,14 @@ describe("Telly's loan offer", () => {
 
 	it('holds the next deal for a broke player until they borrow', () => {
 		const first = beforeHand(broke(), T);
-		expect(first.wait).toBe(10_000);
-		expect(first.value.offer).toEqual({ handNo: 0, userIds: ['b'], until: T + 10_000 });
-		expect(publicView(first.value).offer).toEqual({ userIds: ['b'], until: T + 10_000 });
+		expect(first.wait).toBe(LOAN_OFFER_MS);
+		expect(first.value.offer).toEqual({ handNo: 0, userIds: ['b'], until: T + LOAN_OFFER_MS });
+		expect(publicView(first.value).offer).toEqual({ userIds: ['b'], until: T + LOAN_OFFER_MS });
 		expect(seatView(first.value, 'b')!.loan.offered).toBe(true);
 		expect(seatView(first.value, 'a')!.loan.offered).toBe(false);
 		const later = beforeHand(first.value, T + 4_000);
 		expect(later.value, 'still waiting: nothing changes').toBe(first.value);
-		expect(later.wait).toBe(6_000);
+		expect(later.wait).toBe(LOAN_OFFER_MS - 4_000);
 
 		const borrowed = play(first.value, 'b', { kind: 'borrow', amount: 100 });
 		expect(pendingOffer(borrowed)).toEqual([]);
@@ -251,15 +267,15 @@ describe("Telly's loan offer", () => {
 
 	it('sits out whoever never answers, and asks again after they come back', () => {
 		const offered = beforeHand(broke(), T).value;
-		const timedOut = beforeHand(offered, T + 10_000);
+		const timedOut = beforeHand(offered, T + LOAN_OFFER_MS);
 		expect(timedOut.wait).toBeNull();
 		expect(timedOut.value.players.find((p) => p.userId === 'b')!.status).toBe('sitting_out');
 		expect(timedOut.events).toEqual([{ t: 'seat', userId: 'b', status: 'sitting_out', seat: 1 }]);
 		expect(canStartHand(timedOut.value)).toBe(false);
 
 		const back = play(timedOut.value, 'b', { kind: 'return' });
-		const again = beforeHand(back, T + 20_000);
-		expect(again.value.offer).toEqual({ handNo: 0, userIds: ['b'], until: T + 30_000 });
+		const again = beforeHand(back, T + 2 * LOAN_OFFER_MS);
+		expect(again.value.offer).toEqual({ handNo: 0, userIds: ['b'], until: T + 3 * LOAN_OFFER_MS });
 	});
 
 	it('sitting out or leaving answers the offer', () => {
@@ -354,7 +370,7 @@ describe('nobody left to bet against', () => {
 	});
 
 	it('gives the big blind no option when everyone else is all-in or folded', () => {
-		let s = game(3, { ...DEFAULT_SETTINGS, blinds: { small: 5, big: 10 } });
+		let s = game(3, { ...PREFLOP, blinds: { small: 5, big: 10 } });
 		setStack(s, 'a', 15);
 		s = ok(startHand(s, deriveDeck('ab'.repeat(32), 1, 1), T));
 		expect(s.toAct).toBe('a');
@@ -426,7 +442,7 @@ describe('side pots, splits and odd chips', () => {
 });
 
 describe('blinds', () => {
-	const blinds: Settings = { ...DEFAULT_SETTINGS, ante: 0, blinds: { small: 5, big: 10 } };
+	const blinds: Settings = { ...PREFLOP, ante: 0, blinds: { small: 5, big: 10 } };
 	it('heads-up: the button posts the small blind and acts first preflop', () => {
 		let s = game(2, blinds);
 		s = ok(startHand(s, deriveDeck('d'.repeat(64), 1, 1), T));
@@ -600,8 +616,8 @@ describe('property: random play', () => {
 				fc.string({ unit: fc.constantFrom(...'0123456789abcdef'), minLength: 64, maxLength: 64 }),
 				(n, withBlinds, moves, seed) => {
 					const settings: Settings = withBlinds
-						? { ...DEFAULT_SETTINGS, blinds: { small: 5, big: 10 } }
-						: DEFAULT_SETTINGS;
+						? { ...PREFLOP, blinds: { small: 5, big: 10 } }
+						: PREFLOP;
 					let s = game(n, settings);
 					let i = 0;
 					for (let hand = 1; hand <= 12 && i < moves.length; hand++) {

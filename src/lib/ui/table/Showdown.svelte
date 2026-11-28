@@ -83,10 +83,10 @@
 	const split = $derived(rows.filter((r) => r.won > 0 && r.place === 1).length > 1);
 	const ready = $derived(voters.filter((v) => v.done).length);
 	const clock = ticking(1000);
-	/** the last few seconds before the deal goes ahead anyway */
+	/** the seconds before the deal goes ahead anyway */
 	const soon = $derived(Math.ceil((dealAt - clock.now) / 1000));
 	const status = $derived(
-		`${ready} of ${voters.length} ready` + (soon > 0 && soon <= 10 ? ` · dealing in ${soon}` : '')
+		`${ready} of ${voters.length} ready` + (soon > 0 ? ` · dealing in ${soon}` : '')
 	);
 	let boardBox = $state(0);
 	const boardW = $derived(

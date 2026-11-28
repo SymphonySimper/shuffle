@@ -49,7 +49,11 @@
 
 	function fresh(): HoldemState {
 		const s = createGame(
-			{ ...DEFAULT_SETTINGS, showAll: !q.has('hidden') },
+			{
+				...DEFAULT_SETTINGS,
+				showAll: !q.has('hidden'),
+				skipPreflop: at !== 'preflop' && DEFAULT_SETTINGS.skipPreflop
+			},
 			1,
 			ids.map((userId, i) => ({ userId, name: NAMES[i]!, seat: i }))
 		);

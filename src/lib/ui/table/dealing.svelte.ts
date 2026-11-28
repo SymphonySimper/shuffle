@@ -114,11 +114,16 @@ export class Dealing {
 		this.#shuffled = d;
 	}
 
+	/** A hand is coming: nobody holds cards until it is dealt (which waits a tick). */
+	expect(e: Extract<GameEvent, { t: 'hand' }>) {
+		this.#hand = { hand: e.handNo, landed: {}, picked: {}, held: {} };
+	}
+
 	/** A new hand: shuffle, then deal two cards round the table. */
 	deal(e: Extract<GameEvent, { t: 'hand' }>) {
 		const { me, stage, dealer, flights } = this.#parts;
 		const hand = e.handNo;
-		this.#hand = { hand, landed: {}, picked: {}, held: {} };
+		this.expect(e);
 		if (this.#boardSeen && !quality.low)
 			BOARD.slice(0, this.#boardSeen).forEach(([u, v], i) => {
 				const [x, y, k] = project(u, v);

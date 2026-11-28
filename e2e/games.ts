@@ -4,7 +4,7 @@
 // nothing off screen or scrolling sideways, one player to act, and every
 // screen agreeing on every stack.
 //   GAMES=2,4,6 HANDS=3 SEED=7 node e2e/games.ts   (needs `just dev-local`)
-//   FLOP=1 plays tables that start each hand at the flop
+//   PREFLOP=1 turns off Start at the flop (on by default): betting before the flop too
 import { mkdirSync } from 'node:fs';
 import { chromium, type Page } from 'playwright-core';
 import { DEVICES } from './devices.ts';
@@ -14,7 +14,7 @@ const SHOTS = process.env.SHOTS ?? 'e2e/shots/games';
 const executablePath = process.env.CHROMIUM ?? 'chromium';
 const HANDS = Number(process.env.HANDS ?? 3);
 const SIZES = (process.env.GAMES ?? '2,4,6').split(',').map(Number);
-const FLOP = !!process.env.FLOP;
+const PREFLOP = !!process.env.PREFLOP;
 const LINEUP: (keyof typeof DEVICES)[] = [
 	'phone',
 	'small-phone',
@@ -203,6 +203,8 @@ async function move(p: Player): Promise<string> {
 		await page.mouse.down();
 		for (let i = 1; i <= 6; i++) await page.mouse.move(x, y - i * 25);
 		await page.mouse.up();
+		const sure = page.getByRole('group', { name: 'FOLD YOUR HAND?' });
+		await step('confirm the fold', () => sure.getByRole('button', { name: 'FOLD' }).click());
 		return 'fold (flicked the cards)';
 	}
 	if (roll < 0.5 && (await raise.isEnabled())) {
@@ -253,7 +255,7 @@ const letGo = new Set<Player>();
 
 async function answerOffers(players: Player[]) {
 	// broke before a hand: Telly's offer opens the borrow sheet by itself (BORROW in the dock
-	// reopens it). The deal waits only 10 s, so answer every offer before anything else.
+	// reopens it). Answer every offer before anything else, while the deal waits.
 	for (const p of players) {
 		const sheet = p.page.locator('.sheetwrap:not([data-closing]) .betsheet.loan');
 		const back = p.page.locator('.dock .row1 button', { hasText: "I'M BACK" });
@@ -294,6 +296,12 @@ async function answerOffers(players: Player[]) {
 			console.log(`    ${p.name}: ${label.replace(/\s+/g, ' ')} (${how})`);
 			// gone before anyone looks again, or the next pass finds it mid-close
 			await sheet.waitFor({ state: 'detached', timeout: 5_000 }).catch(() => {});
+			// the deal is next: the showdown must not flash back up in between
+			for (let i = 0; i < 15; i++) {
+				if (await p.page.getByTestId('showdown').count())
+					report(`${p.name}: the showdown came back after taking the loan`);
+				await p.page.waitForTimeout(100);
+			}
 			continue;
 		}
 		if (await back.isVisible().catch(() => false)) {
@@ -322,7 +330,7 @@ async function game(size: number) {
 	console.log(`• ${size} players: ${LINEUP.slice(0, size).join(', ')}`);
 	const host = await join(`${NAMES[0]}${size}`, LINEUP[0]!, '/');
 	await host.page.getByRole('link', { name: 'NEW TABLE' }).click();
-	if (FLOP) await host.page.getByText('Start at the flop').click();
+	if (PREFLOP) await host.page.getByText('Start at the flop').click();
 	await host.page.getByRole('button', { name: 'Open the table' }).click();
 	await host.page.waitForURL(/\/t\/[A-Z0-9]{5}$/);
 	const code = host.page.url().split('/').pop()!;

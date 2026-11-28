@@ -50,6 +50,7 @@
 	import { countdown } from './table/faces';
 	import Felt from './table/Felt.svelte';
 	import Flights from './table/Flights.svelte';
+	import FoldSheet, { FoldAsk } from './table/FoldSheet.svelte';
 	import { Flights as FlightList, LIE } from './table/flights.svelte';
 	import { DECK, HAND, project, STAGE_W, type Pt } from './table/geometry';
 	import HeldFan from './table/HeldFan.svelte';
@@ -164,6 +165,7 @@
 		() => view,
 		() => chips.busyUntil
 	);
+	const offerMade = $derived(!!offer || (!!result && reveal.offered === result.handNo));
 	/** the winners of a showdown, in the light from when the pot leaves till the results */
 	const spotlit = $derived(
 		result && showdown && reveal.spot === result.handNo && reveal.presenting !== result.handNo
@@ -175,7 +177,9 @@
 		if (reveal.presenting >= 0) untrack(() => (chips.settle(), dealer.present()));
 	});
 	/** Back at the table after SEE TABLE: Telly counts down to the deal, ready seats get a tick. */
-	const waiting = $derived(!!result && lineup.length > 0 && hiddenHand === result.handNo && !offer);
+	const waiting = $derived(
+		!!result && lineup.length > 0 && hiddenHand === result.handNo && !offerMade
+	);
 	$effect(() => {
 		if (!waiting || !result) return;
 		const total = NEXT_HAND_DELAY_MS - 400;
@@ -192,7 +196,8 @@
 		};
 	});
 
-	// your cards: peeking darkens the page round them; a flick folds
+	// your cards: peeking darkens the page round them; a flick folds, once you say so
+	const folding = new FoldAsk();
 	let peeking = $state(false);
 	let peekAt = $state<Pt>([0, 0]);
 	let flungHand = -1;
@@ -365,7 +370,10 @@
 	}
 	const feed = new CommitFeed((events) => {
 		let delay = 0;
-		for (const e of events) chips.expect(e);
+		for (const e of events) {
+			chips.expect(e);
+			if (e.t === 'hand') cards.expect(e);
+		}
 		for (const e of events) {
 			setTimeout(() => handle(e), delay);
 			if (e.t === 'chips' || e.t === 'win') delay += 140;
@@ -384,9 +392,10 @@
 		if (heardEmote && latest > heardEmote) play('emote', { volume: 0.7 });
 		heardEmote = Math.max(heardEmote || latest || 1, latest);
 	});
+	const myCardsIn = $derived(!!me && cards.holding(me.userId));
 	let chimed = -1;
 	$effect(() => {
-		if (view.toAct === me?.userId && view.turnNo !== chimed) {
+		if (view.toAct === me?.userId && myCardsIn && view.turnNo !== chimed) {
 			chimed = view.turnNo;
 			play('turn', { volume: 0.8 });
 		}
@@ -591,6 +600,7 @@
 						lit={cardState}
 						scale={stage.scale}
 						toScreen={(p) => stage.toScreen(p)}
+						ask={folding.ask}
 						onfold={flickFold}
 						bind:peeking
 						bind:peekAt
@@ -647,6 +657,7 @@
 			onemote={emote}
 			emote={myBubble ? { id: String(myBubble.id), char: EMOJI[myBubble.emote] ?? '' } : null}
 			button={buttonHolder?.userId === me.userId}
+			held={myCardsIn}
 			bind:face={stage.myFace}
 		/>
 	{/if}
@@ -661,7 +672,7 @@
 
 <div class="privacy" class:on={peeking} style:--px="{peekAt[0]}px" style:--py="{peekAt[1]}px"></div>
 
-{#if result && lineup.length && reveal.shown === result.handNo && hiddenHand !== result.handNo && !offer}
+{#if result && lineup.length && reveal.shown === result.handNo && hiddenHand !== result.handNo && !offerMade}
 	<Showdown
 		handNo={result.handNo}
 		title={result.uncontested ? 'EVERYONE FOLDED' : 'SHOWDOWN'}
@@ -687,6 +698,8 @@
 		onemote={me ? emote : null}
 	/>
 {/if}
+
+<FoldSheet asking={folding} legal={seat?.legal ?? null} />
 
 <Flights {flights} />
 

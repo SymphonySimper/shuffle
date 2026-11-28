@@ -396,7 +396,7 @@ describe('referee', () => {
 				fc.integer({ min: 2, max: 8 }),
 				fc.string({ unit: fc.constantFrom(...'0123456789abcdef'), minLength: 64, maxLength: 64 }),
 				fc.array(fc.tuple(fc.nat(), fc.nat(30)), { minLength: 40, maxLength: 300 }),
-				(n, seed, moves) => playGame(n, DEFAULT_SETTINGS, seed, moves)
+				(n, seed, moves) => playGame(n, { ...DEFAULT_SETTINGS, skipPreflop: false }, seed, moves)
 			),
 			{ numRuns: GAMES }
 		);
@@ -409,7 +409,12 @@ describe('referee', () => {
 				fc.string({ unit: fc.constantFrom(...'0123456789abcdef'), minLength: 64, maxLength: 64 }),
 				fc.array(fc.tuple(fc.nat(), fc.nat(30)), { minLength: 40, maxLength: 300 }),
 				(n, seed, moves) =>
-					playGame(n, { ...DEFAULT_SETTINGS, blinds: { small: 5, big: 10 } }, seed, moves)
+					playGame(
+						n,
+						{ ...DEFAULT_SETTINGS, skipPreflop: false, blinds: { small: 5, big: 10 } },
+						seed,
+						moves
+					)
 			),
 			{ numRuns: GAMES }
 		);

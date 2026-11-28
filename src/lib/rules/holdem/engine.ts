@@ -263,15 +263,15 @@ export function startHand(state: HoldemState, deck: Card[], now: number): Result
 	const buttonP =
 		s.button === null ? dealt[0]! : (nextFrom(s, s.button, (p) => p.inHand) ?? dealt[0]!);
 	s.button = buttonP.seat!;
-	events.push({ t: 'hand', handNo: s.handNo, button: s.button, dealt: dealt.map((p) => p.userId) });
-
-	const remaining = [...deck];
 	const order: Player[] = [];
 	let cur: Player | null = buttonP;
 	for (let i = 0; i < dealt.length; i++) {
 		cur = nextFrom(s, cur!.seat!, (p) => p.inHand);
 		order.push(cur!);
 	}
+	events.push({ t: 'hand', handNo: s.handNo, button: s.button, dealt: order.map((p) => p.userId) });
+
+	const remaining = [...deck];
 	for (let round = 0; round < 2; round++) for (const p of order) p.hole.push(remaining.shift()!);
 	for (const p of order) events.push({ t: 'hole', cards: [...p.hole], only: p.userId });
 	s.deck = remaining;

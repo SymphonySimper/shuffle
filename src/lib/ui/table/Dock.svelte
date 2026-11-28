@@ -26,6 +26,7 @@
 		onemote,
 		emote = null,
 		button = false,
+		held = true,
 		face = $bindable()
 	}: {
 		view: PublicView;
@@ -40,10 +41,12 @@
 		onemote: (emote: string) => void;
 		emote?: { id: string; char: string } | null;
 		button?: boolean;
+		/** your cards are in your hand: your move waits for them */
+		held?: boolean;
 		face?: HTMLElement;
 	} = $props();
 
-	const legal = $derived(seat?.legal ?? null);
+	const legal = $derived(held ? (seat?.legal ?? null) : null);
 	const shove = $derived(!!legal && legal.toCall >= legal.stack);
 	let busy = $state(false);
 
