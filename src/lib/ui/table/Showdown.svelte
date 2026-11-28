@@ -32,8 +32,8 @@
 
 <script lang="ts">
 	import { ticking } from '#lib/client/clock.svelte.ts';
-	import { DEAL_CLOCK_MS } from '#lib/rules/client.ts';
 	import { quality } from '#lib/client/quality.svelte.ts';
+	import { readyLine } from '../format';
 	import Crown from '../kit/Crown.svelte';
 	import Icon from '../kit/Icon.svelte';
 	import LeaveSheet from '../kit/LeaveSheet.svelte';
@@ -84,18 +84,7 @@
 	const split = $derived(rows.filter((r) => r.won > 0 && r.place === 1).length > 1);
 	const ready = $derived(voters.filter((v) => v.done).length);
 	const clock = ticking(1000);
-	/** the seconds before the deal goes ahead anyway */
-	const soon = $derived(dealAt ? Math.ceil((dealAt - clock.now) / 1000) : 0);
-	/** how many more NEXT HANDs start the clock */
-	const toClock = $derived(Math.ceil(voters.length / 2) - ready);
-	const status = $derived(
-		`${ready} of ${voters.length} ready` +
-			(soon > 0
-				? ` · dealing in ${soon}`
-				: !dealAt && toClock > 0
-					? ` · ${toClock} more starts a ${DEAL_CLOCK_MS / 1000} s clock`
-					: '')
-	);
+	const status = $derived(readyLine(ready, voters.length, dealAt, clock.now));
 	let boardBox = $state(0);
 	const boardW = $derived(
 		Math.max(40, Math.min(tight ? 50 : 58, Math.floor(((boardBox || 300) - 4 * 7) / 5)))

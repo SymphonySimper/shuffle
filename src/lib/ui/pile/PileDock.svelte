@@ -2,7 +2,7 @@
 	Your bar under the Pile-Up table: your avatar with how many cards you hold,
 	the one move that isn't playing a card (DRAW, TAKE the pile-up, KEEP what you
 	drew, the next round), or the four colours when you have one to name, and
-	reactions.
+	reactions. Between rounds a line over it says who's ready and when the deal comes.
 -->
 <script lang="ts">
 	import { COLORS, type Color, type PileLegal } from '#lib/rules/client.ts';
@@ -22,6 +22,7 @@
 		colors = false,
 		swapping = false,
 		between = null,
+		status = null,
 		away = false,
 		out = false,
 		busy = false,
@@ -44,6 +45,8 @@
 		swapping?: boolean;
 		/** between rounds: whether you've asked for the next one */
 		between?: 'next' | 'ready' | null;
+		/** between rounds: who's ready, and when the deal comes */
+		status?: string | null;
 		away?: boolean;
 		/** knocked out of this round */
 		out?: boolean;
@@ -60,6 +63,7 @@
 </script>
 
 <div class="bar">
+	{#if status}<p class="status">{status}</p>{/if}
 	<div class="row">
 		<div class="me" class:turn={!!legal} class:knocked={out}>
 			<span class="face" bind:this={face}>
@@ -157,6 +161,18 @@
 		z-index: -1;
 		pointer-events: none;
 		background: linear-gradient(180deg, rgba(20, 6, 26, 0), rgba(20, 6, 26, 0.94) 22px);
+	}
+	/* over the dock's top edge, so the table doesn't move when a round ends */
+	.status {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 100%;
+		margin: 0;
+		text-align: center;
+		font: 800 12px/1.2 var(--font-body);
+		letter-spacing: 0.3px;
+		color: rgba(255, 246, 230, 0.72);
 	}
 	.row {
 		display: flex;

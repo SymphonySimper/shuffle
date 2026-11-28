@@ -142,14 +142,17 @@
 		if (at === 'between') {
 			s.phase = 'between';
 			s.toAct = null;
-			s.players[2]!.wins = 2;
-			s.players[1]!.wins = 1;
-			s.lastRound = { roundNo: 1, winner: 'p2', out: [] };
+			// p2 won (the last seat at a smaller table), p1 the round before
+			const winner = s.players[Math.min(2, n - 1)]!;
+			winner.wins = 2;
+			s.players[Math.min(1, n - 2)]!.wins = 1;
+			s.lastRound = { roundNo: 1, winner: winner.userId, out: [] };
 		}
 		if (at === 'out') {
-			s.players[3]!.out = true;
-			s.players[3]!.hand = [];
-			s.toAct = 'p4';
+			const k = Math.min(3, n - 1);
+			s.players[k]!.out = true;
+			s.players[k]!.hand = [];
+			s.toAct = s.players[(k + 1) % n]!.userId;
 		}
 		return s;
 	}

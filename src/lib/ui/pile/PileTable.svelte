@@ -27,6 +27,7 @@
 		type PileSeatView,
 		type PileView
 	} from '#lib/rules/client.ts';
+	import { readyLine } from '../format';
 	import BeamLayer from '../table/BeamLayer.svelte';
 	import { Dealer, TV_PIVOT } from '../table/dealer.svelte';
 	import EmoteBubble from '../table/EmoteBubble.svelte';
@@ -166,6 +167,18 @@
 	const skippers = $derived(new Set(result?.skipped ?? []));
 	const iSkipped = $derived(
 		!!me && !!result && (skippers.has(me.userId) || skippedRound === result.roundNo)
+	);
+	const voters = $derived(view.players.filter((p) => p.seat !== null && p.status === 'active'));
+	const readyStatus = $derived(
+		result
+			? readyLine(
+					voters.filter((p) => skippers.has(p.userId) || (p.userId === me?.userId && iSkipped))
+						.length,
+					voters.length,
+					result.dealAt ?? null,
+					clock.now
+				)
+			: null
 	);
 	function nextRound() {
 		if (!result) return;
@@ -513,6 +526,7 @@
 			colors={!landing && (!!legal?.pick || colorFor !== null)}
 			swapping={swapWith !== null}
 			between={result && me.status === 'active' ? (iSkipped ? 'ready' : 'next') : null}
+			status={readyStatus}
 			away={me.status === 'sitting_out'}
 			out={playing && me.inRound && me.out}
 			{busy}
