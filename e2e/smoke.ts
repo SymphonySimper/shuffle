@@ -171,6 +171,10 @@ try {
 	step('a hand finished at showdown');
 	await settle(alice);
 	await alice.screenshot({ path: `${SHOTS}/5-showdown.png` });
+	// the next hand waits for the table: everyone taps NEXT HAND and it is dealt
+	for (const p of all) await p.getByRole('button', { name: 'NEXT HAND', exact: true }).click();
+	await alice.getByTestId('showdown').waitFor({ state: 'detached', timeout: 10_000 });
+	step('everyone tapped NEXT HAND: the next hand is dealt');
 	await alice.getByRole('button', { name: 'Menu' }).click();
 	await alice.screenshot({ path: `${SHOTS}/6-menu.png` });
 	await alice.keyboard.press('Escape');
