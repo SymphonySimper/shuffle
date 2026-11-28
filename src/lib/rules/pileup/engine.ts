@@ -1,5 +1,6 @@
 // Pile-Up's rules: a pure reducer over PileState. A game is a run of rounds; a
 // round ends when someone plays their last card or only one player is left in.
+import { dealDue as nextDealDue, everyoneReady, withDealClock } from '../nextDeal';
 import { shuffleWith } from '../deck';
 import { MAX_SEATS, MIN_PLAYERS } from '../holdem/settings';
 import { cardOf, COLORS, DECK_SIZE, drawValue, sameFace, type Color } from './cards';
@@ -581,13 +582,15 @@ export function forcedSkip(
 	return ok(s, events);
 }
 
-export function everyoneSkipped(s: PileState): boolean {
-	const skipped = s.lastRound?.skipped ?? [];
-	const active = s.players.filter((p) => p.status === 'active' && p.seat !== null);
-	return (
-		s.phase === 'between' && active.length > 0 && active.every((p) => skipped.includes(p.userId))
-	);
+export const everyoneSkipped = (s: PileState): boolean => everyoneReady(s, s.lastRound);
+
+/** Between rounds: once half the table is ready, the clock starts on the rest (`nextDeal`). */
+export function startDealClock(s: PileState, now: number): PileState {
+	const last = withDealClock(s, s.lastRound, now);
+	return last === s.lastRound ? s : { ...s, lastRound: last };
 }
+
+export const dealDue = (s: PileState): number | null => nextDealDue(s, s.lastRound);
 
 export function endGame(state: PileState, now: number): PileResult<PileState> {
 	if (state.phase === 'ended') return fail('GAME_NOT_RUNNING');

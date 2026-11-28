@@ -4,15 +4,7 @@ import { internalMutation } from './_generated/server';
 import type { AnyIntent, AnyState } from '../lib/rules/games';
 import { IDLE_END_MS } from '../lib/rules/holdem/settings';
 import { userMutation, userQuery } from './model/fn';
-import {
-	dealIfSettled,
-	finishGame,
-	loadGame,
-	must,
-	rulesOf,
-	tryNextHand,
-	writeGame
-} from './model/game';
+import { finishGame, loadGame, must, rulesOf, tryNextHand, writeGame } from './model/game';
 import { checkBuild, fail, getMember, getRoom, requireMember } from './model/util';
 
 const vColor = v.union(v.literal('red'), v.literal('gold'), v.literal('green'), v.literal('blue'));
@@ -91,28 +83,13 @@ const act_ = userMutation(
 					{ ...vote, status: 'cancelled' as const, closedAt: now }
 				].slice(-10)
 			});
-		await dealIfSettled(
-			ctx,
-			game._id,
-			state,
-			value,
-			intent.kind === 'skip' || intent.kind === 'borrow'
-		);
-		// back in, or funded again: a table that couldn't deal may deal now
-		if (rules.between(value) && (intent.kind === 'borrow' || intent.kind === 'return')) {
-			const delay = rules.nextDelay(value);
-			const due =
-				delay === null
-					? rules.dealDue(value)
-					: rules.handNo(value) > 0
-						? value.turnStartedAt + delay
-						: now;
-			if (due !== null)
-				await ctx.scheduler.runAfter(Math.max(1_500, due - now), internal.games.nextHand, {
-					gameId: game._id,
-					handNo: rules.handNo(value)
-				});
-		}
+		// back in: a table that was short of players may deal now
+		const due = intent.kind === 'return' ? rules.dealDue(value) : null;
+		if (due !== null)
+			await ctx.scheduler.runAfter(Math.max(1_500, due - now), internal.games.nextHand, {
+				gameId: game._id,
+				handNo: rules.handNo(value)
+			});
 		return null;
 	}
 );

@@ -274,11 +274,12 @@ deck as an input; tests pass fixed decks.
     amount: any chip can be tapped whatever your stack holds, the bet sends
     just the amount, and the chip bank picks the chips and makes change.
 *   **Next hand** is dealt once every active player has tapped NEXT HAND
-    (if at least 2 active players have chips or can borrow; borrowing counts
-    as a tap). Until half of them have, it waits for as long as it takes
-    (the idle end still applies). Once half have, the rest get 60 seconds
-    (`DEAL_CLOCK_MS`, stored as the hand's `dealAt`), which the showdown
-    screen and Telly count down; then it is dealt anyway.
+    (if at least 2 active players have chips or can borrow). Until half of
+    them have, it waits for as long as it takes (the idle end still applies).
+    Once half have, the rest get 60 seconds, which the showdown screen and
+    Telly count down; then it is dealt anyway. Every game deals this way
+    (`rules/nextDeal.ts`: `DEAL_CLOCK_MS`, stored as the last hand's or
+    round's `dealAt`).
 *   **Showdown screen**: every hand ends on it, a fold-out too. First the
     table plays the hand out (Telly deals the last board cards, the hands turn
     up, the pot goes to the winner, he takes any loan repayment), a moment to
@@ -307,7 +308,8 @@ A shedding game with harsh stacking. Its rules are a pure reducer in
 `src/lib/rules/pileup/`; the backend reaches it, like poker, only through
 `rules/games.ts` (create, deal, act, views, seats, skip votes, end), so rooms,
 seats, votes and the next-deal scheduling are shared. A game is a run of rounds,
-dealt automatically 8 seconds apart (sooner once everyone taps NEXT ROUND).
+dealt like poker's hands (see Next hand): once everyone taps NEXT ROUND, or 60
+seconds after half the table has.
 
 *   **Deck**: 160 cards. Four colours, each with its own shape on the card so
     colour is never the only cue (red circle, gold triangle, green square, blue
@@ -365,7 +367,8 @@ dealt automatically 8 seconds apart (sooner once everyone taps NEXT ROUND).
     makes them an offer and the deal waits up to 60 seconds (`LOAN_OFFER_MS`).
     Borrowing, sitting out or leaving answers it; once everyone has, the hand
     is dealt. Whoever never answers sits out (I'm back brings the offer
-    again). The showdown has no loan button: a bust player votes like anyone.
+    again). Only the open offer lends: nobody borrows during the showdown
+    (a loan for a hand that never comes), and a bust player votes like anyone.
 *   **Loan shark**: while the offer is open the lights drop, Telly's screen and
     dots go red (scheming face, cha-ching now and then) and a red beam
     dangles a stack of chips beside the broke player's seat, with a draining

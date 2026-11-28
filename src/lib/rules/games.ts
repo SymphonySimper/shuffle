@@ -8,7 +8,7 @@ import type { GameEvent, HoldemState, Intent, Settings } from './holdem/types';
 import { publicView, seatView } from './holdem/views';
 import { allCards } from './pileup/cards';
 import * as pile from './pileup/engine';
-import { NEXT_ROUND_DELAY_MS, validatePileSettings } from './pileup/settings';
+import { validatePileSettings } from './pileup/settings';
 import type { PileEvent, PileIntent, PileSettings, PileState } from './pileup/types';
 import { pileSeatView, pileView } from './pileup/views';
 
@@ -49,11 +49,7 @@ export interface Rules {
 	/** the number of the last hand or round dealt */
 	handNo(s: AnyState): number;
 	between(s: AnyState): boolean;
-	/** these events end a hand or round: the next one is scheduled */
-	handOver(events: AnyEvent[]): boolean;
-	/** how long after a hand ends the next is dealt; null: when the players say (`dealDue`) */
-	nextDelay(s: AnyState): number | null;
-	/** when the next deal is due between hands (0: now), or null while it waits for players */
+	/** when the next deal is due between hands (0: now), or null while it waits for players (`nextDeal`) */
 	dealDue(s: AnyState): number | null;
 	/** any change between hands may start the deal clock: every write goes through this */
 	settle(s: AnyState, now: number): AnyState;
@@ -62,7 +58,6 @@ export interface Rules {
 		s: AnyState,
 		now: number
 	): { value: AnyState; events: AnyEvent[]; wait: number | null };
-	everyoneSkipped(s: AnyState): boolean;
 	/** who the next deal is still waiting on */
 	pendingOffer(s: AnyState): string[];
 }
@@ -89,12 +84,9 @@ const holdemRules: Rules = {
 	endGame: (s, now) => holdem.endGame(s as HoldemState, now),
 	handNo: (s) => (s as HoldemState).handNo,
 	between: (s) => s.phase === 'between',
-	handOver: (events) => events.some((e) => e.t === 'handEnd'),
-	nextDelay: () => null,
 	dealDue: (s) => holdem.dealDue(s as HoldemState),
 	settle: (s, now) => holdem.startDealClock(s as HoldemState, now),
 	beforeNext: (s, now) => holdem.beforeHand(s as HoldemState, now),
-	everyoneSkipped: (s) => holdem.everyoneSkipped(s as HoldemState),
 	pendingOffer: (s) => holdem.pendingOffer(s as HoldemState)
 };
 
@@ -122,12 +114,9 @@ const pileRules: Rules = {
 	endGame: (s, now) => pile.endGame(s as PileState, now),
 	handNo: (s) => (s as PileState).roundNo,
 	between: (s) => s.phase === 'between',
-	handOver: (events) => events.some((e) => e.t === 'roundEnd'),
-	nextDelay: () => NEXT_ROUND_DELAY_MS,
-	dealDue: () => 0,
-	settle: (s) => s,
+	dealDue: (s) => pile.dealDue(s as PileState),
+	settle: (s, now) => pile.startDealClock(s as PileState, now),
 	beforeNext: (s) => ({ value: s, events: [], wait: null }),
-	everyoneSkipped: (s) => pile.everyoneSkipped(s as PileState),
 	pendingOffer: () => []
 };
 

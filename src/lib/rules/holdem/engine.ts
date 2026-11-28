@@ -1,3 +1,4 @@
+import { dealDue as nextDealDue, everyoneReady, withDealClock } from '../nextDeal';
 import type { Card } from '../cards';
 import {
 	add,
@@ -14,7 +15,6 @@ import {
 import { bestHand, compareScores, type HandValue } from '../evaluator';
 import {
 	INTEREST_PERCENT,
-	DEAL_CLOCK_MS,
 	LOAN_OFFER_MS,
 	loanCap,
 	MAX_SEATS,
@@ -660,11 +660,11 @@ function finishHand(s: HoldemState, now: number, events: GameEvent[]) {
 	events.push({ t: 'handEnd', handNo: s.handNo });
 }
 
+/** Only while Telly's offer is open: once the next hand is under way, not for a showdown. */
 function borrow(state: HoldemState, userId: string, amount: number): Result<HoldemState> {
-	if (state.phase !== 'between') return fail('LOAN_NOT_ALLOWED');
 	const p = findPlayer(state, userId);
 	if (!p || p.seat === null) return fail('NOT_SEATED');
-	if (valueOf(p.stack) !== 0) return fail('LOAN_NOT_ALLOWED');
+	if (!pendingOffer(state).includes(userId)) return fail('LOAN_NOT_ALLOWED');
 	if (!isValidAmount(amount) || amount <= 0) return fail('BAD_AMOUNT');
 	if (p.debt + amount > loanCap(state.settings)) return fail('LOAN_OVER_CAP');
 	const s = clone(state);
@@ -675,8 +675,6 @@ function borrow(state: HoldemState, userId: string, amount: number): Result<Hold
 	q.borrowed += amount;
 	q.status = 'active';
 	s.dealer.lent += amount;
-	if (s.lastHand && !s.lastHand.skipped?.includes(userId))
-		s.lastHand.skipped = [...(s.lastHand.skipped ?? []), userId];
 	return {
 		ok: true,
 		value: s,
@@ -732,29 +730,17 @@ function skip(state: HoldemState, userId: string): Result<HoldemState> {
 	return { ok: true, value: s, events: [] };
 }
 
-export function everyoneSkipped(s: HoldemState): boolean {
-	const skipped = s.lastHand?.skipped ?? [];
-	const active = s.players.filter((p) => p.status === 'active');
-	return (
-		s.phase === 'between' && active.length > 0 && active.every((p) => skipped.includes(p.userId))
-	);
-}
+export const everyoneSkipped = (s: HoldemState): boolean => everyoneReady(s, s.lastHand);
 
-/** Between hands: once half the active players are ready, the clock starts on the rest. */
+/** Between hands: once half the table is ready, the clock starts on the rest (`nextDeal`). */
 export function startDealClock(s: HoldemState, now: number): HoldemState {
-	if (s.phase !== 'between' || !s.lastHand || s.lastHand.dealAt !== undefined) return s;
-	const active = s.players.filter((p) => p.status === 'active');
-	const ready = active.filter((p) => s.lastHand!.skipped?.includes(p.userId)).length;
-	if (!active.length || ready * 2 < active.length) return s;
-	return { ...s, lastHand: { ...s.lastHand, dealAt: now + DEAL_CLOCK_MS } };
+	const last = withDealClock(s, s.lastHand, now);
+	return last === s.lastHand ? s : { ...s, lastHand: last };
 }
 
-/** When the next hand is due (0: now), or null while the table waits for players. */
-export function dealDue(s: HoldemState): number | null {
-	if (s.phase !== 'between') return null;
-	if (!s.lastHand || everyoneSkipped(s) || s.offer?.handNo === s.handNo) return 0;
-	return s.lastHand.dealAt ?? null;
-}
+/** When the next hand is due; Telly's loan offer means it is under way. */
+export const dealDue = (s: HoldemState): number | null =>
+	nextDealDue(s, s.lastHand, s.offer?.handNo === s.handNo);
 
 /** Broke, seated and still able to borrow: Telly makes this player an offer. */
 const tempted = (s: HoldemState, p: Player) =>

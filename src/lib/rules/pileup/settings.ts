@@ -3,8 +3,6 @@ import type { PileSettings } from './types';
 export const HAND_SIZE = 7;
 export const OUT_MIN = 15;
 export const OUT_MAX = 40;
-/** The wait between rounds, so everyone sees who went out. */
-export const NEXT_ROUND_DELAY_MS = 8_000;
 
 export const PILE_DEFAULTS: PileSettings = {
 	game: 'pileup',

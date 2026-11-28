@@ -275,7 +275,7 @@
 			view={r.room.status === 'playing' ? anyView : null}
 			meId={r.me.userId}
 			{avatars}
-			canBorrow={seatView?.loan.canBorrow ?? false}
+			canBorrow={seatView?.loan.offered ?? false}
 			loans={!isPile}
 			target={menuTarget}
 			inLobby={r.room.status !== 'playing'}

@@ -1,4 +1,5 @@
 import type { Color } from './cards';
+import type { NextDeal } from '../nextDeal';
 
 export interface PileSettings {
 	game: 'pileup';
@@ -36,12 +37,10 @@ export type Phase = 'between' | 'playing' | 'ended';
  */
 export type Stage = 'play' | 'drawn' | 'pick';
 
-export interface RoundResult {
+export interface RoundResult extends NextDeal {
 	roundNo: number;
 	winner: string | null;
 	out: string[];
-	/** who has asked to deal the next round now */
-	skipped?: string[];
 }
 
 export interface PileState {

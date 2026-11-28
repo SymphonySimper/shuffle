@@ -6,6 +6,7 @@ import type { Id } from './_generated/dataModel';
 import schema from './schema';
 import { PILE_DEFAULTS } from '../lib/rules/pileup/settings';
 import type { PileSeatView, PileView } from '../lib/rules/pileup/views';
+import { DEAL_CLOCK_MS } from '../lib/rules/nextDeal';
 
 const modules = import.meta.glob(['./**/*.*s', '!./**/*.test.*s']);
 const build = { clientBuild: 1 };
@@ -115,7 +116,7 @@ describe('Pile-Up at the table', () => {
 		expect(v.players.filter((p) => p.seat !== null).map((p) => p.count)).toEqual([7, 7]);
 	});
 
-	it('the last player left wins the round and the next one is dealt after the wait', async () => {
+	it('the last player left wins the round; the next waits for NEXT ROUND, then the clock', async () => {
 		const { t, users, roomId, view } = await startPile(2);
 		await t.mutation(internal.rooms.standUpAsUser, { asUser: users[1]!, roomId, ...build });
 		const v = await view();
@@ -127,9 +128,18 @@ describe('Pile-Up at the table', () => {
 			seat: 4,
 			...build
 		});
-		vi.advanceTimersByTime(20_000);
+		vi.advanceTimersByTime(10 * 60_000);
 		await t.finishInProgressScheduledFunctions();
-		expect((await view()).roundNo).toBe(2);
+		expect((await view()).roundNo, 'nobody ready: it waits').toBe(1);
+		await t.mutation(internal.games.actAsUser, {
+			asUser: users[0]!,
+			roomId,
+			intent: { kind: 'skip' },
+			...build
+		});
+		vi.advanceTimersByTime(DEAL_CLOCK_MS + 500);
+		await t.finishInProgressScheduledFunctions();
+		expect((await view()).roundNo, 'half ready, and the clock ran out').toBe(2);
 	});
 
 	it('ending the game goes back to the lobby without touching anyone’s chips', async () => {

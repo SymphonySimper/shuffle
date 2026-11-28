@@ -14,7 +14,6 @@ export {
 	IDLE_END_MS,
 	INTEREST_PERCENT,
 	MAX_SEATS,
-	DEAL_CLOCK_MS,
 	loanCap,
 	minBet,
 	START_MAX,
@@ -38,5 +37,6 @@ export {
 export type { PileLegal } from './pileup/engine';
 export type { PileEvent, PileIntent, PileSettings, RoundResult } from './pileup/types';
 export type { PilePublicPlayer, PileSeatView, PileView } from './pileup/views';
-export { HAND_SIZE, NEXT_ROUND_DELAY_MS, OUT_MAX, OUT_MIN, PILE_DEFAULTS } from './pileup/settings';
+export { DEAL_CLOCK_MS } from './nextDeal';
+export { HAND_SIZE, OUT_MAX, OUT_MIN, PILE_DEFAULTS } from './pileup/settings';
 export { cardGuide, pileSummary, type GuideRow } from './pileup/presentation';

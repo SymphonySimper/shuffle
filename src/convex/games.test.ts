@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import schema from './schema';
-import { DEFAULT_SETTINGS, DEAL_CLOCK_MS, LOAN_OFFER_MS } from '../lib/rules/holdem/settings';
+import { DEFAULT_SETTINGS, LOAN_OFFER_MS } from '../lib/rules/holdem/settings';
+import { DEAL_CLOCK_MS } from '../lib/rules/nextDeal';
 import { LOBBY_TTL_MS } from './maintenance';
 
 const modules = import.meta.glob(['./**/*.*s', '!./**/*.test.*s']);
@@ -448,7 +449,7 @@ describe('votes and game end', () => {
 		expect((await view()).handNo, 'the clock ran out: deal').toBe(2);
 	});
 
-	it('borrowing during the showdown does not cut it short, and counts as a skip', async () => {
+	it('no loans during the showdown: Telly lends once the next hand is under way', async () => {
 		const { t, users, roomId } = await startGame(2);
 		const view = async () =>
 			(await t.query(internal.games.tableViewAsUser, { asUser: users[0]!, roomId }))!.view;
@@ -460,31 +461,23 @@ describe('votes and game end', () => {
 				intent: { kind: 'allIn' },
 				...build
 			});
-		const v = await view();
 		type Seat = { userId: string; stackValue: number };
-		const broke = v.players.find((p: Seat) => p.stackValue === 0);
+		const broke = (await view()).players.find((p: Seat) => p.stackValue === 0);
+		expect(broke, 'the fixed seed busts someone').toBeTruthy();
 		if (!broke) return;
-		const other = v.players.find((p: Seat) => p.userId !== broke.userId)!;
-		await t.mutation(internal.games.actAsUser, {
+		await expect(
+			t.mutation(internal.games.actAsUser, {
+				asUser: broke.userId as Id<'users'>,
+				roomId,
+				intent: { kind: 'borrow', amount: 100 },
+				...build
+			})
+		).rejects.toThrow(/LOAN_NOT_ALLOWED/);
+		const mine = await t.query(internal.games.mySeatAsUser, {
 			asUser: broke.userId as Id<'users'>,
-			roomId,
-			turnNo: v.turnNo,
-			intent: { kind: 'borrow', amount: 100 },
-			...build
+			roomId
 		});
-		vi.advanceTimersByTime(3_000);
-		await t.finishInProgressScheduledFunctions();
-		expect((await view()).handNo, 'the showdown is still up').toBe(1);
-		await t.mutation(internal.games.actAsUser, {
-			asUser: other.userId as Id<'users'>,
-			roomId,
-			turnNo: v.turnNo,
-			intent: { kind: 'skip' },
-			...build
-		});
-		vi.advanceTimersByTime(1_000);
-		await t.finishInProgressScheduledFunctions();
-		expect((await view()).handNo, 'everyone skipped or borrowed: deal').toBe(2);
+		expect(mine!.view!.loan.offered).toBe(false);
 	});
 
 	it("the next deal waits for a broke player's answer to Telly's offer", async () => {

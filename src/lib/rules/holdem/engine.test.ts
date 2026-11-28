@@ -215,7 +215,7 @@ describe('a hand with antes only', () => {
 });
 
 describe('between hands', () => {
-	it('borrowing counts as skipping the wait; a skip after the deal changes nothing', () => {
+	it('Telly lends only once the next hand is under way; a skip after the deal changes nothing', () => {
 		const bust = (seed: string) => {
 			const g = game(2);
 			setStack(g, 'b', 5);
@@ -226,10 +226,13 @@ describe('between hands', () => {
 			.find((g) => g.players.some((p) => valueOf(p.stack) === 0))!;
 		const broke = s.players.find((p) => valueOf(p.stack) === 0)!.userId;
 		const other = broke === 'a' ? 'b' : 'a';
-		s = play(s, broke, { kind: 'borrow', amount: 100 });
-		expect(everyoneSkipped(s)).toBe(false);
-		s = play(s, other, { kind: 'skip' });
+		expect(act(s, broke, { kind: 'borrow', amount: 100 }, T)).toEqual({
+			ok: false,
+			code: 'LOAN_NOT_ALLOWED'
+		});
+		s = play(play(s, broke, { kind: 'skip' }), other, { kind: 'skip' });
 		expect(everyoneSkipped(s)).toBe(true);
+		s = play(beforeHand(s, T).value, broke, { kind: 'borrow', amount: 100 });
 		const dealt = ok(startHand(s, deriveDeck('ab'.repeat(32), 1, 2), T));
 		const late = act(dealt, other, { kind: 'skip' }, T);
 		expect(late.ok && late.value).toBe(dealt);
@@ -487,6 +490,7 @@ describe('loans', () => {
 		let s = game(2);
 		setStack(s, 'b', 0);
 		expect(canStartHand(s)).toBe(false);
+		s = beforeHand(s, T).value;
 		expect(act(s, 'b', { kind: 'borrow', amount: 400 }, T)).toEqual({
 			ok: false,
 			code: 'LOAN_OVER_CAP'
@@ -507,7 +511,7 @@ describe('loans', () => {
 	it('repays half of the profit', () => {
 		let s = game(2);
 		setStack(s, 'b', 0);
-		s = play(s, 'b', { kind: 'borrow', amount: 100 });
+		s = play(beforeHand(s, T).value, 'b', { kind: 'borrow', amount: 100 });
 		s = ok(startHand(s, stacked(['As Ad', 'Kh Kd'], '2s 7c 9h Jd 3c'), T));
 		s = play(s, 'b', { kind: 'bet', amount: 50 });
 		s = play(s, 'a', { kind: 'call' });
@@ -568,7 +572,7 @@ describe('ending a game', () => {
 	it('cancels a running hand with refunds and sums to zero', () => {
 		let s = game(3);
 		setStack(s, 'c', 0);
-		s = play(s, 'c', { kind: 'borrow', amount: 200 });
+		s = play(beforeHand(s, T).value, 'c', { kind: 'borrow', amount: 200 });
 		s = ok(startHand(s, deriveDeck('f'.repeat(64), 1, 1), T));
 		s = play(s, s.toAct!, { kind: 'bet', amount: 50 });
 		s = ok(endGame(s, T));
@@ -621,11 +625,11 @@ describe('property: random play', () => {
 					let s = game(n, settings);
 					let i = 0;
 					for (let hand = 1; hand <= 12 && i < moves.length; hand++) {
-						for (const p of s.players)
-							if (valueOf(p.stack) === 0 && p.seat !== null && p.debt <= 355)
-								s = ok(
-									act(s, p.userId, { kind: 'borrow', amount: Math.min(100, 360 - p.debt) }, T)
-								);
+						s = beforeHand(s, T).value;
+						for (const id of pendingOffer(s)) {
+							const debt = s.players.find((p) => p.userId === id)!.debt;
+							s = ok(act(s, id, { kind: 'borrow', amount: Math.min(100, 360 - debt) }, T));
+						}
 						if (!canStartHand(s)) break;
 						s = ok(startHand(s, deriveDeck(seed.toLowerCase(), 1, hand), T));
 						let guard = 0;

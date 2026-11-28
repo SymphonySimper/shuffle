@@ -1,4 +1,5 @@
 import type { Card } from '../cards';
+import type { NextDeal } from '../nextDeal';
 import type { Chips } from '../chips';
 import type { Category } from '../evaluator';
 
@@ -38,16 +39,12 @@ export interface Player {
 export type Phase = 'between' | 'preflop' | 'flop' | 'turn' | 'river' | 'ended';
 export const BETTING_PHASES: Phase[] = ['preflop', 'flop', 'turn', 'river'];
 
-export interface HandResult {
+export interface HandResult extends NextDeal {
 	handNo: number;
 	uncontested: boolean;
 	winners: { userId: string; amount: number; category: Category | null; cards: Card[] }[];
 	revealed: { userId: string; cards: Card[]; category: Category; best: Card[] }[];
 	pocketed: number;
-	/** who tapped NEXT HAND (or borrowed) */
-	skipped?: string[];
-	/** when the next hand is dealt anyway: set once half the table is ready (ms) */
-	dealAt?: number;
 }
 
 export interface HoldemState {

@@ -100,15 +100,11 @@ export async function writeGame(
 		}
 	}
 
-	const delay = rules.nextDelay(state);
-	if (delay !== null && rules.handOver(events) && rules.between(state))
-		await ctx.scheduler.runAfter(delay, internal.games.nextHand, {
-			gameId: game._id,
-			handNo: rules.handNo(state)
-		});
-	// the deal clock started, or everyone is ready: deal when it is due
+	// the deal clock started, everyone is ready, or Telly's offer is answered: deal when due
+	const prev = game.state as AnyState;
 	const due = rules.dealDue(state);
-	if (due !== null && due !== rules.dealDue(game.state as AnyState))
+	const answered = rules.pendingOffer(prev).length > 0 && rules.pendingOffer(state).length === 0;
+	if (due !== null && (due !== rules.dealDue(prev) || answered))
 		await ctx.scheduler.runAfter(Math.max(700, due - now), internal.games.nextHand, {
 			gameId: game._id,
 			handNo: rules.handNo(state)
@@ -180,27 +176,6 @@ export async function tryNextHand(ctx: MutationCtx, gameId: Id<'games'>, now: nu
 		if (r.ok) [value, events] = [r.value, [...events, ...r.events]];
 	}
 	if (value !== state) await writeGame(ctx, room, game, value, events, now);
-}
-
-/**
- * After a change between hands: deal soon if it settled the wait (everyone skipped,
- * or the last broke player answered Telly's offer).
- */
-export async function dealIfSettled(
-	ctx: MutationCtx,
-	gameId: Id<'games'>,
-	prev: AnyState,
-	next: AnyState,
-	skipping: boolean
-) {
-	const rules = rulesOf(next);
-	if (!rules.between(next)) return;
-	const answered = rules.pendingOffer(prev).length > 0 && rules.pendingOffer(next).length === 0;
-	if (answered || (skipping && rules.everyoneSkipped(next)))
-		await ctx.scheduler.runAfter(700, internal.games.nextHand, {
-			gameId,
-			handNo: rules.handNo(next)
-		});
 }
 
 export async function finishGame(ctx: MutationCtx, room: Doc<'rooms'>, now: number) {

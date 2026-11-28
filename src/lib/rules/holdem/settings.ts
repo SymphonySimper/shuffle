@@ -12,11 +12,6 @@ import type { Settings } from './types';
 export const DEALER_NAME = 'Telly';
 export const MAX_SEATS = 8;
 export const MIN_PLAYERS = 2;
-/**
- * The next hand waits for everyone's NEXT HAND, for as long as it takes. Once
- * half the table is ready, the rest get this long before it is dealt anyway.
- */
-export const DEAL_CLOCK_MS = 60_000;
 export const IDLE_END_MS = 2 * 60 * 60 * 1000;
 export const INTEREST_PERCENT = 2;
 /** How long the next deal waits for a broke player to answer Telly's loan offer. */

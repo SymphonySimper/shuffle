@@ -50,7 +50,6 @@ export interface SeatView {
 	holding: string | null;
 	legal: LegalActions | null;
 	loan: {
-		canBorrow: boolean;
 		/** Telly is offering you a loan right now; the next deal waits for your answer. */
 		offered: boolean;
 		cap: number;
@@ -109,16 +108,14 @@ export function seatView(s: HoldemState, userId: string): SeatView | null {
 	const p = s.players.find((q) => q.userId === userId);
 	if (!p) return null;
 	const cap = loanCap(s.settings);
-	const canBorrow =
-		s.phase === 'between' && p.seat !== null && valueOf(p.stack) === 0 && p.debt < cap;
+	const offered = pendingOffer(s).includes(userId);
 	return {
 		userId,
 		hole: [...p.hole],
 		holding: p.inHand && !p.folded ? describeHolding(p.hole, s.board) : null,
 		legal: legalActions(s, userId),
 		loan: {
-			canBorrow,
-			offered: pendingOffer(s).includes(userId),
+			offered,
 			cap,
 			debt: p.debt,
 			available: Math.max(0, cap - p.debt)

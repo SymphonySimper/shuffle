@@ -15,7 +15,13 @@
 	import type { Commit } from '#lib/client/feed.svelte.ts';
 	import { shuffleWith } from '#lib/rules/deck.ts';
 	import { allCards, COLORS, find } from '#lib/rules/pileup/cards.ts';
-	import { act, createGame, legalActions, startRound } from '#lib/rules/pileup/engine.ts';
+	import {
+		act,
+		createGame,
+		legalActions,
+		startDealClock,
+		startRound
+	} from '#lib/rules/pileup/engine.ts';
 	import { PILE_DEFAULTS } from '#lib/rules/pileup/settings.ts';
 	import type { PileEvent, PileIntent, PileState } from '#lib/rules/pileup/types.ts';
 	import { pileSeatView, pileView } from '#lib/rules/pileup/views.ts';
@@ -160,7 +166,7 @@
 			...commits,
 			{ no: ++commitNo, at: Date.now(), events: events as unknown as GameEvent[] }
 		].slice(-20);
-		game = next;
+		game = startDealClock(next, Date.now());
 	}
 	async function send(intent: PileIntent) {
 		const r = act(game, meId, intent, Date.now());

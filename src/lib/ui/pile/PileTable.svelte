@@ -17,7 +17,7 @@
 	import { readStored, writeStored } from '#lib/client/stored.ts';
 	import {
 		DEALER_NAME,
-		NEXT_ROUND_DELAY_MS,
+		DEAL_CLOCK_MS,
 		SKIP_WAIT_MS,
 		drawValue,
 		type Color,
@@ -160,17 +160,8 @@
 		else onseat?.(userId);
 	}
 
-	// between rounds: who won, Telly counts down to the next deal
+	// between rounds: who won; once half the table is ready, Telly counts down to the deal
 	const result = $derived(view.phase === 'between' ? view.lastRound : null);
-	let resultAt = $state(0);
-	let resultRound = -1;
-	$effect(() => {
-		const r = result?.roundNo;
-		if (r !== undefined && r !== resultRound) {
-			resultRound = r;
-			resultAt = Date.now();
-		}
-	});
 	let skippedRound = $state(-1);
 	const skippers = $derived(new Set(result?.skipped ?? []));
 	const iSkipped = $derived(
@@ -190,12 +181,11 @@
 			dealer.count = tally(`+${pending}`);
 			return () => (dealer.count = null);
 		}
-		if (!result) return;
-		const total = NEXT_ROUND_DELAY_MS - 400;
-		const end = resultAt + total;
+		const end = result?.dealAt;
+		if (!end) return;
 		const tick = () => {
 			const left = end - Date.now();
-			dealer.count = left > 0 ? countdown(Math.ceil(left / 1000), left / total) : null;
+			dealer.count = left > 0 ? countdown(Math.ceil(left / 1000), left / DEAL_CLOCK_MS) : null;
 		};
 		tick();
 		const t = setInterval(tick, 200);
