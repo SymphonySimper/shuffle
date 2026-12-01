@@ -666,7 +666,7 @@ function borrow(state: HoldemState, userId: string, amount: number): Result<Hold
 	if (!p || p.seat === null) return fail('NOT_SEATED');
 	if (!pendingOffer(state).includes(userId)) return fail('LOAN_NOT_ALLOWED');
 	if (!isValidAmount(amount) || amount <= 0) return fail('BAD_AMOUNT');
-	if (p.debt + amount > loanCap(state.settings)) return fail('LOAN_OVER_CAP');
+	if (amount > loanCap(state.settings)) return fail('LOAN_OVER_CAP');
 	const s = clone(state);
 	const q = findPlayer(s, userId)!;
 	const chips = fromAmount(amount);
@@ -742,19 +742,15 @@ export function startDealClock(s: HoldemState, now: number): HoldemState {
 export const dealDue = (s: HoldemState): number | null =>
 	nextDealDue(s, s.lastHand, s.offer?.handNo === s.handNo);
 
-/** Broke, seated and still able to borrow: Telly makes this player an offer. */
-const tempted = (s: HoldemState, p: Player) =>
-	p.seat !== null &&
-	p.status === 'active' &&
-	valueOf(p.stack) === 0 &&
-	p.debt < loanCap(s.settings);
+/** Broke and seated: Telly makes this player an offer, however much they already owe. */
+const tempted = (p: Player) => p.seat !== null && p.status === 'active' && valueOf(p.stack) === 0;
 
 /** Who Telly's loan offer is still waiting on (borrowing, sitting out or leaving answers it). */
 export function pendingOffer(s: HoldemState): string[] {
 	if (s.phase !== 'between' || !s.offer || s.offer.handNo !== s.handNo) return [];
 	return s.offer.userIds.filter((id) => {
 		const p = findPlayer(s, id);
-		return !!p && tempted(s, p);
+		return !!p && tempted(p);
 	});
 }
 
@@ -770,7 +766,7 @@ export function beforeHand(
 	const none = { value: state, events: [], wait: null };
 	if (state.phase !== 'between') return none;
 	if (!state.offer || state.offer.handNo !== state.handNo) {
-		const broke = state.players.filter((p) => tempted(state, p));
+		const broke = state.players.filter(tempted);
 		const funded = state.players.filter(canBeDealt);
 		if (!broke.length || funded.length + broke.length < MIN_PLAYERS) return none;
 		const s = clone(state);

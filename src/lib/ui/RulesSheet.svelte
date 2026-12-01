@@ -121,7 +121,7 @@
 				<div>
 					<h3>Loans</h3>
 					<ul>
-						<li>Broke? Borrow up to {loanCap(settings)} between hands</li>
+						<li>Broke? Borrow up to {loanCap(settings)} between hands, every time</li>
 						<li>{INTEREST_PERCENT}% a hand</li>
 						<li>Half of each win's profit pays it back</li>
 					</ul>

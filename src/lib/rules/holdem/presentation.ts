@@ -95,7 +95,7 @@ export function rulesSummary(s: Settings): RulesSection[] {
 		{
 			title: 'Loans',
 			lines: [
-				`Out of chips? Borrow from ${DEALER_NAME}, the dealer, between hands, up to ${loanCap(s)} owed at once.`,
+				`Out of chips? Borrow from ${DEALER_NAME}, the dealer, between hands, up to ${loanCap(s)} a loan, as often as you go broke.`,
 				`Interest: ${INTEREST_PERCENT}% of what you owe each hand you play, charged in 5s.`,
 				`Half of the profit from every pot you win goes back to ${DEALER_NAME} until you are clear.`,
 				'Debt left at the end of the game counts against your result.'

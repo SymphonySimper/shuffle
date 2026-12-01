@@ -38,6 +38,7 @@ export function startingChipsFor(amount: number): Chips {
 	return add(DENOMS.map(() => each) as Chips, fromAmount(amount - each * set));
 }
 export const minBet = (s: Settings): number => (s.blinds ? s.blinds.big : 5);
+/** The most one loan can be; there is no limit on how many or on the total owed. */
 export const loanCap = (s: Settings): number => startingStack(s);
 
 export function validateSettings(s: Settings): string | null {

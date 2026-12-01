@@ -118,7 +118,7 @@ export function seatView(s: HoldemState, userId: string): SeatView | null {
 			offered,
 			cap,
 			debt: p.debt,
-			available: Math.max(0, cap - p.debt)
+			available: cap
 		}
 	};
 }

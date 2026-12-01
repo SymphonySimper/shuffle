@@ -287,7 +287,7 @@ describe("Telly's loan offer", () => {
 		expect(pendingOffer(ok(leaveSeat(offered, 'b', T, false)))).toEqual([]);
 	});
 
-	it('offers every broke player, but not when no hand could follow or the debt is at the cap', () => {
+	it('offers every broke player, however much they owe, but not when no hand could follow', () => {
 		const both = game(3);
 		setStack(both, 'b', 0);
 		setStack(both, 'c', 0);
@@ -299,9 +299,9 @@ describe("Telly's loan offer", () => {
 			events: [],
 			wait: null
 		});
-		const capped = broke();
-		capped.players[1]!.debt = 360;
-		expect(beforeHand(capped, T).value.offer ?? null).toBeNull();
+		const deep = broke();
+		deep.players[1]!.debt = 10_000;
+		expect(beforeHand(deep, T).value.offer!.userIds).toEqual([deep.players[1]!.userId]);
 	});
 });
 
@@ -521,6 +521,17 @@ describe('loans', () => {
 		expect(b.debt).toBe(100 + 0 - 25);
 		expect(conservationGap(s)).toBe(0);
 	});
+
+	it('no limit on how many loans or how much is owed, only on each loan', () => {
+		let s = game(2);
+		setStack(s, 'b', 0);
+		s.players.find((p) => p.userId === 'b')!.debt = 5_000;
+		s = beforeHand(s, T).value;
+		expect(pendingOffer(s)).toEqual(['b']);
+		s = play(s, 'b', { kind: 'borrow', amount: 360 });
+		expect(stackOf(s, 'b')).toBe(360);
+		expect(s.players.find((p) => p.userId === 'b')!.debt).toBe(5_360);
+	});
 });
 
 describe('seats', () => {
@@ -626,10 +637,8 @@ describe('property: random play', () => {
 					let i = 0;
 					for (let hand = 1; hand <= 12 && i < moves.length; hand++) {
 						s = beforeHand(s, T).value;
-						for (const id of pendingOffer(s)) {
-							const debt = s.players.find((p) => p.userId === id)!.debt;
-							s = ok(act(s, id, { kind: 'borrow', amount: Math.min(100, 360 - debt) }, T));
-						}
+						for (const id of pendingOffer(s))
+							s = ok(act(s, id, { kind: 'borrow', amount: 100 }, T));
 						if (!canStartHand(s)) break;
 						s = ok(startHand(s, deriveDeck(seed.toLowerCase(), 1, hand), T));
 						let guard = 0;
