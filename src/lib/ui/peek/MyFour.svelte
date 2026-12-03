@@ -83,6 +83,8 @@
 	.mine {
 		position: absolute;
 		inset: 0;
+		/* over the seats (the one acting rises), and over your power's plate */
+		z-index: 3;
 		pointer-events: none;
 	}
 	.hint {

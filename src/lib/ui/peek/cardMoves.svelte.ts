@@ -23,7 +23,7 @@ import {
 	MINE_W,
 	pileSpot,
 	SEAT_W,
-	upRow
+	plateRow
 } from './geometry';
 
 /** how long a card you're shown stays face up */
@@ -121,7 +121,7 @@ export class PeekMoves {
 	/** A card in someone's four, on the stage, and how wide it shows: theirs are at their seat unless a row shows them. */
 	spotAt(owner: string, slot: number): { at: Pt; w: number; upright: boolean } {
 		if (owner === this.#p.me()) return { at: mineAt(slot), w: MINE_W, upright: true };
-		const row = this.beam?.owner === owner ? beamRow() : this.#p.up() === owner ? upRow() : null;
+		const row = this.beam?.owner === owner ? beamRow() : this.#p.up() === owner ? plateRow() : null;
 		if (row) return { at: row.at[slot]!, w: row.w, upright: true };
 		return { at: this.#p.stage.avatarAt(owner), w: SEAT_W, upright: true };
 	}

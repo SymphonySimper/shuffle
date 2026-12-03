@@ -2,7 +2,7 @@
 // the felt (the two places a turn draws from), yours in a row along the
 // bottom, and the card in play held up in Telly's beam under him. Everyone
 // else's four stay in their hands, off the table, until a power brings them
-// up to you or into the beam.
+// onto your plate or into the beam.
 import { project, STAGE_H, STAGE_W, type Pt } from '../table/geometry';
 
 /** the deck and the pile, on the felt */
@@ -44,11 +44,12 @@ export interface Row {
 	w: number;
 }
 
-/** Someone's four brought up to you by your power: just above yours, in the same order, a little closer together to clear the seats beside them. */
-export const UP_W = 46;
-export const upRow = (): Row => ({
-	at: [0, 1, 2, 3].map((slot) => [STAGE_W / 2 + (slot - 1.5) * (UP_W + 16), MINE_Y - 146]),
-	w: UP_W
+/** Your power's plate: it slides up over the bottom of the table, with who to pick along its top and their four in a column over each of yours. */
+export const PLATE_TOP = 272;
+export const PLATE_TABS_Y = PLATE_TOP + 46;
+export const plateRow = (): Row => ({
+	at: [0, 1, 2, 3].map((slot) => [mineAt(slot)[0], MINE_Y - 153]),
+	w: MINE_W
 });
 
 /** Someone's four up in Telly's beam, for everyone: someone else's power, or the round's end. */

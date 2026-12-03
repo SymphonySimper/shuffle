@@ -406,17 +406,17 @@ game over ranks everyone by them.
     go once it's up). The deck and the pile glow to be tapped on your turn;
     your bar has KNOCK, THROW IT AWAY, SKIP IT or SWAP. A knocker's seat reads
     KNOCKED.
-*   **Powers that reach someone** (`peek/FourRow`): the seats you can reach
-    glow. Tap one and their four come out of the seat into a row just above
-    yours, numbered 1 to 4 in the same order as yours, with the rest of the
-    table dimmed; the other seats stay softly lit, so you can tap another to
-    change your mind (or the same one to send them back) until you tap one of
-    their cards. Looking turns it up for you and uses the power. For a swap,
-    pick one of theirs and one of yours: both numbers light, a dotted arrow
-    joins them and SWAP in the bar does it. When someone else uses a power on
-    a player, that player's four rise into Telly's beam for everyone,
-    numbered, the card in question lifted, under a line like "DEV LOOKS AT
-    BILAL'S 3".
+*   **Powers that reach someone** (`peek/Plate`, `peek/FourRow`): the table
+    dims and a plate slides up over its bottom half. Along its top are the
+    players you can reach, the first one picked; tap another to see theirs
+    instead, until you tap one of their cards. Their four lie on the plate
+    numbered 1 to 4, each over the one of yours with the same number, and
+    taps off the plate do nothing. Looking turns it up for you and uses the
+    power. For a swap, pick one of theirs and one of yours: both light, a
+    dotted arrow joins them and SWAP in the bar does it. When someone else
+    uses a power on a player, that player's four rise into Telly's beam for
+    everyone, numbered, the card in question lifted, under a line like "DEV
+    LOOKS AT BILAL'S 3".
 *   **A deal** (`peek/cardMoves`): last round's cards fly back into the deck,
     Telly lifts it in his beam and shuffles it in the air (poker's shuffle,
     `table/shuffler`), deals four to each seat round the table and turns the

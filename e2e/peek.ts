@@ -4,7 +4,7 @@
 // to end the game. After every move it checks what each player sees: no
 // errors, nothing off screen or scrolling sideways, one player to act,
 // everyone shown the same player acting, nobody else's cards on the table
-// until a power brings them up, and every screen agreeing on everyone's
+// until a power brings them onto a plate or into the beam, and every screen agreeing on everyone's
 // rounds won.
 //   GAMES=2,4,6 ROUNDS=2 SEED=7 node e2e/peek.ts   (needs `just dev-local`)
 import { mkdirSync } from 'node:fs';
@@ -166,7 +166,7 @@ async function turn(p: Player, knock: boolean): Promise<string> {
 	const bar = page.locator('.bar');
 	const mine = page.locator('button.card:not([disabled])');
 	const theirs = page.locator('button.pick');
-	const seats = page.locator('.seat.pickable, .seat.soft');
+	const who = page.locator('button.who:not([disabled])');
 	const did: string[] = [];
 	const knockBtn = bar.getByRole('button', { name: 'KNOCK' });
 	if (knock && (await knockBtn.count())) {
@@ -200,13 +200,12 @@ async function turn(p: Player, knock: boolean): Promise<string> {
 				stage = await stageNow(page, stage);
 				continue;
 			}
-			// a power that reaches others: bring someone's four up, maybe change your mind
-			for (let pick = 0; pick < 2 && (await seats.count()); pick++) {
-				const seat = await any(seats);
-				did.push(`brought up ${await seat.getAttribute('aria-label')}`);
-				await seat.click();
+			// a power that reaches others: the plate's up with someone's four; maybe pick another
+			for (let pick = 0; pick < 2 && (await who.count()) > 1 && rand() < 0.5; pick++) {
+				const tab = await any(who);
+				did.push(`picked ${await tab.getAttribute('aria-label')}`);
+				await tab.click();
 				await page.waitForTimeout(450);
-				if (rand() < 0.7) break;
 			}
 			if (await theirs.count()) {
 				const t = await any(theirs);

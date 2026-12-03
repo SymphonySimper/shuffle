@@ -1,8 +1,7 @@
 <!--
 	Someone else's four in a row, numbered 1 to 4 in the same order as yours:
-	brought up above yours when your power picks them, or up in Telly's beam
-	for everyone when someone else's power reaches them (and at the round's
-	end). The cards come out of the seat and go back to it. A card being
+	on your plate when your power picks them, or up in Telly's beam for
+	everyone when someone else's power reaches them (and at the round's end). The cards come out of the seat and go back to it. A card being
 	looked at or swapped lifts; for a swap, an arrow joins it to yours.
 -->
 <script lang="ts">
@@ -19,8 +18,8 @@
 		row,
 		from,
 		name,
-		label,
-		labelY,
+		label = null,
+		labelY = 0,
 		faces,
 		lit = [],
 		picked = null,
@@ -33,9 +32,9 @@
 		/** their seat: the cards come out of it and go back */
 		from: Pt;
 		name: string;
-		label: string;
+		label?: string | null;
 		/** where the label's middle shows */
-		labelY: number;
+		labelY?: number;
 		faces: (Card | null)[];
 		/** being looked at or swapped */
 		lit?: number[];
@@ -69,14 +68,14 @@
 		if (picked === null || !arrowTo) return null;
 		const [x0, y0] = row.at[picked]!;
 		// from under its number to the top of yours
-		const [sx, sy] = [x0, y0 + h / 2 + 28];
+		const [sx, sy] = [x0, y0 + h / 2 + 26];
 		const [ex, ey] = arrowTo;
-		return `M${sx} ${sy} C ${sx} ${sy + 14}, ${ex} ${ey - 14}, ${ex} ${ey}`;
+		return `M${sx} ${sy} C ${sx} ${sy + 18}, ${ex} ${ey - 18}, ${ex} ${ey}`;
 	});
 </script>
 
 <div class="row" class:calm={quality.low}>
-	<p class="label" style:top="{labelY}px">{label}</p>
+	{#if label}<p class="label" style:top="{labelY}px">{label}</p>{/if}
 	{#each row.at as [x, y], slot (slot)}
 		{@const face = faces[slot] ?? null}
 		<div
@@ -139,6 +138,7 @@
 	.row {
 		position: absolute;
 		inset: 0;
+		z-index: 3;
 		pointer-events: none;
 	}
 	.label {

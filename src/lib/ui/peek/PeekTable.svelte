@@ -2,8 +2,8 @@
 	The Peek table: poker's felt, seats and Telly. Everyone else holds their
 	four in hand, off the table; the deck and the pile sit side by side in the
 	middle, the card in play up in Telly's beam, and your four along the
-	bottom over your bar. When your power reaches someone, the seats you can
-	pick glow and the one you tap brings their four up above yours, numbered
+	bottom over your bar. When your power reaches someone, a plate slides up
+	with who you can pick along its top and their four over yours, numbered
 	like yours; when someone else's power reaches someone, that four rises
 	into Telly's beam for everyone. It turns the game's events into what
 	everyone sees; the cards' moves live in cardMoves.svelte.ts.
@@ -31,7 +31,6 @@
 		type PeekView,
 		type Power
 	} from '#lib/rules/client.ts';
-	import { fadeIn, fadeOut } from '../motion';
 	import { readyLine } from '../format';
 	import BackToEnd from '../table/BackToEnd.svelte';
 	import BeamLayer from '../table/BeamLayer.svelte';
@@ -64,13 +63,13 @@
 		mineAt,
 		MINE_W,
 		pileSpot,
-		upRow,
-		UP_W
+		plateRow
 	} from './geometry';
 	import { peekLineup } from './lineup';
 	import MyFour from './MyFour.svelte';
 	import PeekDock, { type DockMove } from './PeekDock.svelte';
 	import PeekEnd from './PeekEnd.svelte';
+	import Plate from './Plate.svelte';
 	import Wins from './Wins.svelte';
 
 	let {
@@ -128,7 +127,7 @@
 		}
 	}
 
-	// your power: the seat you've brought up (yours to change till you look), and what you've picked
+	// your power: whose four are on your plate (yours to change till you look), and what you've picked
 	let target = $state<string | null>(null);
 	let mine = $state<number | null>(null);
 	let theirs = $state<number | null>(null);
@@ -152,7 +151,7 @@
 		untrack(() => view.handNo)
 	);
 	const turnLive = $derived(!!legal && !cards.heldLanding && !cards.dealingNow);
-	/** your power reaches other seats: tap one to bring their four up */
+	/** your power reaches other seats: the plate comes up */
 	const reaching = $derived(
 		turnLive &&
 			legal!.stage === 'power' &&
@@ -165,15 +164,19 @@
 			.map((k) => k.slice(0, k.lastIndexOf(':')))
 			.find((owner) => owner !== me?.userId) ?? null
 	);
-	/** whose four are up above yours */
-	const up: string | null = $derived(
-		looked?.owner ?? (reaching ? target : null) ?? kept ?? shownOwner
+	/** who your power can reach, round the table from you */
+	const reachable = $derived(
+		reaching ? others.filter((p) => legal!.targets.includes(p.userId)) : []
 	);
-	function pickSeat(userId: string) {
-		if (!reaching || !legal!.targets.includes(userId)) return void onseat?.(userId);
+	/** whose four are on your plate */
+	const up: string | null = $derived(
+		looked?.owner ?? (reaching ? (target ?? reachable[0]?.userId) : null) ?? kept ?? shownOwner
+	);
+	function pickWho(userId: string) {
+		if (userId === up) return;
 		play('tap', { volume: 0.4 });
 		theirs = null;
-		target = target === userId ? null : userId;
+		target = userId;
 	}
 	function pickTheirs(slot: number) {
 		if (!up || !reaching) return;
@@ -188,11 +191,11 @@
 		if (looked || power === 'swap') mine = mine === slot ? null : slot;
 	}
 	const swapReady = $derived(
-		turnLive && mine !== null && (!!looked || (power === 'swap' && !!target && theirs !== null))
+		turnLive && mine !== null && (!!looked || (power === 'swap' && !!up && theirs !== null))
 	);
 	function swap() {
 		if (!swapReady) return;
-		const [owner, slot] = looked ? [looked.owner, looked.slot] : [target!, theirs!];
+		const [owner, slot] = looked ? [looked.owner, looked.slot] : [up!, theirs!];
 		keep(owner);
 		void send({ kind: 'trade', slot: mine!, target: owner, theirs: slot });
 	}
@@ -204,8 +207,6 @@
 		const l = legal!;
 		if (l.stage === 'draw') return 'TAP THE DECK OR THE PILE';
 		if (l.place) return 'TAP ONE OF YOURS TO SWAP IT IN';
-		if (reaching && !target)
-			return power === 'swap' ? 'TAP SOMEONE TO SWAP WITH' : 'TAP SOMEONE TO LOOK';
 		return power === 'lookMine' ? POWER_HINT.lookMine : null;
 	});
 	const upLabel = $derived.by(() => {
@@ -213,9 +214,9 @@
 		const name = nameOf(up).toUpperCase();
 		if (looked) return `SWAP ONE OF YOURS FOR ${name}'S ${looked.slot + 1}?`;
 		if (!reaching) return name;
-		if (power !== 'swap') return `${name} · TAP ONE TO LOOK`;
+		if (power !== 'swap') return 'LOOK AT ONE OF THEIRS';
 		if (theirs !== null && mine !== null) return `${name}'S ${theirs + 1} FOR YOUR ${mine + 1}`;
-		return `${name} · ONE OF THEIRS, ONE OF YOURS`;
+		return 'SWAP ONE OF THEIRS WITH YOURS';
 	});
 
 	// between rounds: who won; once half the table is ready, Telly counts down to the deal
@@ -460,12 +461,19 @@
 			top: view.top
 		};
 	});
-	const upFrom = $derived(up ? stage.avatarAt(up) : null);
+	/** the plate's tabs: everyone you could pick, or just whose four you've picked */
+	const plateWho = $derived(
+		(reaching ? reachable : others.filter((p) => p.userId === up)).map((p) => ({
+			userId: p.userId,
+			name: p.name,
+			photo: avatars.get(p.userId) ?? null
+		}))
+	);
 	/** where your picked card's top is, for a swap's arrow */
 	const mineTop = $derived.by((): Pt | null => {
 		if (mine === null) return null;
 		const [x, y] = mineAt(mine);
-		return [x, y - MINE_W * 0.7 - 22];
+		return [x, y - MINE_W * 0.7 - 14];
 	});
 	const pile = $derived(
 		[...view.under, ...(view.top === null ? [] : [view.top])].slice(
@@ -556,20 +564,8 @@
 				/>
 			{/key}
 		{/if}
-		{#if up}
-			<div
-				class="dim"
-				style:left="{-stage.offX / stage.scale}px"
-				style:top="{-stage.offY / stage.scale}px"
-				style:width="{stage.boxW / stage.scale}px"
-				style:height="{stage.boxH / stage.scale}px"
-				in:fadeIn
-				out:fadeOut
-			></div>
-		{/if}
 		{#each others as p, i (p.userId)}
 			{@const [ax, ay] = stage.avatarAt(p.userId)}
-			{@const reach = reaching && legal!.targets.includes(p.userId)}
 			<SeatTile
 				x={ax}
 				y={ay}
@@ -577,7 +573,7 @@
 				userId={p.userId}
 				photo={avatars.get(p.userId) ?? null}
 				stack={null}
-				acting={view.toAct === p.userId && !reaching}
+				acting={view.toAct === p.userId}
 				idle={view.toAct === p.userId && clock.now - view.turnStartedAt > SKIP_WAIT_MS}
 				folded={p.inRound && p.folded && playing}
 				away={p.status === 'sitting_out'}
@@ -586,23 +582,31 @@
 				ready={!!result && skippers.has(p.userId)}
 				side={stage.sideOf(p.userId)}
 				tag={knocked === p.userId ? 'KNOCKED' : null}
-				pickable={reach && (!target || target === p.userId)}
-				soft={reach && !!target && target !== p.userId}
-				onclick={() => pickSeat(p.userId)}
+				onclick={() => onseat?.(p.userId)}
 			>
 				{#snippet badge()}
 					{#if p.wins > 0}<Wins n={p.wins} />{/if}
 				{/snippet}
 			</SeatTile>
 		{/each}
-		{#if up && upFrom}
+		{#if up && me}
+			<Plate
+				box={{
+					left: -stage.offX / stage.scale,
+					top: -stage.offY / stage.scale,
+					width: stage.boxW / stage.scale,
+					height: stage.boxH / stage.scale
+				}}
+				hint={upLabel}
+				who={plateWho}
+				on={up}
+				onpick={reaching ? pickWho : null}
+			/>
 			{#key up}
 				<FourRow
-					row={upRow()}
-					from={upFrom}
+					row={plateRow()}
+					from={stage.avatarAt(up)}
 					name={nameOf(up)}
-					label={upLabel}
-					labelY={upRow().at[0]![1] - UP_W * 0.7 - 22}
 					faces={cards.facesOf(up, null)}
 					lit={looked ? [looked.slot] : (cards.lit[up] ?? [])}
 					picked={looked ? looked.slot : theirs}
@@ -726,11 +730,6 @@
 	}
 	.said {
 		position: absolute;
-	}
-	/* your power has brought someone's four up: the whole table steps back, the seats stay tappable */
-	.dim {
-		position: absolute;
-		background: rgba(10, 0, 16, 0.42);
 	}
 	@keyframes beckon {
 		50% {

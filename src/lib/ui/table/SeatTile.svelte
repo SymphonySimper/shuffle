@@ -36,7 +36,6 @@
 		count = null,
 		out = false,
 		pickable = false,
-		soft = false,
 		outAt = 25,
 		settled = true,
 		tag = null,
@@ -71,8 +70,6 @@
 		out?: boolean;
 		/** Pile-Up: tap to choose this player (who a 7 swaps hands with) */
 		pickable?: boolean;
-		/** could be picked instead of the one picked: a fainter ring */
-		soft?: boolean;
 		outAt?: number;
 		/** Pile-Up: no cards still flying to them (a count passing 1 mid-deal isn't their last card) */
 		settled?: boolean;
@@ -98,7 +95,6 @@
 	class:winner
 	class:knocked={out}
 	class:pickable
-	class:soft
 	style:left="{x}px"
 	style:top="{y}px"
 	style:--lx="{lean?.x ?? 0}px"
@@ -369,11 +365,6 @@
 			0 0 0 7px rgba(255, 207, 74, 0.28),
 			0 0 22px 8px rgba(255, 190, 60, 0.45);
 		animation: pulse 1.4s ease-in-out infinite;
-	}
-	.soft .frame {
-		box-shadow:
-			0 0 0 2px rgba(255, 210, 58, 0.55),
-			0 0 8px 2px rgba(255, 205, 60, 0.3);
 	}
 	.badge {
 		position: absolute;
