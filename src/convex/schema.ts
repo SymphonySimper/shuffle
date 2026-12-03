@@ -17,7 +17,12 @@ export const vPileSettings = v.object({
 	spinVictimPicks: v.boolean(),
 	outAt: v.number()
 });
-export const vSettings = v.union(vHoldemSettings, vPileSettings);
+export const vPeekSettings = v.object({
+	game: v.literal('peek'),
+	startingChips: vChips,
+	ante: v.number()
+});
+export const vSettings = v.union(vHoldemSettings, vPileSettings, vPeekSettings);
 export const vVote = v.object({
 	type: v.union(
 		v.literal('kick'),

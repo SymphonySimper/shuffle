@@ -9,9 +9,8 @@ import {
 	type Outcome,
 	type RoomSettings
 } from '../../lib/rules/games';
-import { results } from '../../lib/rules/holdem/engine';
+import { results, type Banked } from '../../lib/rules/bank';
 import { DEALER_NAME, IDLE_END_MS } from '../../lib/rules/holdem/settings';
-import type { HoldemState } from '../../lib/rules/holdem/types';
 import { fail, membersOf } from './util';
 
 /** The rules of the game a state belongs to (every state carries its settings). */
@@ -184,7 +183,7 @@ export async function finishGame(ctx: MutationCtx, room: Doc<'rooms'>, now: numb
 	const rules = rulesOf(state);
 	const { value, events } = must(rules.endGame(state, now));
 	await writeGame(ctx, room, game, value, events, now);
-	if (rules.kind === 'holdem') await recordResults(ctx, room, game, value as HoldemState, now);
+	if (rules.kind !== 'pileup') await recordResults(ctx, room, game, value as Banked, now);
 	await ctx.db.patch(game._id, { status: 'ended', endedAt: now });
 	const members = await membersOf(ctx, room._id);
 	for (const m of members) await ctx.db.patch(m._id, { ready: false, kickedFromGame: null });
@@ -195,12 +194,12 @@ export async function finishGame(ctx: MutationCtx, room: Doc<'rooms'>, now: numb
 	await ctx.db.patch(room._id, { status: 'lobby', vote, lastActivityAt: now });
 }
 
-/** Poker's chip results, for history and everyone's chips-up-overall. */
+/** A chip game's results (poker, Peek), for history and everyone's chips-up-overall. */
 async function recordResults(
 	ctx: MutationCtx,
 	room: Doc<'rooms'>,
 	game: Doc<'games'>,
-	value: HoldemState,
+	value: Banked,
 	now: number
 ) {
 	const res = results(value);

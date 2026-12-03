@@ -13,9 +13,7 @@ export const DEALER_NAME = 'Telly';
 export const MAX_SEATS = 8;
 export const MIN_PLAYERS = 2;
 export const IDLE_END_MS = 2 * 60 * 60 * 1000;
-export const INTEREST_PERCENT = 2;
-/** How long the next deal waits for a broke player to answer Telly's loan offer. */
-export const LOAN_OFFER_MS = 60_000;
+export { INTEREST_PERCENT, LOAN_OFFER_MS } from '../bank';
 
 export const DEFAULT_SETTINGS: Settings = {
 	startingChips: DEFAULT_STARTING_CHIPS,

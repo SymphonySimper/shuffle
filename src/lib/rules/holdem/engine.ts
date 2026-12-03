@@ -1,30 +1,22 @@
 import { dealDue as nextDealDue, everyoneReady, withDealClock } from '../nextDeal';
 import type { Card } from '../cards';
 import {
-	add,
-	choosePayment,
-	fromAmount,
-	isValidAmount,
-	noChips,
-	pay,
-	SMALLEST,
-	sub,
-	takeFrom,
-	valueOf
-} from '../chips';
+	award,
+	borrow as lend,
+	chargeInterest,
+	floorChip,
+	offerLoans,
+	openAccount,
+	payIn,
+	pendingOffer as offerPending,
+	pocket as pocketRest,
+	takeCut
+} from '../bank';
+import { add, isValidAmount, noChips, takeFrom, valueOf } from '../chips';
 import { bestHand, compareScores, type HandValue } from '../evaluator';
-import {
-	INTEREST_PERCENT,
-	LOAN_OFFER_MS,
-	loanCap,
-	MAX_SEATS,
-	MIN_PLAYERS,
-	minBet,
-	startingStack
-} from './settings';
+import { MAX_SEATS, MIN_PLAYERS, minBet } from './settings';
 import type {
 	GameEvent,
-	GameResults,
 	HandResult,
 	HoldemState,
 	Intent,
@@ -37,7 +29,7 @@ import { BETTING_PHASES } from './types';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const fail = <T>(code: string): Result<T> => ({ ok: false, code });
-const floorChip = (n: number): number => Math.floor(n / SMALLEST) * SMALLEST;
+export { conservationGap, results } from '../bank';
 
 export function createGame(
 	settings: Settings,
@@ -67,18 +59,8 @@ export function createGame(
 }
 
 function newPlayer(state: HoldemState, userId: string, name: string, seat: number): Player {
-	state.dealer.issued += startingStack(state.settings);
 	return {
-		userId,
-		name,
-		seat,
-		status: 'active',
-		stack: clone(state.settings.startingChips),
-		debt: 0,
-		borrowed: 0,
-		interestCharged: 0,
-		interestAccrual: 0,
-		repaid: 0,
+		...openAccount(state.dealer, state.settings, userId, name, seat),
 		hole: [],
 		inHand: false,
 		folded: false,
@@ -189,29 +171,9 @@ function commit(
 	events: GameEvent[],
 	countsTowardBet = true
 ): boolean {
-	const payment = pay(p.stack, amount);
-	if (!payment) return false;
-	const over = valueOf(payment.change);
-	const inPot = over > 0 ? choosePayment(s.pot, over) : null;
-	const fromPot = inPot !== null && valueOf(inPot) === over;
-	if (fromPot) {
-		p.stack = add(sub(p.stack, payment.tossed), inPot);
-		s.pot = add(sub(s.pot, inPot), payment.tossed);
-	} else {
-		p.stack = payment.stackAfter;
-		s.pot = add(s.pot, payment.received);
-	}
+	if (!payIn(s, p, amount, reason, events)) return false;
 	p.contributed += amount;
 	if (countsTowardBet) p.streetBet += amount;
-	events.push({ t: 'chips', from: p.userId, to: 'pot', chips: payment.tossed, reason });
-	if (over > 0)
-		events.push({
-			t: 'chips',
-			from: fromPot ? 'pot' : 'dealer',
-			to: p.userId,
-			chips: fromPot ? inPot : payment.change,
-			reason: 'change'
-		});
 	if (valueOf(p.stack) === 0) p.allIn = true;
 	return true;
 }
@@ -241,25 +203,7 @@ export function startHand(state: HoldemState, deck: Card[], now: number): Result
 	const dealt = s.players.filter(canBeDealt).sort((a, b) => a.seat! - b.seat!);
 	for (const p of dealt) p.inHand = true;
 
-	for (const p of dealt) {
-		if (p.debt <= 0) continue;
-		const room = p.borrowed - p.interestCharged;
-		if (room <= 0) {
-			p.interestAccrual = 0;
-			continue;
-		}
-		p.interestAccrual += p.debt * INTEREST_PERCENT;
-		let charged = 0;
-		while (p.interestAccrual >= SMALLEST * 100 && charged + SMALLEST <= room) {
-			p.interestAccrual -= SMALLEST * 100;
-			charged += SMALLEST;
-		}
-		if (charged > 0) {
-			p.debt += charged;
-			p.interestCharged += charged;
-			events.push({ t: 'interest', userId: p.userId, amount: charged });
-		}
-	}
+	chargeInterest(dealt, events);
 
 	const buttonP =
 		s.button === null ? dealt[0]! : (nextFrom(s, s.button, (p) => p.inHand) ?? dealt[0]!);
@@ -595,12 +539,9 @@ function finishHand(s: HoldemState, now: number, events: GameEvent[]) {
 
 	for (const [userId, amount] of won) {
 		const p = findPlayer(s, userId)!;
-		const { given, remaining } = takeFrom(s.pot, amount);
-		s.pot = remaining;
-		p.stack = add(p.stack, given);
+		award(s, p, amount, events);
 		const v = values.get(userId);
 		result.winners.push({ userId, amount, category: v?.category ?? null, cards: v?.cards ?? [] });
-		events.push({ t: 'chips', from: 'pot', to: userId, chips: given, reason: 'win' });
 		events.push({
 			t: 'win',
 			userId,
@@ -608,42 +549,10 @@ function finishHand(s: HoldemState, now: number, events: GameEvent[]) {
 			category: v?.category ?? null,
 			uncontested: !contested
 		});
-		const profit = amount - p.contributed;
-		if (p.debt > 0 && profit > 0) {
-			const repay = Math.min(p.debt, floorChip(profit / 2));
-			if (repay > 0) {
-				const payment = pay(p.stack, repay)!;
-				p.stack = payment.stackAfter;
-				p.debt -= repay;
-				p.repaid += repay;
-				s.dealer.repaid += repay;
-				events.push({
-					t: 'chips',
-					from: userId,
-					to: 'dealer',
-					chips: payment.tossed,
-					reason: 'repay'
-				});
-				if (valueOf(payment.change) > 0)
-					events.push({
-						t: 'chips',
-						from: 'dealer',
-						to: userId,
-						chips: payment.change,
-						reason: 'change'
-					});
-				events.push({ t: 'repay', userId, amount: repay });
-			}
-		}
+		takeCut(s, p, amount - p.contributed, events);
 	}
-	if (pocket > 0) {
-		const { given, remaining } = takeFrom(s.pot, pocket);
-		s.pot = remaining;
-		s.dealer.pocketed += pocket;
-		result.pocketed = pocket;
-		events.push({ t: 'chips', from: 'pot', to: 'dealer', chips: given, reason: 'pocket' });
-		events.push({ t: 'pocket', amount: pocket });
-	}
+	pocketRest(s, pocket, events);
+	result.pocketed = pocket;
 	if (valueOf(s.pot) !== 0) throw new Error('pot not empty after payout');
 	for (const p of s.players)
 		if (p.inHand && valueOf(p.stack) === 0) events.push({ t: 'bust', userId: p.userId });
@@ -661,29 +570,8 @@ function finishHand(s: HoldemState, now: number, events: GameEvent[]) {
 }
 
 /** Only while Telly's offer is open: once the next hand is under way, not for a showdown. */
-function borrow(state: HoldemState, userId: string, amount: number): Result<HoldemState> {
-	const p = findPlayer(state, userId);
-	if (!p || p.seat === null) return fail('NOT_SEATED');
-	if (!pendingOffer(state).includes(userId)) return fail('LOAN_NOT_ALLOWED');
-	if (!isValidAmount(amount) || amount <= 0) return fail('BAD_AMOUNT');
-	if (amount > loanCap(state.settings)) return fail('LOAN_OVER_CAP');
-	const s = clone(state);
-	const q = findPlayer(s, userId)!;
-	const chips = fromAmount(amount);
-	q.stack = add(q.stack, chips);
-	q.debt += amount;
-	q.borrowed += amount;
-	q.status = 'active';
-	s.dealer.lent += amount;
-	return {
-		ok: true,
-		value: s,
-		events: [
-			{ t: 'chips', from: 'dealer', to: userId, chips, reason: 'loan' },
-			{ t: 'loan', userId, amount }
-		]
-	};
-}
+const borrow = (state: HoldemState, userId: string, amount: number): Result<HoldemState> =>
+	lend(state, state.handNo, userId, amount);
 
 function setSitting(state: HoldemState, userId: string, out: boolean): Result<HoldemState> {
 	const p = findPlayer(state, userId);
@@ -742,54 +630,15 @@ export function startDealClock(s: HoldemState, now: number): HoldemState {
 export const dealDue = (s: HoldemState): number | null =>
 	nextDealDue(s, s.lastHand, s.offer?.handNo === s.handNo);
 
-/** Broke and seated: Telly makes this player an offer, however much they already owe. */
-const tempted = (p: Player) => p.seat !== null && p.status === 'active' && valueOf(p.stack) === 0;
-
 /** Who Telly's loan offer is still waiting on (borrowing, sitting out or leaving answers it). */
-export function pendingOffer(s: HoldemState): string[] {
-	if (s.phase !== 'between' || !s.offer || s.offer.handNo !== s.handNo) return [];
-	return s.offer.userIds.filter((id) => {
-		const p = findPlayer(s, id);
-		return !!p && tempted(p);
-	});
-}
+export const pendingOffer = (s: HoldemState): string[] => offerPending(s, s.handNo);
 
-/**
- * The next hand is due. Broke players who could still borrow first get an offer
- * and LOAN_OFFER_MS to answer (`wait`); once everyone has answered or the time is
- * up, whoever never answered sits out and the hand can be dealt.
- */
-export function beforeHand(
+/** The next hand is due: Telly's loan offer goes first (`bank.offerLoans`). */
+export const beforeHand = (
 	state: HoldemState,
 	now: number
-): { value: HoldemState; events: GameEvent[]; wait: number | null } {
-	const none = { value: state, events: [], wait: null };
-	if (state.phase !== 'between') return none;
-	if (!state.offer || state.offer.handNo !== state.handNo) {
-		const broke = state.players.filter(tempted);
-		const funded = state.players.filter(canBeDealt);
-		if (!broke.length || funded.length + broke.length < MIN_PLAYERS) return none;
-		const s = clone(state);
-		s.offer = {
-			handNo: s.handNo,
-			userIds: broke.map((p) => p.userId),
-			until: now + LOAN_OFFER_MS
-		};
-		return { value: s, events: [], wait: LOAN_OFFER_MS };
-	}
-	const pending = pendingOffer(state);
-	if (pending.length && now < state.offer.until)
-		return { value: state, events: [], wait: state.offer.until - now };
-	const s = clone(state);
-	s.offer = null;
-	const events: GameEvent[] = [];
-	for (const id of pending) {
-		const p = findPlayer(s, id)!;
-		p.status = 'sitting_out';
-		events.push({ t: 'seat', userId: id, status: 'sitting_out', seat: p.seat });
-	}
-	return { value: s, events, wait: null };
-}
+): { value: HoldemState; events: GameEvent[]; wait: number | null } =>
+	offerLoans(state, state.handNo, now, (p) => canBeDealt(p as Player), MIN_PLAYERS);
 
 export function endGame(state: HoldemState, now: number): Result<HoldemState> {
 	if (state.phase === 'ended') return fail('GAME_NOT_RUNNING');
@@ -819,39 +668,4 @@ export function endGame(state: HoldemState, now: number): Result<HoldemState> {
 	setTurn(s, null, now);
 	events.push({ t: 'gameEnd' });
 	return { ok: true, value: s, events };
-}
-
-export function results(s: HoldemState): GameResults {
-	const S = startingStack(s.settings);
-	const players = s.players.map((p) => {
-		const finalStack = valueOf(p.stack);
-		const net = finalStack - S - p.debt;
-		return {
-			userId: p.userId,
-			name: p.name,
-			finalStack,
-			debt: p.debt,
-			borrowed: p.borrowed,
-			interestCharged: p.interestCharged,
-			net,
-			netStacks: Math.round((net / S) * 1000) / 1000
-		};
-	});
-	const outstanding = s.players.reduce((a, p) => a + p.debt, 0);
-	const net = -players.reduce((a, p) => a + p.net, 0);
-	return {
-		players,
-		dealer: {
-			lent: s.dealer.lent,
-			repaid: s.dealer.repaid,
-			pocketed: s.dealer.pocketed,
-			outstanding,
-			net
-		}
-	};
-}
-
-export function conservationGap(s: HoldemState): number {
-	const onTable = s.players.reduce((a, p) => a + valueOf(p.stack), 0) + valueOf(s.pot);
-	return onTable - (s.dealer.issued + s.dealer.lent - s.dealer.repaid - s.dealer.pocketed);
 }

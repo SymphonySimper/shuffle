@@ -20,6 +20,18 @@ const vIntent = v.union(
 	v.object({ kind: v.literal('take') }),
 	v.object({ kind: v.literal('keep') }),
 	v.object({ kind: v.literal('pick'), color: vColor }),
+	// Peek (draw and take are Pile-Up's too)
+	v.object({ kind: v.literal('knock') }),
+	v.object({ kind: v.literal('place'), slot: v.number() }),
+	v.object({ kind: v.literal('toss') }),
+	v.object({ kind: v.literal('look'), target: v.string(), slot: v.number() }),
+	v.object({
+		kind: v.literal('trade'),
+		slot: v.number(),
+		target: v.string(),
+		theirs: v.number()
+	}),
+	v.object({ kind: v.literal('pass') }),
 	// poker
 	v.object({ kind: v.literal('fold') }),
 	v.object({ kind: v.literal('check') }),

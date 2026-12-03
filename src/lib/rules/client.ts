@@ -40,3 +40,33 @@ export type { PilePublicPlayer, PileSeatView, PileView } from './pileup/views';
 export { DEAL_CLOCK_MS } from './nextDeal';
 export { HAND_SIZE, OUT_MAX, OUT_MIN, PILE_DEFAULTS } from './pileup/settings';
 export { cardGuide, pileSummary, type GuideRow } from './pileup/presentation';
+export type { PeekLegal } from './peek/engine';
+export type {
+	Glimpse,
+	PeekEvent,
+	PeekHand,
+	PeekIntent,
+	PeekRound,
+	PeekSettings,
+	Power,
+	Spot
+} from './peek/types';
+export type { PeekPublicPlayer, PeekSeatView, PeekView } from './peek/views';
+export {
+	ANTE_MAX,
+	knockPenalty,
+	OPENING_SLOTS,
+	PEEK_CARDS,
+	PEEK_DEFAULTS,
+	pointsOf,
+	powerOf,
+	totalOf,
+	validatePeekSettings
+} from './peek/settings';
+export {
+	peekGuide,
+	peekRules,
+	peekSummary,
+	POWER_HINT,
+	type PeekGuideRow
+} from './peek/presentation';

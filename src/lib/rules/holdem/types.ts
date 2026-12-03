@@ -1,3 +1,4 @@
+import type { Account, LoanOffer, MoneyEvent, SeatStatus } from '../bank';
 import type { Card } from '../cards';
 import type { NextDeal } from '../nextDeal';
 import type { Chips } from '../chips';
@@ -13,19 +14,9 @@ export interface Settings {
 	skipPreflop?: boolean;
 }
 
-export type SeatStatus = 'active' | 'sitting_out' | 'left' | 'kicked';
+export type { ChipReason, GameResults, LoanOffer, PlayerResult, SeatStatus } from '../bank';
 
-export interface Player {
-	userId: string;
-	name: string;
-	seat: number | null;
-	status: SeatStatus;
-	stack: Chips;
-	debt: number;
-	borrowed: number;
-	interestCharged: number;
-	interestAccrual: number;
-	repaid: number;
+export interface Player extends Account {
 	hole: Card[];
 	inHand: boolean;
 	folded: boolean;
@@ -68,12 +59,6 @@ export interface HoldemState {
 	offer?: LoanOffer | null;
 }
 
-export interface LoanOffer {
-	handNo: number;
-	userIds: string[];
-	until: number;
-}
-
 export type Intent =
 	| { kind: 'fold' }
 	| { kind: 'check' }
@@ -96,7 +81,6 @@ export type GameEvent = { only?: string } & (
 			dealt: string[];
 	  }
 	| { t: 'hole'; cards: Card[] }
-	| { t: 'chips'; from: string; to: string; chips: Chips; reason: ChipReason }
 	| {
 			t: 'act';
 			userId: string;
@@ -111,33 +95,10 @@ export type GameEvent = { only?: string } & (
 	| { t: 'board'; street: Phase; cards: Card[] }
 	| { t: 'reveal'; userId: string; cards: Card[]; category: Category; best: Card[] }
 	| { t: 'win'; userId: string; amount: number; category: Category | null; uncontested: boolean }
-	| { t: 'repay'; userId: string; amount: number }
-	| { t: 'pocket'; amount: number }
-	| { t: 'loan'; userId: string; amount: number }
-	| { t: 'interest'; userId: string; amount: number }
-	| { t: 'bust'; userId: string }
+	| MoneyEvent
 	| { t: 'handEnd'; handNo: number }
 	| { t: 'seat'; userId: string; status: SeatStatus; seat: number | null }
 	| { t: 'gameEnd' }
 );
 
-export type ChipReason =
-	'ante' | 'blind' | 'bet' | 'change' | 'win' | 'refund' | 'loan' | 'repay' | 'pocket' | 'issue';
-
 export type Result<T> = { ok: true; value: T; events: GameEvent[] } | { ok: false; code: string };
-
-export interface PlayerResult {
-	userId: string;
-	name: string;
-	finalStack: number;
-	debt: number;
-	borrowed: number;
-	interestCharged: number;
-	net: number;
-	netStacks: number;
-}
-
-export interface GameResults {
-	players: PlayerResult[];
-	dealer: { lent: number; repaid: number; pocketed: number; outstanding: number; net: number };
-}

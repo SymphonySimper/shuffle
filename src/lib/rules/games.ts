@@ -1,6 +1,7 @@
 // What the server needs from a game, the same for every game: the backend
 // (src/convex) talks to the rules only through `rulesFor`. Each game keeps its
 // own state, intents, events and views; this module only routes to them.
+import { fullDeck } from './cards';
 import { deriveDeck, shuffleWith } from './deck';
 import * as holdem from './holdem/engine';
 import { validateSettings } from './holdem/settings';
@@ -11,18 +12,24 @@ import * as pile from './pileup/engine';
 import { validatePileSettings } from './pileup/settings';
 import type { PileEvent, PileIntent, PileSettings, PileState } from './pileup/types';
 import { pileSeatView, pileView } from './pileup/views';
+import * as peek from './peek/engine';
+import { validatePeekSettings } from './peek/settings';
+import type { PeekEvent, PeekIntent, PeekSettings, PeekState } from './peek/types';
+import { peekSeatView, peekView } from './peek/views';
 
-export type GameKind = 'holdem' | 'pileup';
-export type RoomSettings = Settings | PileSettings;
-export type AnyState = HoldemState | PileState;
-export type AnyEvent = GameEvent | PileEvent;
-export type AnyIntent = Intent | PileIntent;
+export type GameKind = 'holdem' | 'pileup' | 'peek';
+export type RoomSettings = Settings | PileSettings | PeekSettings;
+export type AnyState = HoldemState | PileState | PeekState;
+export type AnyEvent = GameEvent | PileEvent | PeekEvent;
+export type AnyIntent = Intent | PileIntent | PeekIntent;
 export type Outcome =
 	{ ok: true; value: AnyState; events: AnyEvent[] } | { ok: false; code: string };
 
 /** Poker rooms made before there was a choice have no `game`. */
-export const gameOf = (s: RoomSettings): GameKind =>
-	(s as PileSettings).game === 'pileup' ? 'pileup' : 'holdem';
+export const gameOf = (s: RoomSettings): GameKind => {
+	const game = (s as { game?: string }).game;
+	return game === 'pileup' || game === 'peek' ? game : 'holdem';
+};
 
 export interface Rules {
 	kind: GameKind;
@@ -120,5 +127,37 @@ const pileRules: Rules = {
 	pendingOffer: () => []
 };
 
-export const rulesFor = (settings: RoomSettings): Rules =>
-	gameOf(settings) === 'pileup' ? pileRules : holdemRules;
+const PEEK_TURN = new Set(['draw', 'take', 'knock', 'place', 'toss', 'look', 'trade', 'pass']);
+
+const peekRules: Rules = {
+	kind: 'peek',
+	validate: (s) => validatePeekSettings(s as PeekSettings),
+	create: (settings, gameNo, seated, key) =>
+		peek.createGame(settings as PeekSettings, gameNo, seated, key),
+	canStart: (s) => peek.canStartRound(s as PeekState),
+	start: (s, seed, now) => {
+		const p = s as PeekState;
+		return peek.startRound(
+			p,
+			shuffleWith(seed, `peek:${p.gameNo}:${p.roundNo + 1}`, fullDeck()),
+			now
+		);
+	},
+	act: (s, userId, intent, now) => peek.act(s as PeekState, userId, intent as PeekIntent, now),
+	isTurnIntent: (kind) => PEEK_TURN.has(kind),
+	publicView: (s) => peekView(s as PeekState),
+	seatView: (s, userId) => peekSeatView(s as PeekState, userId),
+	sitDown: (s, userId, name, seat) => peek.sitDown(s as PeekState, userId, name, seat),
+	leaveSeat: (s, userId, now, kicked) => peek.leaveSeat(s as PeekState, userId, now, kicked),
+	forcedSkip: (s, userId, turnNo, now) => peek.forcedSkip(s as PeekState, userId, turnNo, now),
+	endGame: (s, now) => peek.endGame(s as PeekState, now),
+	handNo: (s) => (s as PeekState).roundNo,
+	between: (s) => s.phase === 'between',
+	dealDue: (s) => peek.dealDue(s as PeekState),
+	settle: (s, now) => peek.startDealClock(s as PeekState, now),
+	beforeNext: (s, now) => peek.beforeRound(s as PeekState, now),
+	pendingOffer: (s) => peek.pendingOffer(s as PeekState)
+};
+
+const RULES: Record<GameKind, Rules> = { holdem: holdemRules, pileup: pileRules, peek: peekRules };
+export const rulesFor = (settings: RoomSettings): Rules => RULES[gameOf(settings)];
