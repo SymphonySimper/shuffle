@@ -6,7 +6,6 @@
 	import { api } from '#convex/_generated/api.js';
 	import { call } from '#lib/client/call.svelte.ts';
 	import {
-		ANTE_MAX,
 		DEFAULT_SETTINGS,
 		OUT_MAX,
 		OUT_MIN,
@@ -22,7 +21,6 @@
 		startingStack,
 		validateSettings,
 		type GameKind,
-		type PeekSettings,
 		type PileSettings,
 		type Settings
 	} from '#lib/rules/client.ts';
@@ -44,12 +42,6 @@
 	});
 
 	let start = $state(startingStack(DEFAULT_SETTINGS));
-	let peekAnte = $state(PEEK_DEFAULTS.ante);
-	const peek: PeekSettings = $derived({
-		game: 'peek',
-		startingChips: startingChipsFor(start),
-		ante: peekAnte
-	});
 	let ante = $state(DEFAULT_SETTINGS.ante);
 	let useBlinds = $state(false);
 	let showAll = $state(!!DEFAULT_SETTINGS.showAll);
@@ -71,7 +63,7 @@
 		game === 'holdem'
 			? (rulesSummary(settings).find((s) => s.title === 'This table')?.lines ?? [])
 			: game === 'peek'
-				? peekSummary(peek)
+				? peekSummary()
 				: pileSummary(pile)
 	);
 
@@ -82,7 +74,7 @@
 		const r = await call(
 			api.rooms.create,
 			{
-				settings: game === 'holdem' ? settings : game === 'peek' ? peek : pile,
+				settings: game === 'holdem' ? settings : game === 'peek' ? PEEK_DEFAULTS : pile,
 				locked,
 				leaveOthers
 			},
@@ -202,32 +194,6 @@
 			</section>
 		{:else if game === 'peek'}
 			<section>
-				<div class="line">
-					<span class="lbl">Starting chips<small>What everyone sits down with</small></span>
-					<div class="step">
-						<button aria-label="Fewer chips" onclick={() => (start = stepStart(false))}>−</button>
-						<span class="num">{start}</span>
-						<button aria-label="More chips" onclick={() => (start = stepStart(true))}>+</button>
-					</div>
-				</div>
-				<div class="line">
-					<span class="lbl">Ante<small>Everyone puts this in each round</small></span>
-					<div class="step">
-						<button
-							aria-label="Lower ante"
-							onclick={() => (peekAnte = step(peekAnte, -5, 5, ANTE_MAX))}
-						>
-							−
-						</button>
-						<span class="num">{peekAnte}</span>
-						<button
-							aria-label="Raise ante"
-							onclick={() => (peekAnte = step(peekAnte, 5, 5, ANTE_MAX))}
-						>
-							+
-						</button>
-					</div>
-				</div>
 				<label class="line">
 					<span class="lbl">Lock the door<small>Only people already in can join</small></span>
 					<Switch bind:checked={locked} />

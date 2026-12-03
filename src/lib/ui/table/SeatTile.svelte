@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { backOut } from 'svelte/easing';
 	import { scale } from 'svelte/transition';
 	import { quality } from '#lib/client/quality.svelte.ts';
@@ -35,9 +36,11 @@
 		count = null,
 		out = false,
 		pickable = false,
+		soft = false,
 		outAt = 25,
 		settled = true,
 		tag = null,
+		badge,
 		onclick
 	}: {
 		x: number;
@@ -68,11 +71,15 @@
 		out?: boolean;
 		/** Pile-Up: tap to choose this player (who a 7 swaps hands with) */
 		pickable?: boolean;
+		/** could be picked instead of the one picked: a fainter ring */
+		soft?: boolean;
 		outAt?: number;
 		/** Pile-Up: no cards still flying to them (a count passing 1 mid-deal isn't their last card) */
 		settled?: boolean;
 		/** a word over the tile that stays (Peek: KNOCKED), after what was said there has gone */
 		tag?: string | null;
+		/** a badge on the tile's lower inner corner (Peek: rounds won) */
+		badge?: Snippet;
 		onclick?: () => void;
 	} = $props();
 	const pop = (node: Element) =>
@@ -91,6 +98,7 @@
 	class:winner
 	class:knocked={out}
 	class:pickable
+	class:soft
 	style:left="{x}px"
 	style:top="{y}px"
 	style:--lx="{lean?.x ?? 0}px"
@@ -118,6 +126,7 @@
 					{count}
 				</span>
 			{/if}
+			{#if badge}<span class="badge" class:inner-left={side === 1}>{@render badge()}</span>{/if}
 			{#if tag}<span class="last" in:popIn={{ delay: 1900 }}>{tag}</span>{/if}
 			{#if ready}
 				<span class="voted" class:inner-left={side === 1} in:pop aria-label="ready">
@@ -360,6 +369,21 @@
 			0 0 0 7px rgba(255, 207, 74, 0.28),
 			0 0 22px 8px rgba(255, 190, 60, 0.45);
 		animation: pulse 1.4s ease-in-out infinite;
+	}
+	.soft .frame {
+		box-shadow:
+			0 0 0 2px rgba(255, 210, 58, 0.55),
+			0 0 8px 2px rgba(255, 205, 60, 0.3);
+	}
+	.badge {
+		position: absolute;
+		z-index: 2;
+		bottom: -7px;
+		right: -12px;
+	}
+	.badge.inner-left {
+		right: auto;
+		left: -12px;
 	}
 	.count {
 		position: absolute;

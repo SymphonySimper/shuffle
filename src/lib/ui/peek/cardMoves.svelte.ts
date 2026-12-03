@@ -3,8 +3,9 @@
 // beam, put into someone's four or thrown on the pile, two cards swapping
 // places, a card lifting while someone looks at it, the ones you're shown
 // turning face up for a moment, and everyone's four turning up at the end,
-// one player at a time. The felt shows what has landed, not what the server
-// already counts.
+// one player at a time up in the beam. Everyone else's four are in their
+// hands, so their cards fly to and from their seat unless a row is showing
+// them. The table shows what has landed, not what the server already counts.
 import { quality } from '#lib/client/quality.svelte.ts';
 import { play } from '#lib/client/sound.svelte.ts';
 import type { Card, Glimpse, PeekHand, Spot } from '#lib/rules/client.ts';
@@ -13,7 +14,17 @@ import { dealFlyMs, type Flights } from '../table/flights.svelte';
 import type { Pt } from '../table/geometry';
 import { Shuffler, shuffleMs } from '../table/shuffler.svelte';
 import type { Stage } from '../table/stage.svelte';
-import { deckSpot, gridOf, HELD_AT, HELD_W, mineAt, MINE_W, pileSpot } from './geometry';
+import {
+	beamRow,
+	deckSpot,
+	HELD_AT,
+	HELD_W,
+	mineAt,
+	MINE_W,
+	pileSpot,
+	SEAT_W,
+	upRow
+} from './geometry';
 
 /** how long a card you're shown stays face up */
 const SHOWN_MS = 3200;
@@ -25,9 +36,12 @@ const LIT_MS = 1700;
 const FLY_W = 34;
 /** between one card of the deal and the next */
 const DEAL_GAP = 85;
-/** at the round's end: between one card turning up and the next, and one player and the next */
-const FLIP_GAP = 110;
-const PLAYER_GAP = 260;
+/** someone's four up in the beam for someone else's power */
+const BEAM_MS = 2400;
+/** at the round's end, each player's four up in the beam: coming up, between one card turning up and the next, then held */
+const ARRIVE_MS = 260;
+const FLIP_GAP = 85;
+const HOLD_MS = 520;
 
 /** What was left on the table when a round ended, to gather into the deck. */
 export interface LeftOver {
@@ -43,6 +57,15 @@ export interface MoveParts {
 	flights: Flights;
 	/** your id, when you have a seat */
 	me: () => string | null;
+	/** whose four your power has brought up to you */
+	up: () => string | null;
+}
+
+/** Someone's four up in Telly's beam, for everyone. */
+export interface Beamed {
+	owner: string;
+	lit: number[];
+	label: string;
 }
 
 export class PeekMoves {
@@ -68,10 +91,14 @@ export class PeekMoves {
 	dealingNow = $state(false);
 	/** at the round's end: how many of each player's four have turned up so far */
 	flipped = $state<Record<string, number> | null>(null);
+	/** whose four are up in Telly's beam */
+	beam = $state<Beamed | null>(null);
 
 	#p: MoveParts;
 	#timers = new Set<ReturnType<typeof setTimeout>>();
 	#shown = new Set<string>();
+	#beamOff: ReturnType<typeof setTimeout> | null = null;
+	#beamGrip: ReturnType<Dealer['grab']> = null;
 
 	/** `round`: the round on the table when it opens, already dealt */
 	constructor(parts: MoveParts, round: number) {
@@ -79,6 +106,7 @@ export class PeekMoves {
 		this.dealt = round;
 		$effect(() => () => {
 			for (const t of this.#timers) clearTimeout(t);
+			if (this.#beamOff) clearTimeout(this.#beamOff);
 		});
 	}
 
@@ -90,12 +118,31 @@ export class PeekMoves {
 		this.#timers.add(t);
 	}
 
-	/** A card in someone's four, on the stage, and how wide it shows. */
+	/** A card in someone's four, on the stage, and how wide it shows: theirs are at their seat unless a row shows them. */
 	spotAt(owner: string, slot: number): { at: Pt; w: number; upright: boolean } {
-		const { stage } = this.#p;
 		if (owner === this.#p.me()) return { at: mineAt(slot), w: MINE_W, upright: true };
-		const c = gridOf(stage.slotOf(owner), stage.slots.size)[slot]!;
-		return { at: [c.x, c.y], w: c.w, upright: false };
+		const row = this.beam?.owner === owner ? beamRow() : this.#p.up() === owner ? upRow() : null;
+		if (row) return { at: row.at[slot]!, w: row.w, upright: true };
+		return { at: this.#p.stage.avatarAt(owner), w: SEAT_W, upright: true };
+	}
+
+	/** Someone's four up in Telly's beam for a while (`ms`; for good with none), the `lit` ones lifted. */
+	spotlight(owner: string, lit: number[], label: string, ms: number | null = BEAM_MS) {
+		const { dealer } = this.#p;
+		if (this.#beamOff) clearTimeout(this.#beamOff);
+		this.beam = { owner, lit, label };
+		if (!this.#beamGrip) {
+			const r = beamRow();
+			this.#beamGrip = dealer.grab([HELD_AT[0], r.at[0]![1]], { quiet: true });
+		}
+		this.#beamOff = ms === null ? null : setTimeout(() => this.unspotlight(), ms);
+	}
+	unspotlight() {
+		if (this.#beamOff) clearTimeout(this.#beamOff);
+		this.#beamOff = null;
+		this.beam = null;
+		this.#p.dealer.release(this.#beamGrip);
+		this.#beamGrip = null;
 	}
 	#fly(
 		from: { at: Pt; w: number; upright?: boolean },
@@ -132,6 +179,7 @@ export class PeekMoves {
 		this.lit = {};
 		this.flipped = null;
 		this.faceUp = {};
+		if (this.beam) this.unspotlight();
 		this.#shown.clear();
 		if (quality.low || !stage.el) {
 			this.dealing = {};
@@ -295,14 +343,19 @@ export class PeekMoves {
 		}
 	}
 
+	#each = (hands: PeekHand[]) =>
+		ARRIVE_MS + 4 * FLIP_GAP + (hands.length > 4 ? HOLD_MS / 2 : HOLD_MS);
+	/** whose four turn up in the beam at the round's end: everyone's but yours, which turn up where they are */
+	#beamed = (hands: PeekHand[]) => hands.filter((h) => h.userId !== this.#p.me());
 	/** how long everyone's four takes to turn up at the round's end */
 	revealMs(hands: PeekHand[]) {
-		return quality.low || !this.#p.stage.el ? 0 : hands.length * (4 * FLIP_GAP + PLAYER_GAP);
+		if (quality.low || !this.#p.stage.el) return 0;
+		return Math.max(1, this.#beamed(hands).length) * this.#each(hands);
 	}
 
 	/**
 	 * The round is over: nobody's four shows until it turns up, `after` ms
-	 * from now, and the pot goes after that (the round's end waits for both).
+	 * from now (the round's end waits for it).
 	 */
 	expectReveal(hands: PeekHand[], after: number) {
 		if (quality.low || !this.#p.stage.el) return;
@@ -310,22 +363,39 @@ export class PeekMoves {
 		this.busyUntil = Math.max(this.busyUntil, Date.now() + after + this.revealMs(hands) + 1400);
 	}
 
-	/** Everyone's four turns up, a card at a time, one player after another. How long it takes. */
-	reveal(hands: PeekHand[]): number {
+	/**
+	 * Everyone's four turns up, a card at a time: yours where they are, then
+	 * everyone else's up in the beam, one player after another, the winners
+	 * last. How long it takes.
+	 */
+	reveal(hands: PeekHand[], nameOf: (userId: string) => string, winners: Set<string>): number {
 		if (!this.flipped) return 0;
-		const each = 4 * FLIP_GAP + PLAYER_GAP;
+		const each = this.#each(hands);
 		const ms = this.revealMs(hands);
-		hands.forEach((h, p) => {
-			if (h.userId !== this.#p.me())
-				this.#later(p * each, () => this.#p.dealer.look(this.#p.stage.avatarAt(h.userId)[0]));
+		const flip = (owner: string, at: number) => {
 			for (let slot = 0; slot < 4; slot++)
-				this.#later(p * each + slot * FLIP_GAP, () => {
+				this.#later(at + slot * FLIP_GAP, () => {
 					if (!this.flipped) return;
-					this.flipped = { ...this.flipped, [h.userId]: slot + 1 };
+					this.flipped = { ...this.flipped, [owner]: slot + 1 };
 					play('flip', { volume: 0.45 });
 				});
+		};
+		const mine = hands.find((h) => h.userId === this.#p.me());
+		if (mine) flip(mine.userId, 0);
+		const beamed = this.#beamed(hands).sort(
+			(a, b) => +winners.has(a.userId) - +winners.has(b.userId)
+		);
+		beamed.forEach((h, p) => {
+			this.#later(p * each, () =>
+				this.spotlight(h.userId, [], nameOf(h.userId).toUpperCase(), null)
+			);
+			flip(h.userId, p * each + ARRIVE_MS);
 		});
-		this.#later(ms, () => this.#p.dealer.rest());
+		// a winner's four stay up while the table takes it in
+		this.#later(ms, () => {
+			if (this.beam && !winners.has(this.beam.owner)) this.unspotlight();
+			this.#p.dealer.rest();
+		});
 		return ms;
 	}
 	/** a player's four has all turned up (or there was nothing to wait for) */

@@ -2,7 +2,7 @@
 	Dev only: the Peek table, fed by the real rules engine in the page, so it
 	can be played and checked without a backend. Your moves go to the engine;
 	the others play by themselves.
-	/dev/peek?n=5&at=turn     at: turn | drawn | taken | look | swap | knocked | between | offer
+	/dev/peek?n=5&at=turn     at: turn | drawn | taken | look | swap | peek | theirs | knocked | between
 	/dev/peek?spec            watch instead of play
 	/dev/peek?live&pace=900   the others play on (ms between their moves)
 	/dev/peek?live&auto       everyone plays by themselves, you too
@@ -16,7 +16,6 @@
 	import { shuffleWith } from '#lib/rules/deck.ts';
 	import {
 		act,
-		beforeRound,
 		createGame,
 		legalActions,
 		startDealClock,
@@ -63,23 +62,29 @@
 			KEY
 		);
 		s = must(startRound(s, shuffleWith(KEY, 'dev', fullDeck()), T - 60_000));
-		for (const p of s.players) p.glimpses = [];
+		for (const [i, p] of s.players.entries()) [p.glimpses, p.wins] = [[], (i * 2) % 3];
 		const top = cards('9h')[0]!;
 		onDeck(s, '9h');
 		s.deck.shift();
 		s.discard = [...cards('Qs'), top];
 		s.deck = s.deck.filter((c) => !s.discard.includes(c));
-		if (at === 'drawn' || at === 'look' || at === 'swap') {
-			onDeck(s, at === 'look' ? '9d' : at === 'swap' ? 'Jc' : '2d');
+		if (at === 'drawn' || at === 'look' || at === 'swap' || at === 'peek') {
+			onDeck(s, at === 'look' ? '9d' : at === 'swap' ? 'Jc' : at === 'peek' ? 'Ks' : '2d');
 			s = must(act(s, 'p0', { kind: 'draw' }, T));
 			if (at !== 'drawn') s = must(act(s, 'p0', { kind: 'toss' }, T));
 		}
 		if (at === 'taken') s = must(act(s, 'p0', { kind: 'take' }, T));
+		if (at === 'theirs') {
+			s.toAct = 'p1';
+			onDeck(s, 'Jd');
+			s = must(act(s, 'p1', { kind: 'draw' }, T));
+			s = must(act(s, 'p1', { kind: 'toss' }, T));
+		}
 		if (at === 'knocked') {
 			s.toAct = 'p1';
 			s = must(act(s, 'p1', { kind: 'knock' }, T));
 		}
-		if (at === 'between' || at === 'offer') {
+		if (at === 'between') {
 			s.toAct = 'p1';
 			s = must(act(s, 'p1', { kind: 'knock' }, T));
 			while (s.phase === 'playing') {
@@ -88,12 +93,6 @@
 				s = must(act(s, who, { kind: 'place', slot: 1 }, T));
 			}
 			s.lastRound!.skipped = ['p2'];
-		}
-		if (at === 'offer') {
-			const p = s.players[0]!;
-			s.dealer.issued -= p.stack.reduce((a, c, i) => a + c * [5, 10, 25, 50][i]!, 0);
-			p.stack = [0, 0, 0, 0];
-			s = beforeRound(s, Date.now()).value;
 		}
 		return s;
 	}
@@ -133,11 +132,7 @@
 				over ||= Date.now();
 				if (Date.now() - over < 12_000) return void (t = setTimeout(step, pace));
 				over = 0;
-				const r = startRound(
-					beforeRound(s, Date.now()).value,
-					shuffleWith(KEY, `dev:${++round}`, fullDeck()),
-					Date.now()
-				);
+				const r = startRound(s, shuffleWith(KEY, `dev:${++round}`, fullDeck()), Date.now());
 				if (r.ok) commit(r.value, r.events);
 				t = setTimeout(step, pace * 3);
 				return;

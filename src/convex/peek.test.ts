@@ -58,12 +58,11 @@ async function startPeek(n = 3) {
 }
 
 describe('Peek at the table', () => {
-	it('deals a round: the table sees counts and the pot, each player only their own two', async () => {
+	it('deals a round: the table sees counts, each player only their own two', async () => {
 		const { t, users, roomId, view, seat } = await startPeek(3);
 		const v = await view();
 		expect(v.game).toBe('peek');
 		expect(v.handNo).toBe(1);
-		expect(v.potValue).toBe(30);
 		expect(v.players.map((p) => p.count)).toEqual([4, 4, 4]);
 		const tv = await t.query(internal.games.tableViewAsUser, { asUser: users[1]!, roomId });
 		expect(JSON.stringify(tv)).not.toContain('glimpses');
@@ -74,7 +73,7 @@ describe('Peek at the table', () => {
 		expect((await seat(users[0]!)).legal?.draw).toBe(true);
 	});
 
-	it('a knock goes round once, then the pot is paid out and the round shows everyone’s cards', async () => {
+	it('a knock goes round once, then the lowest wins the round and everyone’s cards show', async () => {
 		const { users, view, seat, act } = await startPeek(2);
 		const first = (await view()).toAct as Id<'users'>;
 		const other = users.find((u) => u !== first)!;
@@ -86,12 +85,13 @@ describe('Peek at the table', () => {
 		const v = await view();
 		expect(v.phase).toBe('between');
 		expect(v.lastRound?.hands).toHaveLength(2);
-		expect(v.potValue).toBe(0);
-		const total = v.players.reduce((a, p) => a + p.stackValue, 0) + v.lastRound!.pocketed;
-		expect(total).toBe(2 * v.startingStack);
+		const low = Math.min(...v.lastRound!.hands.map((h) => h.total));
+		const winners = v.lastRound!.hands.filter((h) => h.total === low).map((h) => h.userId);
+		expect(v.lastRound!.winners).toEqual(winners);
+		expect(v.players.filter((p) => p.wins === 1).map((p) => p.userId)).toEqual(winners);
 	});
 
-	it('an end vote records chip results that sum to zero', async () => {
+	it('an end vote ends the game without recording chip results', async () => {
 		const { t, users, roomId, act, view } = await startPeek(2);
 		const first = (await view()).toAct as Id<'users'>;
 		await act(first, { kind: 'knock' });
@@ -104,7 +104,7 @@ describe('Peek at the table', () => {
 		});
 		await t.mutation(internal.votes.castAsUser, { asUser: users[1]!, roomId, yes: true, ...build });
 		const rows = await t.run((ctx) => ctx.db.query('results').collect());
-		expect(rows).toHaveLength(3);
-		expect(rows.reduce((a, r) => a + r.net, 0)).toBe(0);
+		expect(rows).toHaveLength(0);
+		expect((await view()).phase).toBe('ended');
 	});
 });

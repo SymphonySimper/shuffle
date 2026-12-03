@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { conservationGap, LOAN_OFFER_MS, results } from '../bank';
 import { fullDeck, parseCard, parseCards } from '../cards';
-import { valueOf } from '../chips';
 import { shuffleWith } from '../deck';
 import {
 	act,
-	beforeRound,
 	canStartRound,
 	cardsInPlay,
 	createGame,
@@ -14,21 +11,20 @@ import {
 	forcedSkip,
 	leaveSeat,
 	legalActions,
-	pendingOffer,
 	sitDown,
 	startRound
 } from './engine';
 import { PEEK_DEFAULTS, pointsOf, powerOf, validatePeekSettings } from './settings';
-import type { PeekIntent, PeekSettings, PeekState } from './types';
+import type { PeekIntent, PeekState } from './types';
 import { peekSeatView, peekView } from './views';
 
 const T = 1_000;
 const KEY = '0'.repeat(64);
 const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
-function game(n = 3, settings: Partial<PeekSettings> = {}) {
+function game(n = 3) {
 	return createGame(
-		{ ...PEEK_DEFAULTS, ...settings },
+		{ ...PEEK_DEFAULTS },
 		1,
 		ids.slice(0, n).map((id, i) => ({ userId: id, name: id.toUpperCase(), seat: i })),
 		KEY
@@ -81,19 +77,14 @@ describe('the cards', () => {
 	});
 	it('settings are checked', () => {
 		expect(validatePeekSettings(PEEK_DEFAULTS)).toBe(null);
-		expect(validatePeekSettings({ ...PEEK_DEFAULTS, ante: 7 })).toBe('BAD_ANTE');
-		expect(validatePeekSettings({ ...PEEK_DEFAULTS, ante: 0 })).toBe('BAD_ANTE');
-		expect(validatePeekSettings({ ...PEEK_DEFAULTS, startingChips: [1, 0, 0, 0] })).toBe(
-			'BAD_STARTING_CHIPS'
-		);
+		expect(validatePeekSettings({ game: 'pileup' } as never)).toBe('BAD_GAME');
 	});
 });
 
 describe('a round', () => {
-	it('takes everyone’s ante, deals four each, turns one up and shows you your outside two', () => {
+	it('deals four each, turns one up and shows you your outside two', () => {
 		const s = must(startRound(game(3), shuffleWith(KEY, 'x', fullDeck()), T));
 		expect(s.phase).toBe('playing');
-		expect(valueOf(s.pot)).toBe(30);
 		for (const p of s.players) {
 			expect(p.cards).toHaveLength(4);
 			expect(p.known).toEqual([true, false, false, true]);
@@ -105,7 +96,6 @@ describe('a round', () => {
 		expect(s.discard).toHaveLength(1);
 		expect(cardsInPlay(s)).toBe(52);
 		expect(s.toAct).toBe('a');
-		expect(conservationGap(s)).toBe(0);
 	});
 
 	it('shows nobody else’s cards: the views hold only what you were shown', () => {
@@ -203,7 +193,7 @@ describe('a round', () => {
 		expect(s.players[1]!.cards).toEqual(parseCards('2c 2d 2h 2s'));
 	});
 
-	it('a knock gives everyone else one turn, then the lowest total takes the pot', () => {
+	it('a knock gives everyone else one turn, then the lowest total wins the round', () => {
 		let s = table({ a: 'Ah 2c 3d Kh', b: '9c 9d 9h 9s', c: 'Tc Td Th Ts' }, '5c');
 		s = play(s, 'a', { kind: 'knock' });
 		expect(s.knocker).toBe('a');
@@ -216,22 +206,19 @@ describe('a round', () => {
 		s = play(s, 'c', { kind: 'place', slot: 0 });
 		expect(s.phase).toBe('between');
 		const r = s.lastRound!;
-		expect(r.winners).toEqual([{ userId: 'a', amount: 30 }]);
+		expect(r.winners).toEqual(['a']);
 		expect(r.hands.find((h) => h.userId === 'a')!.total).toBe(6);
-		expect(r.penalty).toBe(0);
-		expect(valueOf(s.players[0]!.stack)).toBe(valueOf(PEEK_DEFAULTS.startingChips) + 20);
-		expect(conservationGap(s)).toBe(0);
+		expect(s.players.map((p) => p.wins)).toEqual([1, 0, 0]);
+		expect(peekView(s).players.map((p) => p.wins)).toEqual([1, 0, 0]);
 	});
 
-	it('a knock that doesn’t win pays twice the ante more, to the winner', () => {
+	it('a knock that isn’t lowest wins nothing', () => {
 		let s = table({ a: '9c 9d 9h 9s', b: 'Ah Ac Ad As' }, '5c');
 		s = play(s, 'a', { kind: 'knock' });
 		s = play(s, 'b', { kind: 'take' });
 		s = play(s, 'b', { kind: 'place', slot: 0 });
-		const r = s.lastRound!;
-		expect(r.penalty).toBe(20);
-		expect(r.winners).toEqual([{ userId: 'b', amount: 40 }]);
-		expect(conservationGap(s)).toBe(0);
+		expect(s.lastRound!.winners).toEqual(['b']);
+		expect(s.players.map((p) => p.wins)).toEqual([0, 1]);
 	});
 
 	it('a knocker’s cards can’t be swapped', () => {
@@ -243,33 +230,25 @@ describe('a round', () => {
 		expect(s.phase).toBe('between');
 	});
 
-	it('a tie splits the pot; a 5 that can’t be shared goes to Telly', () => {
+	it('a tie for lowest: everyone on it wins the round', () => {
 		let s = table({ a: 'Ah Ac Ad As', b: '2h Kh Kd 2c', c: 'Kc Ks Qc Qs' }, '5c', {
 			deck: '4c 6c'
 		});
-		s.pot = [3, 0, 0, 0];
-		s.dealer.issued -= 15;
 		s = play(s, 'a', { kind: 'knock' });
 		s = play(play(s, 'b', { kind: 'draw' }), 'b', { kind: 'toss' });
 		s = play(play(s, 'c', { kind: 'draw' }), 'c', { kind: 'toss' });
-		const r = s.lastRound!;
-		expect(r.winners).toEqual([
-			{ userId: 'a', amount: 5 },
-			{ userId: 'b', amount: 5 }
-		]);
-		expect(r.pocketed).toBe(5);
-		expect(conservationGap(s)).toBe(0);
+		expect(s.lastRound!.winners).toEqual(['a', 'b']);
+		expect(s.players.map((p) => p.wins)).toEqual([1, 1, 0]);
 	});
 
-	it('leaving mid-round folds you; the last one in takes the pot', () => {
+	it('leaving mid-round folds you; the last one in wins the round', () => {
 		let s = table({ a: '9c 9d 9h 9s', b: 'Ah Ac Ad As' }, '5c');
 		s = play(s, 'a', { kind: 'draw' });
 		s = must(leaveSeat(s, 'a', T, false));
 		expect(s.phase).toBe('between');
 		expect(s.lastRound!.uncontested).toBe(true);
-		expect(s.lastRound!.winners).toEqual([{ userId: 'b', amount: 20 }]);
+		expect(s.lastRound!.winners).toEqual(['b']);
 		expect(cardsInPlay(s)).toBe(52);
-		expect(conservationGap(s)).toBe(0);
 	});
 
 	it('a skipped turn folds and sits you out', () => {
@@ -293,42 +272,25 @@ describe('a round', () => {
 		expect(s.toAct).toBe('b');
 	});
 
-	it('the broke get Telly’s offer before the next round', () => {
-		let s = table({ a: 'Ah Ac Ad As', b: '9c 9d 9h 9s' }, '5c');
-		s.players[1]!.stack = [0, 0, 0, 0];
-		s.dealer.issued -= valueOf(PEEK_DEFAULTS.startingChips) - 10;
-		s.pot = [0, 2, 0, 0];
-		s = play(s, 'a', { kind: 'knock' });
-		s = play(s, 'b', { kind: 'take' });
-		s = play(s, 'b', { kind: 'place', slot: 0 });
-		expect(canStartRound(s)).toBe(false);
-		const offered = beforeRound(s, T);
-		expect(offered.wait).toBe(LOAN_OFFER_MS);
-		expect(pendingOffer(offered.value)).toEqual(['b']);
-		expect(peekSeatView(offered.value, 'b')!.loan.offered).toBe(true);
-		s = play(offered.value, 'b', { kind: 'borrow', amount: 100 });
-		expect(canStartRound(s)).toBe(true);
-		s = must(startRound(s, fullDeck(), T));
-		expect(s.players[1]!.debt).toBe(100);
-		expect(conservationGap(s)).toBe(0);
-	});
-
 	it('someone sitting down mid-round waits for the next one', () => {
 		let s = table({ a: 'Ah Ac Ad As', b: '9c 9d 9h 9s' }, '5c');
 		s = must(sitDown(s, 'z', 'Z', 5));
 		const z = s.players.find((p) => p.userId === 'z')!;
 		expect(z.inRound).toBe(false);
-		expect(conservationGap(s)).toBe(0);
+		expect(z.wins).toBe(0);
 	});
 
-	it('ending mid-round gives every ante back', () => {
-		const s = must(endGame(must(startRound(game(3), fullDeck(), T)), T));
-		for (const p of s.players) expect(valueOf(p.stack)).toBe(valueOf(PEEK_DEFAULTS.startingChips));
-		expect(results(s).players.every((p) => p.net === 0)).toBe(true);
+	it('ending mid-round keeps the rounds already won', () => {
+		let s = table({ a: 'Ah Ac Ad As', b: '9c 9d 9h 9s' }, '5c');
+		s = play(s, 'a', { kind: 'knock' });
+		s = play(play(s, 'b', { kind: 'take' }), 'b', { kind: 'place', slot: 0 });
+		s = must(endGame(must(startRound(s, fullDeck(), T)), T));
+		expect(s.phase).toBe('ended');
+		expect(s.players.map((p) => p.wins)).toEqual([1, 0]);
 	});
 });
 
-/** Random games of legal moves: every card stays somewhere and every chip adds up. */
+/** Random games of legal moves: every card stays somewhere and the lowest wins every round. */
 describe('a referee', () => {
 	const GAMES = process.env.DEEP ? 300 : 40;
 	const pick = <T>(xs: T[], r: number): T => xs[Math.floor(r * xs.length) % xs.length]!;
@@ -339,21 +301,17 @@ describe('a referee', () => {
 			const rand = () => (rng = (rng * 48271) % 2147483647) / 2147483647;
 			const size = 2 + (g % 7);
 			let s = createGame(
-				{ ...PEEK_DEFAULTS, ante: 5 * (1 + (g % 4)) },
+				{ ...PEEK_DEFAULTS },
 				g,
 				ids.slice(0, size).map((id, i) => ({ userId: id, name: id, seat: i })),
 				KEY
 			);
 			for (let round = 0; round < 6; round++) {
-				const before = beforeRound(s, T);
-				s = before.value;
-				for (const id of pendingOffer(s)) s = play(s, id, { kind: 'borrow', amount: 50 });
 				if (!canStartRound(s)) break;
 				s = must(startRound(s, shuffleWith(KEY, `r${g}:${round}`, fullDeck()), T));
 				let moves = 0;
 				while (s.phase === 'playing' && moves++ < 2000) {
 					expect(cardsInPlay(s)).toBe(52);
-					expect(conservationGap(s)).toBe(0);
 					const who = s.toAct!;
 					const legal = legalActions(s, who)!;
 					expect(legal).not.toBe(null);
@@ -388,18 +346,17 @@ describe('a referee', () => {
 					expect(me.userId).toBe(who);
 				}
 				expect(s.phase).toBe('between');
-				expect(valueOf(s.pot)).toBe(0);
 				expect(cardsInPlay(s)).toBe(52);
-				expect(conservationGap(s)).toBe(0);
 				const r = s.lastRound!;
+				expect(r.winners.length).toBeGreaterThan(0);
 				if (!r.uncontested && r.hands.length) {
 					const low = Math.min(...r.hands.map((h) => h.total));
-					for (const w of r.winners)
-						expect(r.hands.find((h) => h.userId === w.userId)!.total).toBe(low);
+					for (const w of r.winners) expect(r.hands.find((h) => h.userId === w)!.total).toBe(low);
 				}
 			}
+			const wins = s.players.reduce((a, p) => a + p.wins, 0);
 			s = must(endGame(s, T));
-			expect(results(s).players.reduce((a, p) => a + p.net, 0) + results(s).dealer.net).toBe(0);
+			expect(s.players.reduce((a, p) => a + p.wins, 0)).toBe(wins);
 		}
 	});
 });

@@ -1,76 +1,54 @@
 <!--
-	Your bar under the Peek table: your avatar and chips, the one move that isn't
-	a tap on the cards (KNOCK, THROW IT AWAY, SKIP a power, the next round), and
-	reactions. Telly's loan offer before a round opens the loan sheet over it,
-	as at poker.
+	Your bar under the Peek table: your avatar and rounds won, the one move
+	that isn't a tap on the cards (KNOCK, THROW IT AWAY, SKIP a power, SWAP
+	once a swap is picked, the next round), and reactions.
 -->
 <script lang="ts" module>
-	export type DockMove = 'knock' | 'toss' | 'pass' | 'skip' | 'return' | 'sitOut';
+	export type DockMove = 'knock' | 'toss' | 'pass' | 'skip' | 'return' | 'swap';
 </script>
 
 <script lang="ts">
 	import type { PeekLegal, PeekPublicPlayer } from '#lib/rules/client.ts';
-	import Num from '../kit/Num.svelte';
-	import { slideDown, slideUp } from '../motion';
 	import Avatar from '../table/Avatar.svelte';
-	import BetSheet from '../table/BetSheet.svelte';
 	import DockBar from '../table/DockBar.svelte';
 	import EmoteBubble from '../table/EmoteBubble.svelte';
+	import Wins from './Wins.svelte';
 
 	let {
 		me,
-		stack,
 		photo,
 		legal,
-		turnNo,
+		swap = false,
 		between = null,
 		status = null,
-		loan = null,
 		busy = false,
 		emote = null,
 		onaction,
-		onborrow,
 		onemote,
 		face = $bindable()
 	}: {
 		me: PeekPublicPlayer;
-		/** your chips as they show: winnings once they land */
-		stack: number;
 		photo: string | null;
 		legal: PeekLegal | null;
-		turnNo: number;
+		/** both cards of a swap are picked: SWAP confirms it */
+		swap?: boolean;
 		/** between rounds: whether you've asked for the next one */
 		between?: 'next' | 'ready' | null;
 		status?: string | null;
-		/** Telly's offer before the next round: the most he'll lend, and until when */
-		loan?: { max: number; until: number } | null;
 		busy?: boolean;
 		emote?: { id: string; char: string } | null;
 		onaction: (kind: DockMove) => void;
-		onborrow: (amount: number) => void;
 		onemote: (emote: string) => void;
 		face?: HTMLElement;
 	} = $props();
-
-	let sheet = $state(false);
-	let seen = 0;
-	$effect(() => {
-		const until = loan?.until ?? 0;
-		if (until && until !== seen) {
-			seen = until;
-			sheet = true;
-		}
-	});
-	const open = $derived(sheet && !!loan);
 </script>
 
-<DockBar {status} turn={!!legal} onemote={open ? null : onemote}>
+<DockBar {status} turn={!!legal} {onemote}>
 	{#snippet who()}
 		<span class="face" class:away={me.status !== 'active'} bind:this={face}>
 			<Avatar name={me.name} userId={me.userId} {photo} size={46} />
 		</span>
-		<span class="chips" aria-label="You have {stack}"><Num value={stack} /></span>
-		{#if me.debt > 0}<em class="debt">owes {me.debt}</em>{/if}
+		{#if me.wins > 0}<span class="wins"><Wins n={me.wins} /></span>{/if}
 		{#if emote}
 			<span class="said">
 				{#key emote.id}<EmoteBubble char={emote.char} />{/key}
@@ -78,7 +56,9 @@
 		{/if}
 	{/snippet}
 
-	{#if legal?.knock}
+	{#if swap}
+		<button class="btn-brass act" disabled={busy} onclick={() => onaction('swap')}>SWAP</button>
+	{:else if legal?.knock}
 		<button class="btn-brass act" disabled={busy} onclick={() => onaction('knock')}>KNOCK</button>
 	{:else if legal?.toss}
 		<button class="btn-ghost act" disabled={busy} onclick={() => onaction('toss')}>
@@ -88,8 +68,6 @@
 		<button class="btn-ghost act" disabled={busy} onclick={() => onaction('pass')}>
 			{legal.stage === 'trade' ? 'KEEP MINE' : 'SKIP IT'}
 		</button>
-	{:else if loan}
-		<button class="btn-brass act" disabled={busy} onclick={() => (sheet = true)}>BORROW</button>
 	{:else if me.status === 'sitting_out'}
 		<button class="btn-brass act" disabled={busy} onclick={() => onaction('return')}>
 			I'M BACK
@@ -105,23 +83,6 @@
 	{:else}
 		<div class="act"></div>
 	{/if}
-
-	{#snippet over()}
-		{#if open && loan}
-			<div class="sheet" in:slideUp out:slideDown>
-				<BetSheet
-					view={{ potValue: 0, currentBet: 0, turnNo }}
-					borrow={loan.max}
-					offer={{ until: loan.until }}
-					{me}
-					{busy}
-					onsend={(i) => i.kind === 'borrow' && ((sheet = false), onborrow(i.amount))}
-					onback={() => (sheet = false)}
-					onsitout={() => ((sheet = false), onaction('sitOut'))}
-				/>
-			</div>
-		{/if}
-	{/snippet}
 </DockBar>
 
 <style>
@@ -131,26 +92,10 @@
 	.face {
 		display: block;
 	}
-	.chips {
+	.wins {
 		position: absolute;
-		left: 50%;
-		bottom: -9px;
-		translate: -50% 0;
-		padding: 0 6px;
-		border-radius: 9px;
-		background: rgba(18, 6, 26, 0.92);
-		color: #ffcf4a;
-		font: 15px/19px var(--font-chunky);
-		white-space: nowrap;
-	}
-	.debt {
-		position: absolute;
-		bottom: calc(100% + 2px);
-		left: 50%;
-		translate: -50% 0;
-		font: 800 10px/1.2 var(--font-body);
-		color: #ff8a96;
-		white-space: nowrap;
+		right: -10px;
+		bottom: -6px;
 	}
 	.said {
 		position: absolute;
@@ -161,10 +106,5 @@
 		flex: 1;
 		min-width: 0;
 		height: 58px;
-	}
-	.sheet {
-		position: absolute;
-		inset: auto 0 0;
-		z-index: 8;
 	}
 </style>

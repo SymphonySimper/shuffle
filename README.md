@@ -4,8 +4,8 @@ Card games with friends in the browser, built for phones. Version 1 is
 No-Limit Texas Hold'em with house rules: real chip denominations with change,
 a 5-chip ante (blinds optional), house loans from a loan-shark dealer, and
 table votes instead of host powers (the host only deals the first hand).
-Pile-Up is a no-mercy shedding game, and Peek a memory game for the same chips:
-four cards face down, swap and peek, knock, lowest total takes the pot.
+Pile-Up is a no-mercy shedding game, and Peek a memory game: four cards face
+down, swap and peek, knock, lowest total wins the round.
 
 - Design: [docs/designs/shuffle.md](docs/designs/shuffle.md)
 - Stack: SvelteKit 3 (static SPA) on Vercel, Convex backend,

@@ -1,0 +1,220 @@
+<!--
+	Someone else's four in a row, numbered 1 to 4 in the same order as yours:
+	brought up above yours when your power picks them, or up in Telly's beam
+	for everyone when someone else's power reaches them (and at the round's
+	end). The cards come out of the seat and go back to it. A card being
+	looked at or swapped lifts; for a swap, an arrow joins it to yours.
+-->
+<script lang="ts">
+	import { cubicIn, cubicOut } from 'svelte/easing';
+	import { quality } from '#lib/client/quality.svelte.ts';
+	import type { Card } from '#lib/rules/client.ts';
+	import { flipIn } from '../motion';
+	import type { Pt } from '../table/geometry';
+	import PCard from '../table/PCard.svelte';
+	import type { Row } from './geometry';
+	import Total from './Total.svelte';
+
+	let {
+		row,
+		from,
+		name,
+		label,
+		labelY,
+		faces,
+		lit = [],
+		picked = null,
+		pickable = false,
+		arrowTo = null,
+		total = null,
+		onpick
+	}: {
+		row: Row;
+		/** their seat: the cards come out of it and go back */
+		from: Pt;
+		name: string;
+		label: string;
+		/** where the label's middle shows */
+		labelY: number;
+		faces: (Card | null)[];
+		/** being looked at or swapped */
+		lit?: number[];
+		/** the one you picked, for a swap */
+		picked?: number | null;
+		pickable?: boolean;
+		/** for a swap: the top of your card it goes to */
+		arrowTo?: Pt | null;
+		total?: { value: number; low: boolean } | null;
+		onpick?: (slot: number) => void;
+	} = $props();
+
+	const id = $props.id();
+	const h = $derived(row.w * 1.4);
+	const on = (slot: number) => picked === slot || lit.includes(slot);
+
+	/** out of the seat (and back into it), small to full size */
+	function seat(node: Element, { slot, back }: { slot: number; back: boolean }) {
+		const [x, y] = row.at[slot]!;
+		const [dx, dy] = [from[0] - x, from[1] - y];
+		return {
+			delay: quality.low ? 0 : slot * 45,
+			duration: quality.low ? 0 : back ? 220 : 300,
+			easing: back ? cubicIn : cubicOut,
+			css: (t: number) =>
+				`transform: translate(-50%, -50%) translate(${(dx * (1 - t)).toFixed(1)}px, ${(dy * (1 - t)).toFixed(1)}px) scale(${(0.35 + 0.65 * t).toFixed(3)}); opacity: ${Math.min(1, t * 3).toFixed(2)}`
+		};
+	}
+
+	const arrow = $derived.by(() => {
+		if (picked === null || !arrowTo) return null;
+		const [x0, y0] = row.at[picked]!;
+		// from under its number to the top of yours
+		const [sx, sy] = [x0, y0 + h / 2 + 28];
+		const [ex, ey] = arrowTo;
+		return `M${sx} ${sy} C ${sx} ${sy + 14}, ${ex} ${ey - 14}, ${ex} ${ey}`;
+	});
+</script>
+
+<div class="row" class:calm={quality.low}>
+	<p class="label" style:top="{labelY}px">{label}</p>
+	{#each row.at as [x, y], slot (slot)}
+		{@const face = faces[slot] ?? null}
+		<div
+			class="card"
+			class:up={on(slot)}
+			style:left="{x}px"
+			style:top="{y}px"
+			in:seat={{ slot, back: false }}
+			out:seat={{ slot, back: true }}
+		>
+			{#key face}
+				<span class="turn" in:flipIn>
+					{#if pickable}
+						<button
+							class="pick"
+							aria-label="{name}'s card {slot + 1}"
+							data-slot={slot}
+							onclick={() => onpick?.(slot)}
+						>
+							<PCard card={face} w={row.w} win={on(slot)} />
+						</button>
+					{:else}
+						<PCard card={face} w={row.w} win={on(slot)} />
+					{/if}
+				</span>
+			{/key}
+		</div>
+		<span class="num" class:on={on(slot)} style:left="{x}px" style:top="{y + h / 2 + 13}px">
+			{slot + 1}
+		</span>
+	{/each}
+	{#if total}
+		<Total
+			at={[row.at[3]![0] + row.w / 2 + 26, row.at[3]![1]]}
+			value={total.value}
+			low={total.low}
+		/>
+	{/if}
+	{#if arrow}
+		<svg class="arrow" aria-hidden="true">
+			<defs>
+				<marker
+					id="{id}-tip"
+					viewBox="0 0 10 10"
+					refX="5"
+					refY="5"
+					markerWidth="4"
+					markerHeight="4"
+					orient="auto-start-reverse"
+				>
+					<path class="tip" d="M0 0 10 5 0 10z" />
+				</marker>
+			</defs>
+			<path d={arrow} marker-start="url(#{id}-tip)" marker-end="url(#{id}-tip)" />
+		</svg>
+	{/if}
+</div>
+
+<style>
+	.row {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+	.label {
+		position: absolute;
+		left: 50%;
+		translate: -50% -50%;
+		margin: 0;
+		padding: 5px 14px;
+		border-radius: 16px;
+		background: rgba(18, 6, 26, 0.88);
+		font: 12.5px/1.2 var(--font-chunky);
+		letter-spacing: 1px;
+		color: #ffe9b0;
+		white-space: nowrap;
+	}
+	.card {
+		position: absolute;
+		transform: translate(-50%, -50%);
+		transition: translate 0.22s cubic-bezier(0.3, 1.4, 0.5, 1);
+		filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.4));
+	}
+	.up {
+		translate: 0 -10px;
+	}
+	.calm .card {
+		transition: none;
+	}
+	.turn {
+		display: block;
+	}
+	.pick {
+		display: block;
+		border: 0;
+		background: none;
+		pointer-events: auto;
+		cursor: pointer;
+		/* a bigger finger target than the card */
+		margin: -8px;
+		padding: 8px;
+	}
+	.num {
+		position: absolute;
+		translate: -50% -50%;
+		width: 20px;
+		height: 20px;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		font: 12px/1 var(--font-chunky);
+		color: rgba(255, 246, 230, 0.85);
+		background: rgba(18, 6, 26, 0.85);
+		box-shadow: 0 0 0 1.5px rgba(255, 233, 176, 0.35);
+		transition: scale 0.2s;
+	}
+	.num.on {
+		color: #3a1d00;
+		background: #ffcf4a;
+		box-shadow: 0 0 10px rgba(255, 200, 60, 0.8);
+		scale: 1.12;
+	}
+	.arrow {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+	}
+	.arrow .tip {
+		fill: #ffcf4a;
+		stroke: none;
+	}
+	.arrow path {
+		fill: none;
+		stroke: #ffcf4a;
+		stroke-width: 4;
+		stroke-linecap: round;
+		stroke-dasharray: 1 9;
+	}
+</style>

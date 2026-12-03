@@ -1,7 +1,7 @@
 <!--
 	Peek's end of a round, on the round-end screen every game shares
 	(`RoundEnd`): who knocked, then everyone's four turned up with their
-	total, lowest first, the winners gold.
+	total, lowest first, the winners gold with a round won each.
 -->
 <script lang="ts">
 	import PCard from '../table/PCard.svelte';
@@ -38,7 +38,7 @@
 		<p class="who">
 			{#if knocker}<b>
 					{knocker === 'You' ? 'YOU' : knocker.toUpperCase()} KNOCKED
-				</b>{' · '}{/if}{split ? 'a tie splits the pot' : 'lowest total takes the pot'}
+				</b>{' · '}{/if}{split ? 'a tie: everyone on it wins' : 'lowest total wins the round'}
 		</p>
 	{/snippet}
 	{#snippet side(row, tight)}

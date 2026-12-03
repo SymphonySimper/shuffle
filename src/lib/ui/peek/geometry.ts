@@ -1,18 +1,15 @@
 // Where Peek's cards sit: the deck and the pile side by side in the middle of
-// the felt (the two places a turn draws from), the pot under them, each other
-// player's four in a 2 x 2 on the felt in front of their seat, yours in a row
-// along the bottom, and the card in play held up in Telly's beam under him.
+// the felt (the two places a turn draws from), yours in a row along the
+// bottom, and the card in play held up in Telly's beam under him. Everyone
+// else's four stay in their hands, off the table, until a power brings them
+// up to you or into the beam.
 import { project, STAGE_H, STAGE_W, type Pt } from '../table/geometry';
-import type { Slot } from '../table/geometry';
 
 /** the deck and the pile, on the felt */
 export const DECK_AT: Pt = [129, 230];
 export const PILE_AT: Pt = [191, 230];
 /** one size for both, so they read as the two choices of a turn */
 export const MIDDLE_W = 48;
-/** one of someone else's four, on the felt, at a table of up to four others (smaller with more) */
-export const GRID_W = 32;
-const gridScale = (others: number) => (others <= 4 ? 1 : others <= 5 ? 0.8 : 0.74);
 /** your four, upright along the bottom of the stage, clear of the line over your bar */
 export const MINE_W = 62;
 export const MINE_GAP = 10;
@@ -41,37 +38,28 @@ function flatAt(u: number, v: number, w: number, rot: number): FlatCard {
 	return { x, y, w: w * k, rot };
 }
 
-/**
- * Someone else's four, 2 x 2 in front of their seat, upright to you so every
- * card reads the same way (top row 0 1, bottom row 2 3), with a slight turn
- * toward the seat; smaller at a full table. `others`: how many seats it
- * shares the table with.
- */
-export function gridOf(slot: Slot, others: number): FlatCard[] {
-	const [cu, cv] = gridMid(slot);
-	const k = gridScale(others);
-	const rot = slot.rot * 0.08;
-	return [
-		[-18, -24],
-		[18, -24],
-		[-18, 24],
-		[18, 24]
-	].map(([dx, dy]) => flatAt(cu + k * dx!, cv + k * dy!, GRID_W * k, rot));
+/** A row of someone else's four: where each card's middle is, and how wide they show. */
+export interface Row {
+	at: Pt[];
+	w: number;
 }
 
-/** Straight in from the seat (poker's cards sit off to one side): between its stack and its bet. */
-const gridMid = (slot: Slot): Pt => [
-	slot.stack[0] + (slot.bet[0] - slot.stack[0]) * 0.7,
-	slot.stack[1] + (slot.bet[1] - slot.stack[1]) * 0.7
-];
+/** Someone's four brought up to you by your power: just above yours, in the same order, a little closer together to clear the seats beside them. */
+export const UP_W = 46;
+export const upRow = (): Row => ({
+	at: [0, 1, 2, 3].map((slot) => [STAGE_W / 2 + (slot - 1.5) * (UP_W + 16), MINE_Y - 146]),
+	w: UP_W
+});
 
-/** The middle of someone's four on the stage, and a spot just past it toward the middle of the felt. */
-export function gridEdge(slot: Slot): { mid: Pt; out: Pt } {
-	const [x, y] = project(...gridMid(slot));
-	const [cx, cy] = project(160, 280);
-	const d = Math.hypot(cx - x, cy - y) || 1;
-	return { mid: [x, y], out: [x + ((cx - x) / d) * 40, y + ((cy - y) / d) * 40] };
-}
+/** Someone's four up in Telly's beam, for everyone: someone else's power, or the round's end. */
+export const BEAM_W = 38;
+export const beamRow = (): Row => ({
+	at: [0, 1, 2, 3].map((slot) => [STAGE_W / 2 + (slot - 1.5) * (BEAM_W + 10), HELD_AT[1]]),
+	w: BEAM_W
+});
+
+/** A card flying to or from a seat (theirs aren't on the table): small, at the avatar. */
+export const SEAT_W = 22;
 
 /** The pile, a little untidy: each card keeps the same skew wherever it shows. */
 export function pileCard(card: number): FlatCard {

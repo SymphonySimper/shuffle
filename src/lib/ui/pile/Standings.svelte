@@ -1,4 +1,4 @@
-<!-- The end of a Pile-Up game: everyone by rounds won, the leaders crowned. -->
+<!-- The end of a Pile-Up or Peek game: everyone by rounds won, the leaders crowned. -->
 <script lang="ts">
 	import Crown from '../kit/Crown.svelte';
 	import Avatar from '../table/Avatar.svelte';

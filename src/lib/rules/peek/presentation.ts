@@ -1,8 +1,6 @@
-import { INTEREST_PERCENT, loanLimit, startingValue } from '../bank';
 import { parseCard, type Card } from '../cards';
-import { DEALER_NAME } from '../holdem/settings';
-import { knockPenalty, PEEK_CARDS } from './settings';
-import type { PeekSettings, Power } from './types';
+import { PEEK_CARDS } from './settings';
+import type { Power } from './types';
 
 /** One row of the card guide: which cards, what they're called, what they do. */
 export interface PeekGuideRow {
@@ -50,30 +48,28 @@ export const POWER_HINT: Record<Power, string> = {
 	lookSwap: 'TAP ONE OF THEIRS TO LOOK'
 };
 
-export function peekSummary(s: PeekSettings): string[] {
+export function peekSummary(): string[] {
 	return [
-		`Everyone starts with ${startingValue(s)} chips and antes ${s.ante} a round.`,
-		`${PEEK_CARDS} cards face down each; you see two. Lowest total takes the pot.`,
-		`Knock and lose: pay ${knockPenalty(s)} more.`
+		`${PEEK_CARDS} cards face down each; you see two.`,
+		'Lowest total wins the round. Most rounds won wins the game.'
 	];
 }
 
-export function peekRules(s: PeekSettings): { title: string; lines: string[] }[] {
+export function peekRules(): { title: string; lines: string[] }[] {
 	return [
 		{
 			title: 'HOW A ROUND GOES',
 			lines: [
-				`Everyone antes ${s.ante} and gets ${PEEK_CARDS} cards face down. You see your outside two once, at the deal: remember them.`,
+				`Everyone gets ${PEEK_CARDS} cards face down. You see your outside two once, at the deal: remember them.`,
 				'Your turn: draw from the deck, or take the top of the pile. Swap it for one of yours (yours goes on the pile face up), or throw a card from the deck away.',
 				'Or knock instead: everyone else has one more turn, then every card turns up.',
-				`Lowest total takes the pot; a tie splits it. Knock without the lowest total and you pay ${knockPenalty(s)} more into it first. A knocker’s cards can’t be swapped.`
+				'Lowest total wins the round; on a tie, everyone on it wins. A knocker’s cards can’t be swapped.'
 			]
 		},
 		{
-			title: 'LOANS',
+			title: 'THE GAME',
 			lines: [
-				`Out of chips? ${DEALER_NAME} lends up to ${loanLimit(s)} before a round, as often as you go broke.`,
-				`Interest: ${INTEREST_PERCENT}% of what you owe each round you play. Half of each pot’s profit pays him back.`
+				'Each round won counts one. Whoever has won the most rounds when the game ends wins it.'
 			]
 		}
 	];

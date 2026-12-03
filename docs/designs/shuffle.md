@@ -22,8 +22,8 @@ Version 1 ships No-Limit Texas Hold'em for 2 to 8 players on a dim 2D bar
 table drawn in SVG, with an animated dealer. All game rules run on the server
 (Convex). The browser draws what the server sends and sends back the player's
 chosen move. The second game, Pile-Up, is a no-mercy-style shedding game
-(section "Pile-Up"); the third, Peek, is a memory game played for poker's
-chips (section "Peek"). Every game reaches the backend through one contract,
+(section "Pile-Up"); the third, Peek, is a memory game scored in rounds
+won (section "Peek"). Every game reaches the backend through one contract,
 `src/lib/rules/games.ts`.
 
 ## The Problem
@@ -370,18 +370,16 @@ knocked out), with the same ready faces, NEXT ROUND, SEE TABLE and trophy.
 
 ### Peek
 
-A memory game for chips, our own take on the old peek-and-swap folk game
-(Cambio, Golf) with the standard deck; not Cabo's name or its 0 to 13 deck. Its
-rules are a pure reducer in `src/lib/rules/peek/`, reached through
-`rules/games.ts` like the others. The money is poker's: `src/lib/rules/bank.ts`
-holds what both chip games share (paying in with change, Telly's loans,
-interest and cut, results), so Peek has the same stacks, pot, loan offer,
-history rows and game-over results.
+A memory game, our own take on the old peek-and-swap folk game (Cambio, Golf)
+with the standard deck; not Cabo's name or its 0 to 13 deck. Its rules are a
+pure reducer in `src/lib/rules/peek/`, reached through `rules/games.ts` like
+the others. No chips: like Pile-Up it keeps score, here in rounds won, and
+game over ranks everyone by them.
 
-*   **A round**: everyone dealt in antes (`ante`, 10 by default, 5 to 50) and
-    gets four cards face down; you see your outside two (slots 0 and 3) once,
-    face up on your screen for a few seconds after the deal. An eye under a
-    card marks one you have seen; what it is is yours to remember.
+*   **A round**: everyone gets four cards face down; you see your outside two
+    (slots 0 and 3) once, face up on your screen for a few seconds after the
+    deal. An eye under a card marks one you have seen; what it is is yours to
+    remember.
 *   **A turn**: draw from the deck (only you see it) or take the pile's top
     card (everyone sees it). Swap it for one of yours (yours goes face up on
     the pile), or throw a card from the deck away. Thrown straight from the
@@ -390,39 +388,49 @@ history rows and game-over results.
     then may swap it. A power can be skipped.
 *   **Knock** instead of drawing: everyone else has one more turn (a knocker's
     cards can't be swapped), then every card turns up. Ace 1, numbers as shown,
-    J Q and black K 10, red K 0. The lowest total takes the pot; a tie splits
-    it and Telly pockets what can't be split in 5s. A knocker without the
-    lowest total pays twice the ante more into the pot first.
+    J Q and black K 10, red K 0. The lowest total wins the round and scores 1;
+    everyone tied on it scores 1. A knocker who isn't lowest scores nothing.
 *   **Leaving the round** (sitting out on a skip vote, leaving the seat):
-    the cards go under the deck and the ante stays in the pot; the last one in
-    takes it. Ending the game mid-round gives every ante back.
-*   **What the server shows**: the table view has counts, the pile, the pot
-    and, while someone holds a card, that card only if it came off the pile.
-    Each seat view has which of your four you've seen and what you've just
-    been shown (`glimpses`, kept until your next turn starts), never your
-    cards themselves.
-*   **Table**: poker's felt, seats, Telly and chips. The deck and the pile
-    lie side by side in the middle (the two places a turn draws from), the
-    pot under them; each other player's four lie 2 x 2 straight in from their
-    seat, upright, smaller at a full table; your four stand in a row over
-    your bar, with the line saying what to do under them. The card in play is
-    held up in Telly's beam just under him (he lets go once it's up). The
-    deck and the pile glow to be tapped on your turn; your bar has KNOCK,
-    THROW IT AWAY or SKIP IT. A card being looked at lifts and glows for
-    everyone. A knocker's seat reads KNOCKED.
+    the cards go under the deck; the last one in wins the round. Ending the
+    game mid-round keeps the rounds already won.
+*   **What the server shows**: the table view has counts, the pile, everyone's
+    rounds won and, while someone holds a card, that card only if it came off
+    the pile. Each seat view has which of your four you've seen and what
+    you've just been shown (`glimpses`, kept until your next turn starts),
+    never your cards themselves.
+*   **Table**: poker's felt, seats and Telly. Nobody else's cards lie on the
+    table: a seat is just the player, with a gold crown badge counting their
+    rounds won. The deck and the pile lie side by side in the middle; your
+    four stand in a row over your bar, with the line saying what to do under
+    them. The card in play is held up in Telly's beam just under him (he lets
+    go once it's up). The deck and the pile glow to be tapped on your turn;
+    your bar has KNOCK, THROW IT AWAY, SKIP IT or SWAP. A knocker's seat reads
+    KNOCKED.
+*   **Powers that reach someone** (`peek/FourRow`): the seats you can reach
+    glow. Tap one and their four come out of the seat into a row just above
+    yours, numbered 1 to 4 in the same order as yours, with the rest of the
+    table dimmed; the other seats stay softly lit, so you can tap another to
+    change your mind (or the same one to send them back) until you tap one of
+    their cards. Looking turns it up for you and uses the power. For a swap,
+    pick one of theirs and one of yours: both numbers light, a dotted arrow
+    joins them and SWAP in the bar does it. When someone else uses a power on
+    a player, that player's four rise into Telly's beam for everyone,
+    numbered, the card in question lifted, under a line like "DEV LOOKS AT
+    BILAL'S 3".
 *   **A deal** (`peek/cardMoves`): last round's cards fly back into the deck,
     Telly lifts it in his beam and shuffles it in the air (poker's shuffle,
     `table/shuffler`), deals four to each seat round the table and turns the
     pile's first card up. Turns wait for it. Low effects skips straight to
     the dealt table.
 *   **The round's end**: Telly turns everyone's four up, one player after
-    another, and each four shows its total once up, gold for the lowest; then
-    the pot goes to the winner and the round-end screen lists everyone's four
-    with their totals.
+    another in his beam (yours turn in place), each four showing its total,
+    gold for the lowest and the winners last; their crowns tick up and the
+    round-end screen lists everyone's four with their totals and a +1 for
+    each winner.
 
 ### Loans and the dealer
 
-Poker's and Peek's (both through `rules/bank.ts`).
+Poker's (through `rules/bank.ts`).
 
 *   **When**: before a hand. When the next hand is due and a seated player is
     at zero chips with room under the cap (and a hand could follow), Telly

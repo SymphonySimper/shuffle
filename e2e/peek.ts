@@ -3,8 +3,9 @@
 // mix of moves (draws, takes, swaps, throws, every power, knocks), then a vote
 // to end the game. After every move it checks what each player sees: no
 // errors, nothing off screen or scrolling sideways, one player to act,
-// everyone shown the same player acting, and every screen agreeing on
-// everyone's chips once they land.
+// everyone shown the same player acting, nobody else's cards on the table
+// until a power brings them up, and every screen agreeing on everyone's
+// rounds won.
 //   GAMES=2,4,6 ROUNDS=2 SEED=7 node e2e/peek.ts   (needs `just dev-local`)
 import { mkdirSync } from 'node:fs';
 import { chromium, type Locator, type Page } from 'playwright-core';
@@ -94,22 +95,20 @@ async function looks(p: Player, when: string) {
 	for (const f of found) report(`${p.name} (${p.device}) ${when}: ${f}`);
 }
 
-/** What one screen shows: everyone's chips. */
-const stacks = (p: Player) =>
+/** What one screen shows: everyone's rounds won (no crown: none). */
+const wins = (p: Player) =>
 	p.page.evaluate((me) => {
 		const out: Record<string, number> = {};
-		for (const seat of document.querySelectorAll<HTMLElement>('.seat[aria-label]')) {
-			const st = seat.querySelector('.plate .st');
-			if (st) out[seat.getAttribute('aria-label')!] = Number(st.textContent!.trim());
-		}
-		const mine = document.querySelector('.bar .chips');
-		if (mine) out[me] = Number(mine.textContent!.replace(/\D/g, ''));
+		const count = (el: Element | null) => Number(el?.textContent!.replace(/\D/g, '') || 0);
+		for (const seat of document.querySelectorAll<HTMLElement>('.seat[aria-label]'))
+			out[seat.getAttribute('aria-label')!] = count(seat.querySelector('.badge'));
+		out[me] = count(document.querySelector('.bar .wins'));
 		return out;
 	}, p.name);
 
 const moving = (p: Player) => p.page.locator('.flights .fly').count();
 
-/** Every screen agrees on everyone's chips, once the chips in the air have landed. */
+/** Every screen agrees on everyone's rounds won, once the cards in the air have landed. */
 async function agree(players: Player[], when: string) {
 	const landedBy = Date.now() + 15_000;
 	while (Date.now() < landedBy && (await Promise.all(players.map(moving))).some((n) => n > 0))
@@ -118,11 +117,11 @@ async function agree(players: Player[], when: string) {
 	for (;;) {
 		await players[0]!.page.waitForTimeout(400);
 		const last = Date.now() > until;
-		const seen = await Promise.all(players.map(stacks));
+		const seen = await Promise.all(players.map(wins));
 		const bad: string[] = [];
 		for (const p of players) {
 			const views = seen.map((s) => s[p.name]).filter((n) => n !== undefined);
-			if (new Set(views).size > 1) bad.push(`screens disagree on ${p.name}'s chips: ${views}`);
+			if (new Set(views).size > 1) bad.push(`screens disagree on ${p.name}'s rounds won: ${views}`);
 		}
 		if (!bad.length) return;
 		if (last) {
@@ -166,7 +165,8 @@ async function turn(p: Player, knock: boolean): Promise<string> {
 	const page = p.page;
 	const bar = page.locator('.bar');
 	const mine = page.locator('button.card:not([disabled])');
-	const theirs = page.locator('.flat button.pick');
+	const theirs = page.locator('button.pick');
+	const seats = page.locator('.seat.pickable, .seat.soft');
 	const did: string[] = [];
 	const knockBtn = bar.getByRole('button', { name: 'KNOCK' });
 	if (knock && (await knockBtn.count())) {
@@ -197,23 +197,36 @@ async function turn(p: Player, knock: boolean): Promise<string> {
 			if (rand() < 0.15) {
 				await skip.click();
 				did.push('skipped the power');
-			} else if (await mine.count()) {
+				stage = await stageNow(page, stage);
+				continue;
+			}
+			// a power that reaches others: bring someone's four up, maybe change your mind
+			for (let pick = 0; pick < 2 && (await seats.count()); pick++) {
+				const seat = await any(seats);
+				did.push(`brought up ${await seat.getAttribute('aria-label')}`);
+				await seat.click();
+				await page.waitForTimeout(450);
+				if (rand() < 0.7) break;
+			}
+			if (await theirs.count()) {
+				const t = await any(theirs);
+				did.push(`tapped ${await t.getAttribute('aria-label')}`);
+				await t.click();
+				await page.waitForTimeout(250);
+			}
+			if ((await stageOf(page)) === stage && (await mine.count())) {
 				const c = await any(mine);
-				did.push(`tapped ${await c.getAttribute('aria-label')}`);
+				did.push(`and ${await c.getAttribute('aria-label')}`);
 				await c.click();
 				await page.waitForTimeout(250);
-				if ((await theirs.count()) && (await stageOf(page)) === stage) {
-					const t = await any(theirs);
-					did.push(`and ${await t.getAttribute('aria-label')}`);
-					await t.click();
-				}
-			} else if (await theirs.count()) {
-				const t = await any(theirs);
-				did.push(`looked at ${await t.getAttribute('aria-label')}`);
-				await t.click();
-			} else {
+			}
+			const swap = bar.getByRole('button', { name: 'SWAP', exact: true });
+			if (await swap.count()) {
+				await swap.click();
+				did.push('swapped');
+			} else if ((await stageOf(page)) === stage && (await skip.count())) {
 				await skip.click();
-				did.push('nothing to tap: skipped');
+				did.push('then skipped');
 			}
 		} else throw new Error(`stuck at ${stage}`);
 		stage = await stageNow(page, stage);
@@ -276,9 +289,8 @@ async function game(size: number) {
 				await looks(p, `round ${round} dealt`);
 				const four = await p.page.locator('button.card').count();
 				if (four !== 4) report(`${p.name} sees ${four} of their own cards after the deal`);
-				const grids = await p.page.locator('.flat .lying').count();
-				if (grids < (size - 1) * 4)
-					report(`${p.name} sees only ${grids} cards on the felt after the deal`);
+				const shown = await p.page.locator('button.pick').count();
+				if (shown) report(`${p.name} sees ${shown} of someone else's cards after the deal`);
 			}
 			await agree(players, `round ${round} dealt`);
 		}
@@ -341,7 +353,7 @@ async function game(size: number) {
 				const rows = await p.page.locator('[data-testid="round-end"] li').count();
 				if (rows !== size) report(`${p.name}: round ${round}'s end lists ${rows} of ${size}`);
 			}
-			await agree(players, `round ${round} paid out`);
+			await agree(players, `round ${round} scored`);
 		}
 		for (const p of players) {
 			const next = p.page.getByRole('button', { name: 'NEXT ROUND', exact: true });

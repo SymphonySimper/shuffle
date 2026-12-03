@@ -16,7 +16,7 @@ export function peekLineup(
 	const r = view.phase === 'between' ? view.lastRound : null;
 	if (!r) return [];
 	const hands = new Map(r.hands.map((h) => [h.userId, h]));
-	const won = new Map(r.winners.map((w) => [w.userId, w.amount]));
+	const won = new Set(r.winners);
 	const dealt = view.players.filter((p) => p.inRound);
 	const totalOf = (id: string) => hands.get(id)?.total ?? (won.has(id) ? -1 : Infinity);
 	const sorted = [...dealt].sort(
@@ -35,9 +35,7 @@ export function peekLineup(
 						? 'Knocked and won'
 						: 'Lowest'
 				: knocked
-					? r.penalty
-						? `Knocked · paid ${r.penalty} more`
-						: 'Knocked, not lowest'
+					? 'Knocked, not lowest'
 					: '';
 		return {
 			userId: p.userId,
@@ -47,7 +45,7 @@ export function peekLineup(
 				? null
 				: 1 + sorted.filter((q) => !q.folded && totalOf(q.userId) < totalOf(p.userId)).length,
 			won: won.has(p.userId),
-			takes: won.has(p.userId) ? `+${won.get(p.userId)}` : null,
+			takes: won.has(p.userId) ? '+1' : null,
 			me,
 			out: p.folded,
 			note,

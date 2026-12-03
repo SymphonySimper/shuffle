@@ -1,11 +1,11 @@
-<!-- Peek's rules: how a round goes, what the cards do and count, loans and votes, for this table. -->
+<!-- Peek's rules: how a round goes, what the cards do and count, how the game is won, and votes. -->
 <script lang="ts">
-	import { IDLE_END_MS, peekGuide, peekRules, type PeekSettings } from '#lib/rules/client.ts';
+	import { IDLE_END_MS, peekGuide, peekRules } from '#lib/rules/client.ts';
 	import Sheet from '../kit/Sheet.svelte';
 	import PCard from '../table/PCard.svelte';
 
-	let { settings, onclose }: { settings: PeekSettings; onclose: () => void } = $props();
-	const rules = $derived(peekRules(settings));
+	let { onclose }: { onclose: () => void } = $props();
+	const rules = peekRules();
 	const guide = peekGuide();
 </script>
 

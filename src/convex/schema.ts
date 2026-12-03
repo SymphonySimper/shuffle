@@ -19,8 +19,9 @@ export const vPileSettings = v.object({
 });
 export const vPeekSettings = v.object({
 	game: v.literal('peek'),
-	startingChips: vChips,
-	ante: v.number()
+	/** rooms made when Peek was played for chips */
+	startingChips: v.optional(vChips),
+	ante: v.optional(v.number())
 });
 export const vSettings = v.union(vHoldemSettings, vPileSettings, vPeekSettings);
 export const vVote = v.object({

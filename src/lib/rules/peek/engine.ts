@@ -1,25 +1,12 @@
-// Peek's rules: a pure reducer over PeekState. Everyone antes, gets four cards
-// face down and sees two of them. On your turn draw from the deck or take the
+// Peek's rules: a pure reducer over PeekState. Everyone gets four cards face
+// down and sees two of them. On your turn draw from the deck or take the
 // pile's top card and swap it in, or knock: everyone else has one more turn,
-// then the cards turn up and the lowest total takes the pot.
-import {
-	award,
-	borrow,
-	chargeInterest,
-	floorChip,
-	offerLoans,
-	openAccount,
-	payIn,
-	pendingOffer as offerPending,
-	pocket,
-	takeCut
-} from '../bank';
+// then the cards turn up and the lowest total wins the round.
 import type { Card } from '../cards';
-import { add, noChips, takeFrom, valueOf } from '../chips';
 import { shuffleWith } from '../deck';
 import { MAX_SEATS, MIN_PLAYERS } from '../holdem/settings';
 import { dealDue as nextDealDue, everyoneReady, withDealClock } from '../nextDeal';
-import { knockPenalty, OPENING_SLOTS, PEEK_CARDS, powerOf, totalOf } from './settings';
+import { OPENING_SLOTS, PEEK_CARDS, powerOf, totalOf } from './settings';
 import type {
 	PeekEvent,
 	PeekHand,
@@ -52,7 +39,6 @@ export function createGame(
 		players: [],
 		deck: [],
 		discard: [],
-		pot: noChips(),
 		toAct: null,
 		turnNo: 0,
 		turnStartedAt: 0,
@@ -63,28 +49,29 @@ export function createGame(
 		lastTurns: [],
 		starter: null,
 		reshuffles: 0,
-		dealer: { issued: 0, lent: 0, repaid: 0, pocketed: 0 },
 		lastRound: null
 	};
-	for (const p of seated) s.players.push(newPlayer(s, p.userId, p.name, p.seat));
+	for (const p of seated) s.players.push(newPlayer(p.userId, p.name, p.seat));
 	return s;
 }
 
-const newPlayer = (s: PeekState, userId: string, name: string, seat: number): PeekPlayer => ({
-	...openAccount(s.dealer, s.settings, userId, name, seat),
+const newPlayer = (userId: string, name: string, seat: number): PeekPlayer => ({
+	userId,
+	name,
+	seat,
+	status: 'active',
+	wins: 0,
 	cards: [],
 	known: [],
 	inRound: false,
 	folded: false,
-	contributed: 0,
 	glimpses: []
 });
 
 const findPlayer = (s: PeekState, userId: string) => s.players.find((p) => p.userId === userId);
 /** dealt into this round and still in it */
 const live = (p: PeekPlayer) => p.inRound && !p.folded;
-const canBeDealt = (p: PeekPlayer) =>
-	p.seat !== null && p.status === 'active' && valueOf(p.stack) > 0;
+const canBeDealt = (p: PeekPlayer) => p.seat !== null && p.status === 'active';
 
 function setTurn(s: PeekState, userId: string | null, now: number) {
 	s.toAct = userId;
@@ -127,9 +114,7 @@ export function startRound(state: PeekState, deck: Card[], now: number): PeekRes
 	const events: PeekEvent[] = [];
 	s.roundNo += 1;
 	s.phase = 'playing';
-	s.pot = noChips();
 	s.lastRound = null;
-	s.offer = null;
 	s.knocker = null;
 	s.lastTurns = [];
 	s.reshuffles = 0;
@@ -141,7 +126,6 @@ export function startRound(state: PeekState, deck: Card[], now: number): PeekRes
 			known: [],
 			inRound: canBeDealt(p),
 			folded: false,
-			contributed: 0,
 			glimpses: []
 		});
 	const dealt = s.players.filter((p) => p.inRound).sort((a, b) => a.seat! - b.seat!);
@@ -150,11 +134,6 @@ export function startRound(state: PeekState, deck: Card[], now: number): PeekRes
 	s.starter = first.seat;
 	const from = dealt.indexOf(first);
 	const order = [...dealt.slice(from), ...dealt.slice(0, from)];
-	chargeInterest(order, events);
-	for (const p of order) {
-		const amount = floorChip(Math.min(s.settings.ante, valueOf(p.stack)));
-		if (payIn(s, p, amount, 'ante', events)) p.contributed += amount;
-	}
 	for (let i = 0; i < PEEK_CARDS; i++) for (const p of order) p.cards.push(s.deck.shift()!);
 	for (const p of order) {
 		p.known = p.cards.map((_, i) => OPENING_SLOTS.includes(i));
@@ -267,10 +246,6 @@ export function act(
 	const found = findPlayer(state, userId);
 	if (!found || found.seat === null) return fail('NOT_SEATED');
 	switch (intent.kind) {
-		case 'borrow': {
-			const r = borrow(state, state.roundNo, userId, intent.amount);
-			return r.ok ? ok(r.value, r.events) : fail(r.code);
-		}
 		case 'sitOut':
 		case 'return': {
 			const status = intent.kind === 'sitOut' ? 'sitting_out' : 'active';
@@ -386,7 +361,7 @@ export function act(
 	return ok(s, events);
 }
 
-/** Out of the round: a held card goes back where it came from, the ante stays in the pot. */
+/** Out of the round: a held card goes back where it came from. */
 function fold(s: PeekState, p: PeekPlayer, now: number, events: PeekEvent[]) {
 	if (s.phase !== 'playing' || !live(p)) return;
 	const wasUp = s.toAct === p.userId;
@@ -405,7 +380,7 @@ function fold(s: PeekState, p: PeekPlayer, now: number, events: PeekEvent[]) {
 	else if (s.players.filter(live).length <= 1) finishRound(s, now, events);
 }
 
-/** The cards turn up; the lowest total takes the pot, and a knock that didn't win pays in first. */
+/** The cards turn up: the lowest total wins the round, everyone on it if there's a tie. */
 function finishRound(s: PeekState, now: number, events: PeekEvent[]) {
 	const left = s.players.filter(live);
 	const uncontested = left.length <= 1;
@@ -414,43 +389,17 @@ function finishRound(s: PeekState, now: number, events: PeekEvent[]) {
 		: left.map((p) => ({ userId: p.userId, cards: [...p.cards], total: totalOf(p.cards) }));
 	if (hands.length) events.push({ t: 'reveal', hands });
 	const low = Math.min(...hands.map((h) => h.total));
-	const winners = uncontested
-		? left
-		: left.filter((p) => hands.find((h) => h.userId === p.userId)!.total === low);
-	let penalty = 0;
-	const knocker = s.knocker ? findPlayer(s, s.knocker) : null;
-	if (knocker && live(knocker) && !winners.includes(knocker) && winners.length) {
-		const amount = floorChip(Math.min(knockPenalty(s.settings), valueOf(knocker.stack)));
-		if (amount > 0 && payIn(s, knocker, amount, 'bet', events)) {
-			knocker.contributed += amount;
-			penalty = amount;
-		}
+	const winners = uncontested ? left : left.filter((p) => totalOf(p.cards) === low);
+	for (const w of winners) {
+		w.wins += 1;
+		events.push({ t: 'win', userId: w.userId });
 	}
-	const total = valueOf(s.pot);
-	const won: { userId: string; amount: number }[] = [];
-	let rest = total;
-	if (winners.length) {
-		const share = floorChip(total / winners.length);
-		for (const w of winners) {
-			award(s, w, share, events);
-			events.push({ t: 'win', userId: w.userId, amount: share });
-			takeCut(s, w, share - w.contributed, events);
-			won.push({ userId: w.userId, amount: share });
-			rest -= share;
-		}
-	}
-	pocket(s, rest, events);
-	if (valueOf(s.pot) !== 0) throw new Error('pot not empty after payout');
-	for (const p of s.players)
-		if (p.inRound && valueOf(p.stack) === 0) events.push({ t: 'bust', userId: p.userId });
 	s.lastRound = {
 		roundNo: s.roundNo,
 		knocker: s.knocker,
 		uncontested,
-		winners: won,
-		hands,
-		penalty,
-		pocketed: rest
+		winners: winners.map((w) => w.userId),
+		hands
 	};
 	s.phase = 'between';
 	s.knocker = null;
@@ -475,9 +424,8 @@ export function sitDown(
 	if (p && p.seat !== null) return fail('ALREADY_SEATED');
 	const events: PeekEvent[] = [];
 	if (!p) {
-		p = newPlayer(s, userId, name, seat);
+		p = newPlayer(userId, name, seat);
 		s.players.push(p);
-		events.push({ t: 'chips', from: 'dealer', to: userId, chips: p.stack, reason: 'issue' });
 	} else Object.assign(p, { seat, status: 'active' });
 	events.push({ t: 'seat', userId, status: p.status, seat });
 	return ok(s, events);
@@ -525,48 +473,21 @@ export function startDealClock(s: PeekState, now: number): PeekState {
 	return last === s.lastRound ? s : { ...s, lastRound: last };
 }
 
-/** When the next round is due; Telly's loan offer means it is under way. */
-export const dealDue = (s: PeekState): number | null =>
-	nextDealDue(s, s.lastRound, s.offer?.handNo === s.roundNo);
-
-export const pendingOffer = (s: PeekState): string[] => offerPending(s, s.roundNo);
-
-/** The next round is due: Telly's loan offer goes first (`bank.offerLoans`). */
-export const beforeRound = (
-	state: PeekState,
-	now: number
-): { value: PeekState; events: PeekEvent[]; wait: number | null } =>
-	offerLoans(state, state.roundNo, now, (p) => canBeDealt(p as PeekPlayer), MIN_PLAYERS);
+/** When the next round is due. */
+export const dealDue = (s: PeekState): number | null => nextDealDue(s, s.lastRound);
 
 export function endGame(state: PeekState, now: number): PeekResult<PeekState> {
 	if (state.phase === 'ended') return fail('GAME_NOT_RUNNING');
 	const s = clone(state);
-	const events: PeekEvent[] = [];
-	if (s.phase === 'playing')
-		for (const p of s.players) {
-			if (!p.inRound || p.contributed === 0) continue;
-			const { given, remaining } = takeFrom(s.pot, p.contributed);
-			s.pot = remaining;
-			p.stack = add(p.stack, given);
-			events.push({ t: 'chips', from: 'pot', to: p.userId, chips: given, reason: 'refund' });
-		}
 	for (const p of s.players)
-		Object.assign(p, {
-			cards: [],
-			known: [],
-			inRound: false,
-			folded: false,
-			contributed: 0,
-			glimpses: []
-		});
+		Object.assign(p, { cards: [], known: [], inRound: false, folded: false, glimpses: [] });
 	s.phase = 'ended';
 	s.deck = [];
 	s.discard = [];
 	s.knocker = null;
 	s.lastTurns = [];
 	setTurn(s, null, now);
-	events.push({ t: 'gameEnd' });
-	return ok(s, events);
+	return ok(s, [{ t: 'gameEnd' }]);
 }
 
 /** Every card is somewhere: the deck, the pile, someone's four or a hand (property-tested). */

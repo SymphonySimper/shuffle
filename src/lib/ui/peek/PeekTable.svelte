@@ -1,10 +1,12 @@
 <!--
-	The Peek table: poker's felt, seats, chips and Telly, with everyone's four
-	face down in front of them, the deck and the pile side by side in the
-	middle over the pot, the card in play up in Telly's beam, and your four
-	along the bottom over your bar. It turns the game's events into what everyone sees;
-	the cards' moves live in cardMoves.svelte.ts, the chips' in poker's
-	chipMoves.
+	The Peek table: poker's felt, seats and Telly. Everyone else holds their
+	four in hand, off the table; the deck and the pile sit side by side in the
+	middle, the card in play up in Telly's beam, and your four along the
+	bottom over your bar. When your power reaches someone, the seats you can
+	pick glow and the one you tap brings their four up above yours, numbered
+	like yours; when someone else's power reaches someone, that four rises
+	into Telly's beam for everyone. It turns the game's events into what
+	everyone sees; the cards' moves live in cardMoves.svelte.ts.
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -19,7 +21,6 @@
 	import { play } from '#lib/client/sound.svelte.ts';
 	import {
 		DEAL_CLOCK_MS,
-		DEALER_NAME,
 		POWER_HINT,
 		SKIP_WAIT_MS,
 		type Card,
@@ -30,13 +31,10 @@
 		type PeekView,
 		type Power
 	} from '#lib/rules/client.ts';
+	import { fadeIn, fadeOut } from '../motion';
 	import { readyLine } from '../format';
 	import BackToEnd from '../table/BackToEnd.svelte';
-	import Bait from '../table/Bait.svelte';
 	import BeamLayer from '../table/BeamLayer.svelte';
-	import Carry from '../table/Carry.svelte';
-	import ChipPile from '../table/ChipPile.svelte';
-	import { ChipMoves } from '../table/chipMoves.svelte';
 	import { Dealer, TV_PIVOT } from '../table/dealer.svelte';
 	import EmoteBubble from '../table/EmoteBubble.svelte';
 	import { EMOJI } from '../table/emotes';
@@ -46,10 +44,7 @@
 	import { Flights as FlightList } from '../table/flights.svelte';
 	import { HAND, STAGE_W, type Pt } from '../table/geometry';
 	import Labels, { Sayings } from '../table/Labels.svelte';
-	import Lights from '../table/Lights.svelte';
-	import OfferClock from '../table/OfferClock.svelte';
 	import PCard from '../table/PCard.svelte';
-	import PotLabel from '../table/PotLabel.svelte';
 	import { Reveal } from '../table/reveal.svelte';
 	import SeatTile from '../table/SeatTile.svelte';
 	import ShuffleDeck from '../table/ShuffleDeck.svelte';
@@ -59,12 +54,24 @@
 	import TableFrame from '../table/TableFrame.svelte';
 	import Telly from '../table/Telly.svelte';
 	import { PeekMoves, type LeftOver } from './cardMoves.svelte';
-	import FeltCards, { type Four } from './FeltCards.svelte';
-	import { deckSpot, gridEdge, gridOf, HELD_AT, HELD_W, pileSpot } from './geometry';
+	import FeltCards from './FeltCards.svelte';
+	import FourRow from './FourRow.svelte';
+	import {
+		beamRow,
+		deckSpot,
+		HELD_AT,
+		HELD_W,
+		mineAt,
+		MINE_W,
+		pileSpot,
+		upRow,
+		UP_W
+	} from './geometry';
 	import { peekLineup } from './lineup';
 	import MyFour from './MyFour.svelte';
 	import PeekDock, { type DockMove } from './PeekDock.svelte';
 	import PeekEnd from './PeekEnd.svelte';
+	import Wins from './Wins.svelte';
 
 	let {
 		roomId,
@@ -96,6 +103,8 @@
 	const playing = $derived(view.phase === 'playing');
 	const legal = $derived(seat?.legal ?? null);
 	const clock = ticking(1000);
+	const nameOf = (userId: string) =>
+		userId === me?.userId ? 'You' : (view.players.find((p) => p.userId === userId)?.name ?? '');
 
 	const stage = new Stage(
 		() => view.players,
@@ -107,11 +116,6 @@
 	const dealer = new Dealer(() => quality.low);
 	onMount(() => dealer.start());
 	const flights = new FlightList();
-	const chips = new ChipMoves({ view: () => view, me: () => me, stage, dealer, flights });
-	const cards = new PeekMoves(
-		{ stage, dealer, flights, me: () => me?.userId ?? null },
-		untrack(() => view.handNo)
-	);
 
 	let busy = $state(false);
 	async function send(intent: PeekIntent) {
@@ -124,66 +128,100 @@
 		}
 	}
 
-	// a jack or queen: one of yours, then one of theirs (either way round)
+	// your power: the seat you've brought up (yours to change till you look), and what you've picked
+	let target = $state<string | null>(null);
 	let mine = $state<number | null>(null);
-	let theirs = $state<{ owner: string; slot: number } | null>(null);
+	let theirs = $state<number | null>(null);
+	/** whose four stay up a moment after your look or swap, while it shows */
+	let kept = $state<string | null>(null);
+	let keptTimer: ReturnType<typeof setTimeout> | undefined;
+	function keep(owner: string) {
+		kept = owner;
+		clearTimeout(keptTimer);
+		keptTimer = setTimeout(() => (kept = null), 1600);
+	}
+	$effect(() => () => clearTimeout(keptTimer));
 	$effect(() => {
 		void view.turnNo;
 		void view.stage;
-		untrack(() => ((mine = null), (theirs = null)));
+		untrack(() => ((target = null), (mine = null), (theirs = null)));
 	});
 	const power = $derived(legal?.power ?? null);
+	const cards: PeekMoves = new PeekMoves(
+		{ stage, dealer, flights, me: () => me?.userId ?? null, up: () => up },
+		untrack(() => view.handNo)
+	);
 	const turnLive = $derived(!!legal && !cards.heldLanding && !cards.dealingNow);
+	/** your power reaches other seats: tap one to bring their four up */
+	const reaching = $derived(
+		turnLive &&
+			legal!.stage === 'power' &&
+			(power === 'lookTheirs' || power === 'lookSwap' || power === 'swap')
+	);
+	const looked = $derived(turnLive && legal!.stage === 'trade' ? legal!.looked : null);
+	/** someone else's card you're being shown */
+	const shownOwner = $derived(
+		Object.keys(cards.faceUp)
+			.map((k) => k.slice(0, k.lastIndexOf(':')))
+			.find((owner) => owner !== me?.userId) ?? null
+	);
+	/** whose four are up above yours */
+	const up: string | null = $derived(
+		looked?.owner ?? (reaching ? target : null) ?? kept ?? shownOwner
+	);
+	function pickSeat(userId: string) {
+		if (!reaching || !legal!.targets.includes(userId)) return void onseat?.(userId);
+		play('tap', { volume: 0.4 });
+		theirs = null;
+		target = target === userId ? null : userId;
+	}
+	function pickTheirs(slot: number) {
+		if (!up || !reaching) return;
+		if (power === 'swap') return void (theirs = theirs === slot ? null : slot);
+		keep(up);
+		void send({ kind: 'look', target: up, slot });
+	}
 	function pickMine(slot: number) {
 		if (!legal) return;
 		if (legal.place) return void send({ kind: 'place', slot });
-		if (legal.stage === 'trade' && legal.looked)
-			return void send({
-				kind: 'trade',
-				slot,
-				target: legal.looked.owner,
-				theirs: legal.looked.slot
-			});
 		if (power === 'lookMine') return void send({ kind: 'look', target: me!.userId, slot });
-		if (power === 'swap') {
-			if (theirs) void send({ kind: 'trade', slot, target: theirs.owner, theirs: theirs.slot });
-			else mine = slot;
-		}
+		if (looked || power === 'swap') mine = mine === slot ? null : slot;
 	}
-	function pickTheirs(owner: string, slot: number) {
-		if (power === 'swap') {
-			if (mine !== null) void send({ kind: 'trade', slot: mine, target: owner, theirs: slot });
-			else theirs = { owner, slot };
-		} else if (power === 'lookTheirs' || power === 'lookSwap')
-			void send({ kind: 'look', target: owner, slot });
+	const swapReady = $derived(
+		turnLive && mine !== null && (!!looked || (power === 'swap' && !!target && theirs !== null))
+	);
+	function swap() {
+		if (!swapReady) return;
+		const [owner, slot] = looked ? [looked.owner, looked.slot] : [target!, theirs!];
+		keep(owner);
+		void send({ kind: 'trade', slot: mine!, target: owner, theirs: slot });
 	}
 	const mineTakes = $derived(
-		turnLive &&
-			(legal!.place ||
-				legal!.stage === 'trade' ||
-				power === 'lookMine' ||
-				(power === 'swap' && mine === null))
+		turnLive && (legal!.place || !!looked || power === 'lookMine' || power === 'swap')
 	);
-	const theirsTake = (userId: string) =>
-		turnLive &&
-		legal!.stage === 'power' &&
-		legal!.targets.includes(userId) &&
-		(power === 'lookTheirs' || power === 'lookSwap' || (power === 'swap' && theirs === null));
 	const hint = $derived.by(() => {
 		if (!turnLive) return null;
 		const l = legal!;
 		if (l.stage === 'draw') return 'TAP THE DECK OR THE PILE';
 		if (l.place) return 'TAP ONE OF YOURS TO SWAP IT IN';
-		if (l.stage === 'trade') return 'SWAP ONE OF YOURS FOR IT?';
-		if (power === 'swap' && mine !== null) return 'NOW ONE OF THEIRS';
-		if (power === 'swap' && theirs) return 'NOW ONE OF YOURS';
-		return power ? POWER_HINT[power] : null;
+		if (reaching && !target)
+			return power === 'swap' ? 'TAP SOMEONE TO SWAP WITH' : 'TAP SOMEONE TO LOOK';
+		return power === 'lookMine' ? POWER_HINT.lookMine : null;
+	});
+	const upLabel = $derived.by(() => {
+		if (!up) return '';
+		const name = nameOf(up).toUpperCase();
+		if (looked) return `SWAP ONE OF YOURS FOR ${name}'S ${looked.slot + 1}?`;
+		if (!reaching) return name;
+		if (power !== 'swap') return `${name} · TAP ONE TO LOOK`;
+		if (theirs !== null && mine !== null) return `${name}'S ${theirs + 1} FOR YOUR ${mine + 1}`;
+		return `${name} · ONE OF THEIRS, ONE OF YOURS`;
 	});
 
 	// between rounds: who won; once half the table is ready, Telly counts down to the deal
 	const result = $derived(view.phase === 'between' ? view.lastRound : null);
 	const reveal = $derived(new Map((result?.hands ?? []).map((h) => [h.userId, h.cards])));
-	const winners = $derived(new Set(result?.winners.map((w) => w.userId) ?? []));
+	const winners = $derived(new Set(result?.winners ?? []));
 	let skippedRound = $state(-1);
 	const skippers = $derived(new Set(result?.skipped ?? []));
 	const iSkipped = $derived(
@@ -208,29 +246,13 @@
 		void send({ kind: 'skip' });
 	}
 
-	/** Telly's loan offer before the next round: the lights drop and he dangles chips at the broke. */
-	const offer = $derived(view.phase === 'between' ? view.offer : null);
-	const offeredMe = $derived(!!me && !!offer?.userIds.includes(me.userId));
-	const tempted = $derived(offer ? (offeredMe ? me!.userId : offer.userIds[0]!) : null);
-	$effect(() => {
-		const at = tempted ? stage.avatarAt(tempted) : null;
-		const close = offeredMe;
-		untrack(() => dealer.tempt(at, close));
-	});
-	$effect(() => () => dealer.tempt(null));
-
 	const endAt = new Reveal(
-		() => ({
-			ended: result?.roundNo ?? null,
-			playing: playing ? view.handNo : null,
-			offer: !!offer
-		}),
-		() => Math.max(chips.busyUntil, cards.busyUntil)
+		() => ({ ended: result?.roundNo ?? null, playing: playing ? view.handNo : null }),
+		() => cards.busyUntil
 	);
 	$effect(() => {
-		if (endAt.presenting >= 0) untrack(() => (chips.settle(), dealer.present()));
+		if (endAt.presenting >= 0) untrack(() => (cards.beam && cards.unspotlight(), dealer.present()));
 	});
-	const offerMade = $derived(!!offer || (!!result && endAt.offered === result.roundNo));
 	const spotlit = $derived(
 		result && endAt.spot === result.roundNo && endAt.presenting !== result.roundNo
 			? [...winners].filter((id) => stage.has(id))
@@ -242,8 +264,7 @@
 		!!result &&
 			lineup.length > 0 &&
 			endAt.shown === result.roundNo &&
-			hiddenRound !== result.roundNo &&
-			!offerMade
+			hiddenRound !== result.roundNo
 	);
 	const endAction = $derived(me?.status === 'active' ? (iSkipped ? 'ready' : 'next') : 'hide');
 	function endGo() {
@@ -310,15 +331,20 @@
 		sampleFrames();
 	}
 
+	/** someone else's look or swap: whose card, for everyone */
+	const whose = (actor: string, owner: string, slot: number) =>
+		owner === actor
+			? `THEIR ${slot + 1}`
+			: owner === me?.userId
+				? `YOUR ${slot + 1}`
+				: `${nameOf(owner).toUpperCase()}'S ${slot + 1}`;
+
 	function handle(e: PeekEvent) {
 		switch (e.t) {
 			case 'round':
 				dealer.hush();
 				cards.deal(e.roundNo, e.dealt, e.top, leftOver);
 				leftOver = { fours: [], top: null };
-				break;
-			case 'chips':
-				chips.moved(e);
 				break;
 			case 'drew':
 				cards.drew(e.from, e.from === 'pile' ? view.taken : null);
@@ -330,13 +356,32 @@
 				cards.tossed(e.card);
 				if (e.power) say(stage.labelAt(e.userId), POWER_SAID[e.power]);
 				break;
-			case 'looked':
+			case 'looked': {
+				const { owner, slot } = e.at;
+				if (e.userId !== me?.userId && owner !== me?.userId)
+					cards.spotlight(
+						owner,
+						[slot],
+						`${nameOf(e.userId).toUpperCase()} LOOKS AT ${whose(e.userId, owner, slot)}`
+					);
+				else if (e.userId !== me?.userId)
+					say(stage.labelAt(e.userId), `LOOKS AT ${whose(e.userId, owner, slot)}`);
 				cards.looked(e.at);
 				break;
-			case 'traded':
+			}
+			case 'traded': {
+				const { owner, slot } = e.b;
+				if (e.userId !== me?.userId && owner !== me?.userId)
+					cards.spotlight(
+						owner,
+						[slot],
+						`${nameOf(e.userId).toUpperCase()} SWAPS WITH ${whose(e.userId, owner, slot)}`
+					);
+				else if (e.userId !== me?.userId)
+					say(stage.labelAt(e.userId), `SWAPS WITH ${whose(e.userId, owner, slot)}`);
 				cards.traded(e.a, e.b);
-				say(stage.labelAt(e.b.owner), 'SWAPPED!');
 				break;
+			}
 			case 'knock':
 				dealer.show('wow', 1.6);
 				say(stage.labelAt(e.userId), 'KNOCK KNOCK');
@@ -350,7 +395,7 @@
 				play('shuffle', { volume: 0.5 });
 				break;
 			case 'reveal':
-				cards.reveal(e.hands);
+				cards.reveal(e.hands, nameOf, winners);
 				break;
 			case 'win':
 				setTimeout(
@@ -361,42 +406,18 @@
 							confetti(90);
 						}
 					},
-					Math.max(0, chips.busyUntil - Date.now())
+					Math.max(0, cards.busyUntil - Date.now())
 				);
-				break;
-			case 'pocket':
-				say(pileSpot().at, `${DEALER_NAME} pockets ${e.amount}`);
-				break;
-			case 'loan':
-				dealer.show('smug', 1.8);
-				say(stage.labelAt(e.userId), `+${e.amount} loan`);
-				break;
-			case 'bust':
-				say(stage.labelAt(e.userId), 'BUST!');
-				break;
-			case 'repay':
-				setTimeout(
-					() => {
-						say(stage.labelAt(e.userId), `${DEALER_NAME} takes ${e.amount}`);
-						chips.repaid(e.userId, e.amount);
-					},
-					Math.max(0, chips.busyUntil - Date.now()) + 1900
-				);
-				break;
-			case 'interest':
-				say(stage.labelAt(e.userId), `+${e.amount} owed`);
 				break;
 		}
 	}
 	const feed = new CommitFeed((events: GameEvent[]) => {
 		let delay = 0;
-		for (const e of events) chips.expect(e);
 		for (const e of events as unknown as PeekEvent[]) {
 			if (e.t === 'reveal') cards.expectReveal(e.hands, delay);
 			if (delay === 0) untrack(() => handle(e));
 			else setTimeout(() => handle(e), delay);
-			if (e.t === 'chips' || e.t === 'win') delay += 140;
-			else if (e.t === 'placed' || e.t === 'traded') delay += 300;
+			if (e.t === 'placed' || e.t === 'traded') delay += 300;
 			else if (e.t === 'reveal') delay += cards.revealMs(e.hands) + 400;
 		}
 	});
@@ -427,33 +448,24 @@
 		const value = totals.get(userId);
 		return value === undefined || !cards.allUp(userId) ? null : { value, low: winners.has(userId) };
 	};
-	const fours: Four[] = $derived(
-		others
-			.filter((p) => showCards && inRound(p))
-			.map((p) => {
-				const total = totalOf(p.userId);
-				return {
-					userId: p.userId,
-					name: p.name,
-					cards: gridOf(stage.slotOf(p.userId), stage.slots.size).slice(0, cards.landed(p.userId)),
-					faces: cards.facesOf(p.userId, reveal.get(p.userId) ?? null),
-					lit: cards.lit[p.userId]?.[0] ?? (theirs?.owner === p.userId ? theirs.slot : null),
-					pickable: theirsTake(p.userId),
-					total: total && { ...total, at: gridEdge(stage.slotOf(p.userId)).out }
-				};
-			})
-	);
-	/** what's on the table between rounds, for the next deal to gather up */
+	/** what's on the table between rounds, for the next deal to gather up: your four and the pile */
 	let leftOver: LeftOver = { fours: [], top: null };
 	$effect(() => {
 		if (!result) return;
-		const ids = [...(me && inRound(me) ? [me.userId] : []), ...fours.map((f) => f.userId)];
 		leftOver = {
-			fours: showCards
-				? ids.map((owner) => ({ owner, cards: reveal.get(owner) ?? [null, null, null, null] }))
-				: [],
+			fours:
+				showCards && me && inRound(me)
+					? [{ owner: me.userId, cards: reveal.get(me.userId) ?? [null, null, null, null] }]
+					: [],
 			top: view.top
 		};
+	});
+	const upFrom = $derived(up ? stage.avatarAt(up) : null);
+	/** where your picked card's top is, for a swap's arrow */
+	const mineTop = $derived.by((): Pt | null => {
+		if (mine === null) return null;
+		const [x, y] = mineAt(mine);
+		return [x, y - MINE_W * 0.7 - 22];
 	});
 	const pile = $derived(
 		[...view.under, ...(view.top === null ? [] : [view.top])].slice(
@@ -475,27 +487,16 @@
 	data-stage={view.stage}
 	data-phase={view.phase}
 	data-dealing={cards.dealingNow ? 1 : undefined}
+	data-up={up ?? undefined}
 >
-	{#snippet before()}
-		<Lights down={!!offer} half={!!offer && !offeredMe} />
-	{/snippet}
-	<Felt>
-		{#snippet lying()}
-			{#if chips.middle > 0 && !lineup.length}<PotLabel value={chips.middle} />{/if}
-			{#each chips.potPiles as p, i (i)}
-				<ChipPile u={p.u} v={p.v} chips={p.chips} seed={i + 1} />
-			{/each}
-		{/snippet}
-	</Felt>
+	<Felt />
 
 	<div class="overlay">
 		<FeltCards
 			deckCount={view.deckCount}
 			deckAway={cards.deckAway}
 			{pile}
-			{fours}
 			deckLit={turnLive && !!legal?.draw}
-			onpick={pickTheirs}
 		/>
 		{#if turnLive && legal?.stage === 'draw'}
 			{#if legal.draw && view.deckCount > 0}
@@ -534,29 +535,49 @@
 			/>
 		{/if}
 		<BeamLayer {dealer} height={stage.height} scale={stage.scale} />
-		{#if tempted}
-			{@const [tx, ty] = stage.avatarAt(tempted)}
-			<Bait {dealer} target={[tx + (tx < STAGE_W / 2 ? 66 : -66), ty + 6]} close={offeredMe} />
-		{/if}
 		<Telly {dealer} />
-		{#each chips.carries as c (c.id)}
-			<Carry {dealer} {...c} ondone={() => chips.carried(c.id)} />
-		{/each}
 		{#if holding && !cards.heldLanding}
 			<div class="held" style:left="{HELD_AT[0]}px" style:top="{HELD_AT[1]}px">
 				<PCard card={heldCard} w={HELD_W} win />
 			</div>
 		{/if}
+		{#if cards.beam}
+			{@const b = cards.beam}
+			{#key b.owner}
+				<FourRow
+					row={beamRow()}
+					from={stage.avatarAt(b.owner)}
+					name={nameOf(b.owner)}
+					label={b.label}
+					labelY={pileAt[1] + 48}
+					faces={cards.facesOf(b.owner, reveal.get(b.owner) ?? null)}
+					lit={b.lit}
+					total={totalOf(b.owner)}
+				/>
+			{/key}
+		{/if}
+		{#if up}
+			<div
+				class="dim"
+				style:left="{-stage.offX / stage.scale}px"
+				style:top="{-stage.offY / stage.scale}px"
+				style:width="{stage.boxW / stage.scale}px"
+				style:height="{stage.boxH / stage.scale}px"
+				in:fadeIn
+				out:fadeOut
+			></div>
+		{/if}
 		{#each others as p, i (p.userId)}
 			{@const [ax, ay] = stage.avatarAt(p.userId)}
+			{@const reach = reaching && legal!.targets.includes(p.userId)}
 			<SeatTile
 				x={ax}
 				y={ay}
 				name={p.name}
 				userId={p.userId}
 				photo={avatars.get(p.userId) ?? null}
-				stack={chips.stackOf(p.userId, p.stackValue)}
-				acting={view.toAct === p.userId}
+				stack={null}
+				acting={view.toAct === p.userId && !reaching}
 				idle={view.toAct === p.userId && clock.now - view.turnStartedAt > SKIP_WAIT_MS}
 				folded={p.inRound && p.folded && playing}
 				away={p.status === 'sitting_out'}
@@ -565,9 +586,32 @@
 				ready={!!result && skippers.has(p.userId)}
 				side={stage.sideOf(p.userId)}
 				tag={knocked === p.userId ? 'KNOCKED' : null}
-				onclick={() => onseat?.(p.userId)}
-			/>
+				pickable={reach && (!target || target === p.userId)}
+				soft={reach && !!target && target !== p.userId}
+				onclick={() => pickSeat(p.userId)}
+			>
+				{#snippet badge()}
+					{#if p.wins > 0}<Wins n={p.wins} />{/if}
+				{/snippet}
+			</SeatTile>
 		{/each}
+		{#if up && upFrom}
+			{#key up}
+				<FourRow
+					row={upRow()}
+					from={upFrom}
+					name={nameOf(up)}
+					label={upLabel}
+					labelY={upRow().at[0]![1] - UP_W * 0.7 - 22}
+					faces={cards.facesOf(up, null)}
+					lit={looked ? [looked.slot] : (cards.lit[up] ?? [])}
+					picked={looked ? looked.slot : theirs}
+					pickable={reaching}
+					arrowTo={mineTop}
+					onpick={pickTheirs}
+				/>
+			{/key}
+		{/if}
 		{#if me && showCards && inRound(me)}
 			<MyFour
 				known={seat?.known ?? []}
@@ -576,7 +620,7 @@
 				pickable={mineTakes}
 				picked={mine}
 				lit={cards.lit[me.userId]?.[0] ?? null}
-				hint={hint ?? (knocked === me.userId ? 'YOU KNOCKED · LAST TURNS' : null)}
+				hint={up ? null : (hint ?? (knocked === me.userId ? 'YOU KNOCKED · LAST TURNS' : null))}
 				total={totalOf(me.userId)}
 				onpick={pickMine}
 			/>
@@ -587,17 +631,10 @@
 				<EmoteBubble char={EMOJI[b.emote] ?? ''} />
 			</div>
 		{/each}
-		{#if offer}
-			{#each offer.userIds.filter((id) => id !== me?.userId) as id (id)}
-				{#key offer.until}
-					<OfferClock at={stage.avatarAt(id)} until={offer.until} />
-				{/key}
-			{/each}
-		{/if}
 		<Labels {sayings} />
 	</div>
 	{#snippet over()}
-		{#if result && lineup.length && hiddenRound === result.roundNo && !offerMade}
+		{#if result && lineup.length && hiddenRound === result.roundNo}
 			<BackToEnd onclick={() => (hiddenRound = -1)} />
 		{/if}
 	{/snippet}
@@ -605,24 +642,23 @@
 		{#if me}
 			<PeekDock
 				{me}
-				stack={chips.stackOf(me.userId, me.stackValue)}
 				photo={avatars.get(me.userId) ?? null}
 				legal={turnLive ? legal : null}
-				turnNo={view.turnNo}
-				between={result && me.status === 'active' && !endShown && !offeredMe
+				swap={swapReady}
+				between={result && me.status === 'active' && !endShown
 					? iSkipped
 						? 'ready'
 						: 'next'
 					: null}
-				status={result && !offer ? readyStatus : null}
-				loan={offeredMe && seat?.loan.offered && offer
-					? { max: seat.loan.available, until: offer.until }
-					: null}
+				status={result ? readyStatus : null}
 				{busy}
 				emote={myBubble ? { id: String(myBubble.id), char: EMOJI[myBubble.emote] ?? '' } : null}
 				onaction={(kind: DockMove) =>
-					kind === 'skip' ? nextRound() : void send({ kind } as PeekIntent)}
-				onborrow={(amount) => void send({ kind: 'borrow', amount })}
+					kind === 'skip'
+						? nextRound()
+						: kind === 'swap'
+							? swap()
+							: void send({ kind } as PeekIntent)}
 				onemote={emote}
 				bind:face={stage.myFace}
 			/>
@@ -640,11 +676,7 @@
 {#if endShown && result}
 	<PeekEnd
 		no={result.roundNo}
-		knocker={result.knocker
-			? result.knocker === me?.userId
-				? 'You'
-				: (view.players.find((p) => p.userId === result.knocker)?.name ?? null)
-			: null}
+		knocker={result.knocker ? nameOf(result.knocker) || null : null}
 		rows={lineup}
 		voters={voters.map((p) => ({
 			userId: p.userId,
@@ -694,6 +726,11 @@
 	}
 	.said {
 		position: absolute;
+	}
+	/* your power has brought someone's four up: the whole table steps back, the seats stay tappable */
+	.dim {
+		position: absolute;
+		background: rgba(10, 0, 16, 0.42);
 	}
 	@keyframes beckon {
 		50% {

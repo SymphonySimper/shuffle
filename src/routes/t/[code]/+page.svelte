@@ -13,7 +13,6 @@
 		gameOf,
 		normalizeCode,
 		type PeekSeatView,
-		type PeekSettings,
 		type PeekView,
 		type PileSeatView,
 		type PileSettings,
@@ -294,8 +293,8 @@
 			view={r.room.status === 'playing' ? anyView : null}
 			meId={r.me.userId}
 			{avatars}
-			canBorrow={(seatView ?? peekSeat)?.loan.offered ?? false}
-			loans={kind !== 'pileup'}
+			canBorrow={seatView?.loan.offered ?? false}
+			loans={kind === 'holdem'}
 			target={menuTarget}
 			inLobby={r.room.status !== 'playing'}
 			isCreator={r.me.isCreator}
@@ -304,10 +303,10 @@
 			onclose={() => (showMenu = false)}
 		/>
 	{/if}
-	{#if showResults && pile}
+	{#if showResults && (pile ?? peek)}
 		<Sheet title="Game over" onclose={closeResults}>
 			<Standings
-				players={pile.players.map((p) => ({
+				players={(pile ?? peek)!.players.map((p) => ({
 					userId: p.userId,
 					name: p.name,
 					avatar: avatars.get(p.userId) ?? null,
@@ -315,17 +314,16 @@
 				}))}
 			/>
 		</Sheet>
-	{:else if showResults && (view ?? peek)}
-		{@const v = (view ?? peek)!}
+	{:else if showResults && view}
 		<Sheet title="Game over" onclose={closeResults}>
 			<Results
-				players={v.players.map((p) => ({
+				players={view.players.map((p) => ({
 					userId: p.userId,
 					name: p.name,
 					avatar: avatars.get(p.userId) ?? null,
 					stack: p.stackValue,
 					debt: p.debt,
-					net: p.stackValue - v.startingStack - p.debt
+					net: p.stackValue - view.startingStack - p.debt
 				}))}
 			/>
 		</Sheet>
@@ -333,7 +331,7 @@
 	{#if showRules && kind === 'pileup'}
 		<PileRules settings={r.room.settings as PileSettings} onclose={() => (showRules = false)} />
 	{:else if showRules && kind === 'peek'}
-		<PeekRules settings={r.room.settings as PeekSettings} onclose={() => (showRules = false)} />
+		<PeekRules onclose={() => (showRules = false)} />
 	{:else if showRules}<RulesSheet
 			settings={r.room.settings as Settings}
 			tab={rulesTab}

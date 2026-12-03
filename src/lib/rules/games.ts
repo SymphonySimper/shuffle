@@ -155,8 +155,8 @@ const peekRules: Rules = {
 	between: (s) => s.phase === 'between',
 	dealDue: (s) => peek.dealDue(s as PeekState),
 	settle: (s, now) => peek.startDealClock(s as PeekState, now),
-	beforeNext: (s, now) => peek.beforeRound(s as PeekState, now),
-	pendingOffer: (s) => peek.pendingOffer(s as PeekState)
+	beforeNext: (s) => ({ value: s, events: [], wait: null }),
+	pendingOffer: () => []
 };
 
 const RULES: Record<GameKind, Rules> = { holdem: holdemRules, pileup: pileRules, peek: peekRules };

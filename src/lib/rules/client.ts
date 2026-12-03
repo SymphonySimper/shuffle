@@ -54,8 +54,6 @@ export type {
 } from './peek/types';
 export type { PeekPublicPlayer, PeekSeatView, PeekView } from './peek/views';
 export {
-	ANTE_MAX,
-	knockPenalty,
 	OPENING_SLOTS,
 	PEEK_CARDS,
 	PEEK_DEFAULTS,
