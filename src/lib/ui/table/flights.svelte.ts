@@ -8,6 +8,8 @@ export interface Flight {
 	kind: 'chip' | 'card';
 	/** a chip's denomination */
 	d: number;
+	/** a card's face, when it flies face up */
+	card?: number | null;
 	from: Pt;
 	to: Pt;
 	startScale?: number;

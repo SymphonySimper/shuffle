@@ -17,7 +17,6 @@
 	import { play as sound } from '#lib/client/sound.svelte.ts';
 	import { readStored, writeStored } from '#lib/client/stored.ts';
 	import {
-		DEALER_NAME,
 		DEAL_CLOCK_MS,
 		SKIP_WAIT_MS,
 		drawValue,
@@ -48,7 +47,8 @@
 	import RoundEnd, { type RoundEndAction } from '../table/RoundEnd.svelte';
 	import SeatTile from '../table/SeatTile.svelte';
 	import { flat, Stage } from '../table/stage.svelte';
-	import Tv from '../table/Tv.svelte';
+	import TableFrame from '../table/TableFrame.svelte';
+	import Telly from '../table/Telly.svelte';
 	import { HAND_CARD_W, RING } from './geometry';
 	import FlatPiles from './FlatPiles.svelte';
 	import Hand from './Hand.svelte';
@@ -453,131 +453,116 @@
 	const alive = (p: { inRound: boolean; out: boolean }) => p.inRound && !p.out;
 </script>
 
-<div
-	class="wrap"
-	style:view-transition-name="felt"
-	data-round={view.roundNo}
-	data-turn={view.turnNo}
->
-	<div class="box" bind:clientWidth={stage.boxW} bind:clientHeight={stage.boxH}>
-		<div
-			class="stage"
-			bind:this={stage.el}
-			style:width="{STAGE_W}px"
-			style:height="{stage.height}px"
-			style:transform="translate({stage.offX}px, {stage.offY}px) scale({stage.scale})"
-		>
-			<Felt>
-				<Piles direction={view.direction} pending={pendingShown} {flips} />
-			</Felt>
+<TableFrame {stage} data-round={view.roundNo} data-turn={view.turnNo}>
+	<Felt>
+		<Piles direction={view.direction} pending={pendingShown} {flips} />
+	</Felt>
 
-			<div class="overlay">
-				<FlatPiles
-					cards={[...view.under, ...(view.top === null ? [] : [view.top])].filter(
-						(c) => !cards.hidden.has(c)
-					)}
-					drawCount={view.drawCount}
-					named={view.top !== null && !cards.hidden.has(view.top) && view.stage !== 'pick'
-						? view.color
-						: null}
-					lit={cards.holdingDeck > 0}
+	<div class="overlay">
+		<FlatPiles
+			cards={[...view.under, ...(view.top === null ? [] : [view.top])].filter(
+				(c) => !cards.hidden.has(c)
+			)}
+			drawCount={view.drawCount}
+			named={view.top !== null && !cards.hidden.has(view.top) && view.stage !== 'pick'
+				? view.color
+				: null}
+			lit={cards.holdingDeck > 0}
+		/>
+		<BeamLayer {dealer} height={stage.height} scale={stage.scale} />
+		<Telly {dealer} />
+		{#each others as p (p.userId)}
+			{#if playing && alive(p) && p.count > 0}
+				<HeldFan
+					at={stage.avatarAt(p.userId)}
+					side={stage.sideOf(p.userId)}
+					acting={view.toAct === p.userId}
 				/>
-				<BeamLayer {dealer} height={stage.height} scale={stage.scale} />
-				<Tv {dealer} />
-				<button
-					class="poke"
-					aria-label="Poke {DEALER_NAME}"
-					style:left="{TV_PIVOT[0]}px"
-					style:top="{TV_PIVOT[1] - 6}px"
-					onclick={() => dealer.poke()}
-				></button>
-				{#each others as p (p.userId)}
-					{#if playing && alive(p) && p.count > 0}
-						<HeldFan
-							at={stage.avatarAt(p.userId)}
-							side={stage.sideOf(p.userId)}
-							acting={view.toAct === p.userId}
-						/>
-					{/if}
-				{/each}
-				{#each others as p, i (p.userId)}
-					{@const [ax, ay] = stage.avatarAt(p.userId)}
-					<SeatTile
-						x={ax}
-						y={ay}
-						name={p.name}
-						userId={p.userId}
-						photo={avatars.get(p.userId) ?? null}
-						stack={null}
-						count={playing && alive(p) ? p.count - (cards.owed[p.userId] ?? 0) : null}
-						settled={!cards.owed[p.userId]}
-						out={p.inRound && p.out && (playing || !!result)}
-						outAt={view.settings.outAt}
-						acting={view.toAct === p.userId}
-						idle={view.toAct === p.userId && clock.now - view.turnStartedAt > SKIP_WAIT_MS}
-						away={p.status === 'sitting_out'}
-						winner={result?.winner === p.userId}
-						ready={!!result && skippers.has(p.userId)}
-						pickable={swapWith !== null && alive(p)}
-						delay={0.35 + i * 0.07}
-						side={stage.sideOf(p.userId)}
-						onclick={() => tapSeat(p.userId)}
-					/>
-				{/each}
-				{#if me && playing && alive(me)}
-					<Hand
-						hand={hand.filter((c) => !cards.hidden.has(c) && !cards.incoming.has(c))}
-						playable={legal?.playable ?? []}
-						turn={!!legal && !landing && !legal.pick && colorFor === null && swapWith === null}
-						bind:selected
-						hint={landing ? null : hint}
-						onplay={playCard}
-					/>
-				{/if}
-				{#each cards.thrown as t (t.id)}
-					<Thrown {dealer} {...t} ondone={() => cards.landed(t.id)} />
-				{/each}
-				{#each bubbles.filter((b) => b.userId !== me?.userId) as b (b.id)}
-					{@const [x, y] = stage.avatarAt(b.userId)}
-					<div class="said" style:left="{x + 30}px" style:top="{y - 50}px">
-						<EmoteBubble char={EMOJI[b.emote] ?? ''} />
-					</div>
-				{/each}
-				<Labels {sayings} />
+			{/if}
+		{/each}
+		{#each others as p, i (p.userId)}
+			{@const [ax, ay] = stage.avatarAt(p.userId)}
+			<SeatTile
+				x={ax}
+				y={ay}
+				name={p.name}
+				userId={p.userId}
+				photo={avatars.get(p.userId) ?? null}
+				stack={null}
+				count={playing && alive(p) ? p.count - (cards.owed[p.userId] ?? 0) : null}
+				settled={!cards.owed[p.userId]}
+				out={p.inRound && p.out && (playing || !!result)}
+				outAt={view.settings.outAt}
+				acting={view.toAct === p.userId}
+				idle={view.toAct === p.userId && clock.now - view.turnStartedAt > SKIP_WAIT_MS}
+				away={p.status === 'sitting_out'}
+				winner={result?.winner === p.userId}
+				ready={!!result && skippers.has(p.userId)}
+				pickable={swapWith !== null && alive(p)}
+				delay={0.35 + i * 0.07}
+				side={stage.sideOf(p.userId)}
+				onclick={() => tapSeat(p.userId)}
+			/>
+		{/each}
+		{#if me && playing && alive(me)}
+			<Hand
+				hand={hand.filter((c) => !cards.hidden.has(c) && !cards.incoming.has(c))}
+				playable={legal?.playable ?? []}
+				turn={!!legal && !landing && !legal.pick && colorFor === null && swapWith === null}
+				bind:selected
+				hint={landing ? null : hint}
+				onplay={playCard}
+			/>
+		{/if}
+		{#each cards.thrown as t (t.id)}
+			<Thrown {dealer} {...t} ondone={() => cards.landed(t.id)} />
+		{/each}
+		{#each bubbles.filter((b) => b.userId !== me?.userId) as b (b.id)}
+			{@const [x, y] = stage.avatarAt(b.userId)}
+			<div class="said" style:left="{x + 30}px" style:top="{y - 50}px">
+				<EmoteBubble char={EMOJI[b.emote] ?? ''} />
 			</div>
-		</div>
+		{/each}
+		<Labels {sayings} />
+	</div>
+	{#snippet over()}
 		{#if result && lineup.length && hiddenRound === result.roundNo}
 			<BackToEnd onclick={() => (hiddenRound = -1)} />
 		{/if}
-	</div>
-
-	{#if me}
-		<PileDock
-			name={me.name}
-			userId={me.userId}
-			photo={avatars.get(me.userId) ?? null}
-			count={hand.filter((c) => !cards.incoming.has(c)).length}
-			outAt={view.settings.outAt}
-			legal={legal && !landing && colorFor === null && swapWith === null ? legal : null}
-			colors={!landing && (!!legal?.pick || colorFor !== null)}
-			swapping={swapWith !== null}
-			between={result && me.status === 'active' && !endShown ? (iSkipped ? 'ready' : 'next') : null}
-			status={readyStatus}
-			away={me.status === 'sitting_out'}
-			out={playing && me.inRound && me.out}
-			{busy}
-			emote={myBubble ? { id: String(myBubble.id), char: EMOJI[myBubble.emote] ?? '' } : null}
-			onaction={(kind) =>
-				kind === 'skip'
-					? nextRound()
-					: void send(kind === 'return' ? { kind: 'return' } : { kind })}
-			oncolor={nameColor}
-			oncancel={() => (swapWith = null)}
-			onemote={emote}
-			bind:face={stage.myFace}
-		/>
-	{/if}
-</div>
+	{/snippet}
+	{#snippet dock()}
+		{#if me}
+			<PileDock
+				name={me.name}
+				userId={me.userId}
+				photo={avatars.get(me.userId) ?? null}
+				count={hand.filter((c) => !cards.incoming.has(c)).length}
+				outAt={view.settings.outAt}
+				legal={legal && !landing && colorFor === null && swapWith === null ? legal : null}
+				colors={!landing && (!!legal?.pick || colorFor !== null)}
+				swapping={swapWith !== null}
+				between={result && me.status === 'active' && !endShown
+					? iSkipped
+						? 'ready'
+						: 'next'
+					: null}
+				status={readyStatus}
+				away={me.status === 'sitting_out'}
+				out={playing && me.inRound && me.out}
+				{busy}
+				emote={myBubble ? { id: String(myBubble.id), char: EMOJI[myBubble.emote] ?? '' } : null}
+				onaction={(kind) =>
+					kind === 'skip'
+						? nextRound()
+						: void send(kind === 'return' ? { kind: 'return' } : { kind })}
+				oncolor={nameColor}
+				oncancel={() => (swapWith = null)}
+				onemote={emote}
+				bind:face={stage.myFace}
+			/>
+		{/if}
+	{/snippet}
+</TableFrame>
 
 <Spotlight
 	at={spotlit
@@ -619,39 +604,10 @@
 <Flights {flights} />
 
 <style>
-	.wrap {
-		position: relative;
-		isolation: isolate;
-		flex: 1;
-		min-height: 0;
-		display: flex;
-		flex-direction: column;
-	}
-	.box {
-		position: relative;
-		flex: 1;
-		min-width: 0;
-		min-height: 0;
-		overflow-x: clip;
-	}
-	.stage {
-		position: absolute;
-		left: 0;
-		top: 0;
-		transform-origin: 0 0;
-	}
 	.overlay {
 		position: absolute;
 		inset: 0;
 		pointer-events: none;
-	}
-	.poke {
-		position: absolute;
-		width: 96px;
-		height: 86px;
-		margin: -43px 0 0 -48px;
-		border-radius: 22px;
-		pointer-events: auto;
 	}
 	.said {
 		position: absolute;

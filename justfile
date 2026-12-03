@@ -72,6 +72,10 @@ gpu-phone:
 pile base="http://localhost:5173":
     BASE_URL={{base}} CHROMIUM="$(command -v chromium || command -v chromium-browser || command -v google-chrome)" node e2e/pile.ts
 
+# The same for Peek: real games on mixed devices, every screen checked after every move
+peek base="http://localhost:5173":
+    BASE_URL={{base}} CHROMIUM="$(command -v chromium || command -v chromium-browser || command -v google-chrome)" node e2e/peek.ts
+
 # Everything that should pass before a release
 ci: check test-deep build
 

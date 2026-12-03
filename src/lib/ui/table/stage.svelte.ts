@@ -1,6 +1,6 @@
 // The table's stage: a logical STAGE_W-wide box scaled to fit the screen, and
 // where everything on it sits. Positions are in stage px unless they say screen.
-import type { PublicPlayer, PublicView } from '#lib/rules/client.ts';
+import type { Chips, PublicPlayer, PublicView } from '#lib/rules/client.ts';
 import type { Dealer } from './dealer.svelte';
 import type { Flights } from './flights.svelte';
 import {
@@ -36,14 +36,29 @@ export interface Seated {
 	seat: number | null;
 }
 
-/** What the table's moving parts (chipMoves, dealing) work with. */
-export interface TableParts {
-	view: () => PublicView;
+/** What chips moving round the table need from a game's view: poker's, or Peek's. */
+export interface ChipView {
+	handNo: number;
+	turnNo: number;
+	pot: Chips;
+	potValue: number;
+	players: (Seated & { streetBet: number; stack: Chips; stackValue: number })[];
+}
+
+/** What the chip moves work with. */
+export interface ChipParts {
+	view: () => ChipView;
 	/** you, when you have a seat */
-	me: () => PublicPlayer | null;
+	me: () => Seated | null;
 	stage: Stage;
 	dealer: Dealer;
 	flights: Flights;
+}
+
+/** What poker's moving parts (chipMoves, dealing) work with. */
+export interface TableParts extends ChipParts {
+	view: () => PublicView;
+	me: () => PublicPlayer | null;
 }
 
 /** A card lying on the felt, by its centre in felt coordinates. */

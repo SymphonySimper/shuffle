@@ -4,6 +4,8 @@ Card games with friends in the browser, built for phones. Version 1 is
 No-Limit Texas Hold'em with house rules: real chip denominations with change,
 a 5-chip ante (blinds optional), house loans from a loan-shark dealer, and
 table votes instead of host powers (the host only deals the first hand).
+Pile-Up is a no-mercy shedding game, and Peek a memory game for the same chips:
+four cards face down, swap and peek, knock, lowest total takes the pot.
 
 - Design: [docs/designs/shuffle.md](docs/designs/shuffle.md)
 - Stack: SvelteKit 3 (static SPA) on Vercel, Convex backend,
@@ -35,6 +37,7 @@ just e2e          # headless Chromium smoke test (needs `just dev-local` running
 just sizes        # screenshot the dev pages at every size in e2e/devices.ts
 just games        # play 2, 4 and 6 player games on mixed devices, checking every screen
 just pile         # the same for Pile-Up
+just peek         # the same for Peek
 just gpu          # composited layers per screen; PHONE=1 measures fps on an adb-attached phone
 just test         # rules and backend tests (property tests play a quick sample)
 just test-deep    # the same with the full property-test counts (DEEP=1)
@@ -87,7 +90,7 @@ CHECK), votes the game over from the smallest phone and saves screenshots to
 ## Release checklist
 
 1. No game is running on `prod` (check `games` with status `playing`).
-2. `just ci`, and `just e2e`, `just games` and `just pile` against `just dev-local`.
+2. `just ci`, and `just e2e`, `just games`, `just pile` and `just peek` against `just dev-local`.
 3. `just release` from an up-to-date `main`: it runs `just ci`, then
    fast-forwards `release`, the only branch Vercel builds. Vercel deploys
    Convex and the site from it; watch the build there.

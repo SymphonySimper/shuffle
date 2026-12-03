@@ -14,11 +14,11 @@ for how the game, the dealer and the backend are meant to work.
   `just sizes` (every size in `e2e/devices.ts`, 320 px phones to desktop;
   it fails if a page scrolls sideways). Check its rare states too: error,
   empty, signed out, low effects. Dev pages show parts on their own:
-  `/dev/table`, `/dev/pile`, `/dev/loading`, `/dev/error`, `/dev/results`,
+  `/dev/table`, `/dev/pile`, `/dev/peek`, `/dev/loading`, `/dev/error`, `/dev/results`,
   `/dev/votes` (each file's top comment lists its options).
-- Table, rules or backend change: `just games` (poker) and `just pile`
-  (Pile-Up) play real 2, 4 and 6 player games on mixed devices and check
-  every screen after every move.
+- Table, rules or backend change: `just games` (poker), `just pile`
+  (Pile-Up) and `just peek` (Peek) play real 2, 4 and 6 player games on
+  mixed devices and check every screen after every move.
 - Anything drawn on the table or animated: `just gpu` (see "Smooth on old
   phones").
 
@@ -142,8 +142,9 @@ style. The test fails when one does.
 - **Nothing twice**: before writing a style or a piece of markup, look in
   `kit/` (`Sheet`, `MenuSheet` + `Tile`, `IconButton`, `BottomBar`, `Faces`,
   `Switch`, `Icon`, `ChipFace`, `TrayChip`) and `layout.css` (`--chip-*`).
-  A style block copied into a second component fails the test: share a
-  component or a variable instead. Line icons are paths in `kit/Icon`.
+  A game's table sits in `table/TableFrame` with `table/Telly`; a bar
+  without a bet sheet is `table/DockBar`. A style block copied into a second
+  component fails the test: share a component or a variable instead. Line icons are paths in `kit/Icon`.
 - **No god components**: a `.svelte` file over 800 lines fails the test.
   Split logic into `.svelte.ts` modules and parts into components, the way
   `Table` is split across `table/` (`stage`, `chipMoves`, `dealing`, ...).

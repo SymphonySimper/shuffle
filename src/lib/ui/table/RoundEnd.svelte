@@ -403,6 +403,16 @@
 	.me .avw {
 		--avatar-ring: #2a0c38;
 	}
+	/* what a game puts on the right of a row (`side`) reads its ink from here */
+	.rw {
+		--row-ink: #fff;
+	}
+	.rw.me {
+		--row-ink: #2a0c38;
+	}
+	.rw.won.me {
+		--row-ink: #fff3d6;
+	}
 	/* you won: a gold row with a cream rim */
 	.rw.won.me {
 		background: linear-gradient(rgba(120, 80, 0, 0.94), rgba(70, 40, 0, 0.94));

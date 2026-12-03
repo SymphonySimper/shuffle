@@ -67,7 +67,8 @@
 	import Spotlight from './table/Spotlight.svelte';
 	import ShuffleDeck from './table/ShuffleDeck.svelte';
 	import { DECK_PT, even, Stage } from './table/stage.svelte';
-	import Tv from './table/Tv.svelte';
+	import TableFrame from './table/TableFrame.svelte';
+	import Telly from './table/Telly.svelte';
 
 	let {
 		roomId,
@@ -416,245 +417,231 @@
 	);
 </script>
 
-<div
-	class="wrap"
-	style:view-transition-name="felt"
+<TableFrame
+	{stage}
 	data-hand={view.handNo}
 	data-turn={view.turnNo}
 	data-thrown={chips.tossed.length + chips.flying.length}
 	data-allin={star ?? undefined}
 >
-	<Lights down={!!star || !!offer} half={!!offer && !offeredMe} />
-	<div class="box" bind:clientWidth={stage.boxW} bind:clientHeight={stage.boxH}>
-		<div
-			class="stage"
-			bind:this={stage.el}
-			style:width="{STAGE_W}px"
-			style:height="{stage.height}px"
-			style:transform="translate({stage.offX}px, {stage.offY}px) scale({stage.scale})"
-		>
-			<Felt red={!!star}>
-				{#snippet lying()}
-					<Deck shuffling={cards.shuffling} />
-					<Board cards={view.board} out={cards.boardOut} lit={cardState} />
-					{#if chips.middle > 0 && !lineup.length}<PotLabel value={chips.middle} />{/if}
-					{#each chips.potPiles as p, i (i)}
-						<ChipPile u={p.u} v={p.v} chips={p.chips} seed={i + 1} />
-					{/each}
-					{#each chips.shownBets as b (b.id)}
-						<ChipPile
-							u={b.at[0]}
-							v={b.at[1]}
-							chips={looksLike(b.amount).slice(0, 6)}
-							seed={b.amount}
-							size={b.userId === me?.userId ? 1 : BET_K * even(b.at)}
-						/>
-					{/each}
-					{#each others as p (p.userId)}
-						{@const s = stage.slotOf(p.userId)}
-						{#each stackColumns(chips.stackChips(p)) as col, ci (col.d)}
-							<ChipPile
-								u={s.stack[0] + col.du}
-								v={s.stack[1] + col.dv}
-								chips={col.chips}
-								size={0.54 * even(s.stack)}
-								seed={ci + 3}
-							/>
+	{#snippet before()}
+		<Lights down={!!star || !!offer} half={!!offer && !offeredMe} />
+	{/snippet}
+	<Felt red={!!star}>
+		{#snippet lying()}
+			<Deck shuffling={cards.shuffling} />
+			<Board cards={view.board} out={cards.boardOut} lit={cardState} />
+			{#if chips.middle > 0 && !lineup.length}<PotLabel value={chips.middle} />{/if}
+			{#each chips.potPiles as p, i (i)}
+				<ChipPile u={p.u} v={p.v} chips={p.chips} seed={i + 1} />
+			{/each}
+			{#each chips.shownBets as b (b.id)}
+				<ChipPile
+					u={b.at[0]}
+					v={b.at[1]}
+					chips={looksLike(b.amount).slice(0, 6)}
+					seed={b.amount}
+					size={b.userId === me?.userId ? 1 : BET_K * even(b.at)}
+				/>
+			{/each}
+			{#each others as p (p.userId)}
+				{@const s = stage.slotOf(p.userId)}
+				{#each stackColumns(chips.stackChips(p)) as col, ci (col.d)}
+					<ChipPile
+						u={s.stack[0] + col.du}
+						v={s.stack[1] + col.dv}
+						chips={col.chips}
+						size={0.54 * even(s.stack)}
+						seed={ci + 3}
+					/>
+				{/each}
+			{/each}
+			{#each others as p (p.userId)}
+				{#if p.inHand && !p.folded}
+					{@const s = stage.slotOf(p.userId)}
+					{#if p.shown}
+						{#each lineup.length ? [] : p.shown as c, i (c)}
+							<Lie u={s.cards[0] + (i ? 14 : -14)} v={s.cards[1]}>
+								<PCard
+									card={c}
+									w={40}
+									u={0}
+									v={0}
+									rot={s.rot / 3 + (i ? 6 : -6)}
+									win={cardState(c) === 'win'}
+									lose={cardState(c) === 'lose'}
+								/>
+							</Lie>
 						{/each}
-					{/each}
-					{#each others as p (p.userId)}
-						{#if p.inHand && !p.folded}
-							{@const s = stage.slotOf(p.userId)}
-							{#if p.shown}
-								{#each lineup.length ? [] : p.shown as c, i (c)}
-									<Lie u={s.cards[0] + (i ? 14 : -14)} v={s.cards[1]}>
-										<PCard
-											card={c}
-											w={40}
-											u={0}
-											v={0}
-											rot={s.rot / 3 + (i ? 6 : -6)}
-											win={cardState(c) === 'win'}
-											lose={cardState(c) === 'lose'}
-										/>
-									</Lie>
-								{/each}
-							{:else if cards.onFelt(p.userId)}
-								{@const pair = stage.feltPair(p.userId)}
-								{#each pair.slice(0, cards.cardsShown(p.userId)) as c, i (i)}
-									<Lie u={c.u} v={c.v} depth={pair[0].v}>
-										<PCard card={null} w={c.w} u={0} v={0} rot={c.rot} />
-									</Lie>
-								{/each}
-							{/if}
-						{/if}
-					{/each}
-					{#each chips.tossed as t (t.id)}
-						<ChipPile u={t.u} v={t.v} chips={[t.d]} seed={t.id} />
-					{/each}
-					{#if me && me.inHand && !me.folded && cards.onFelt(me.userId)}
-						{@const pair = stage.feltPair(me.userId)}
-						{#each pair.slice(0, cards.cardsShown(me.userId)) as c, i (i)}
+					{:else if cards.onFelt(p.userId)}
+						{@const pair = stage.feltPair(p.userId)}
+						{#each pair.slice(0, cards.cardsShown(p.userId)) as c, i (i)}
 							<Lie u={c.u} v={c.v} depth={pair[0].v}>
 								<PCard card={null} w={c.w} u={0} v={0} rot={c.rot} />
 							</Lie>
 						{/each}
 					{/if}
-				{/snippet}
-			</Felt>
+				{/if}
+			{/each}
+			{#each chips.tossed as t (t.id)}
+				<ChipPile u={t.u} v={t.v} chips={[t.d]} seed={t.id} />
+			{/each}
+			{#if me && me.inHand && !me.folded && cards.onFelt(me.userId)}
+				{@const pair = stage.feltPair(me.userId)}
+				{#each pair.slice(0, cards.cardsShown(me.userId)) as c, i (i)}
+					<Lie u={c.u} v={c.v} depth={pair[0].v}>
+						<PCard card={null} w={c.w} u={0} v={0} rot={c.rot} />
+					</Lie>
+				{/each}
+			{/if}
+		{/snippet}
+	</Felt>
 
-			<!-- above the felt, upright; only seats, Telly and your cards take taps -->
-			<div class="overlay">
-				{#if cards.shuffling && !quality.low}
-					{@const [dx, dy, dk] = project(...DECK)}
-					<ShuffleDeck
-						at={[dx, dy]}
-						size={40 * dk}
-						lie={LIE}
-						hover={[dx, dy + 46]}
-						zoom={1.7}
-						seconds={SHUFFLE_MOVES}
-						count={6}
-						onready={(d) => cards.shuffledBy(d)}
-						onlook={(x) => dealer.look(dx + (x - dx) * 3)}
-						ondone={() => cards.shuffledBy(null)}
-					/>
-				{/if}
-				<BeamLayer {dealer} height={stage.height} scale={stage.scale} />
-				{#if tempted}
-					{@const [tx, ty] = stage.avatarAt(tempted)}
-					<!-- beside their seat, where their chips would be: the felt side -->
-					<Bait {dealer} target={[tx + (tx < STAGE_W / 2 ? 66 : -66), ty + 6]} close={offeredMe} />
-				{/if}
-				<Tv {dealer} />
-				<button
-					class="poke"
-					aria-label="Poke {DEALER_NAME}"
-					style:left="{TV_PIVOT[0]}px"
-					style:top="{TV_PIVOT[1] - 6}px"
-					onclick={() => dealer.poke()}
-				></button>
-				{#each chips.carries as c (c.id)}
-					<Carry {dealer} {...c} ondone={() => chips.carried(c.id)} />
-				{/each}
-				{#each others as p (p.userId)}
-					{@const shown = chips.stackOf(p.userId, p.stackValue)}
-					{#if shown > 0}
-						{@const s = stage.slotOf(p.userId)}
-						{@const [x, y] = project(s.stack[0], s.stack[1] + 20)}
-						<div class="stk" style:left="{x}px" style:top="{y}px" aria-label="{p.name} has {shown}">
-							<Num value={shown} />
-						</div>
-					{/if}
-				{/each}
-				{#each chips.shownBets as b (b.id)}
-					{#if looksLike(b.amount).length > 1}
-						{@const [x, y] = project(b.at[0], b.at[1] + 10)}
-						<div class="amt" style:left="{x}px" style:top="{y}px"><Num value={b.amount} /></div>
-					{/if}
-				{/each}
-				{#each others as p (p.userId)}
-					{#if p.inHand && !p.folded && !p.shown && (handLive || view.phase === 'between') && cards.holding(p.userId)}
-						<HeldFan
-							at={stage.avatarAt(p.userId)}
-							side={stage.sideOf(p.userId)}
-							acting={view.toAct === p.userId}
-						/>
-					{/if}
-				{/each}
-				{#each cards.pickups as j (j.id)}
-					<Pickup {...j} dealer={j.toss ? undefined : dealer} ondone={() => cards.pickedUp(j)} />
-				{/each}
-				{#each others as p, i (p.userId)}
-					{@const [ax, ay] = stage.avatarAt(p.userId)}
-					<SeatTile
-						x={ax}
-						y={ay}
-						name={p.name}
-						userId={p.userId}
-						photo={avatars.get(p.userId) ?? null}
-						stack={null}
-						acting={view.toAct === p.userId}
-						idle={view.toAct === p.userId && clock.now - view.turnStartedAt > SKIP_WAIT_MS}
-						folded={p.inHand && p.folded && handLive}
-						away={p.status === 'sitting_out'}
-						allIn={p.allIn && handLive}
-						lean={stage.lean(p.userId, star)}
-						hop={jolted && p.userId !== star}
-						delay={0.35 + i * 0.07}
-						winner={winners.has(p.userId)}
-						ready={waiting && skippers.has(p.userId)}
-						move={handLive ? (moves[p.userId] ?? null) : null}
-						side={stage.sideOf(p.userId)}
-						onclick={() => onseat?.(p.userId)}
-					/>
-				{/each}
-				{#if me && seat?.hole.length === 2 && me.inHand && !me.folded}
-					<MyCards
-						hole={seat.hole}
-						hand={view.handNo}
-						held={cards.holding(me.userId)}
-						shown={!!me.shown}
-						hidden={lineup.some((h) => h.userId === me?.userId)}
-						canFold={!!seat.legal}
-						hint={!rise}
-						{rise}
-						lit={cardState}
-						scale={stage.scale}
-						toScreen={(p) => stage.toScreen(p)}
-						ask={folding.ask}
-						onfold={flickFold}
-						bind:peeking
-						bind:peekAt
-					/>
-				{/if}
-				{#if buttonHolder && buttonHolder.userId !== me?.userId}
-					{@const [bx, by] = stage.avatarAt(buttonHolder.userId)}
-					<div
-						class="button"
-						style:transform="translate({bx + stage.sideOf(buttonHolder.userId) * 29}px, {by +
-							10}px)"
-					>
-						<DealerButton />
-					</div>
-				{/if}
-				{#each bubbles.filter((b) => b.userId !== me?.userId) as b (b.id)}
-					{@const [x, y] = stage.avatarAt(b.userId)}
-					<div class="said" style:left="{x + 30}px" style:top="{y - 50}px">
-						<EmoteBubble char={EMOJI[b.emote] ?? ''} />
-					</div>
-				{/each}
-				{#if offer}
-					{#each offer.userIds.filter((id) => id !== me?.userId) as id (id)}
-						{#key offer.until}
-							<OfferClock at={stage.avatarAt(id)} until={offer.until} />
-						{/key}
-					{/each}
-				{/if}
-				<Labels {sayings} />
+	<!-- above the felt, upright; only seats, Telly and your cards take taps -->
+	<div class="overlay">
+		{#if cards.shuffling && !quality.low}
+			{@const [dx, dy, dk] = project(...DECK)}
+			<ShuffleDeck
+				at={[dx, dy]}
+				size={40 * dk}
+				lie={LIE}
+				hover={[dx, dy + 46]}
+				zoom={1.7}
+				seconds={SHUFFLE_MOVES}
+				count={6}
+				onready={(d) => cards.shuffledBy(d)}
+				onlook={(x) => dealer.look(dx + (x - dx) * 3)}
+				ondone={() => cards.shuffledBy(null)}
+			/>
+		{/if}
+		<BeamLayer {dealer} height={stage.height} scale={stage.scale} />
+		{#if tempted}
+			{@const [tx, ty] = stage.avatarAt(tempted)}
+			<!-- beside their seat, where their chips would be: the felt side -->
+			<Bait {dealer} target={[tx + (tx < STAGE_W / 2 ? 66 : -66), ty + 6]} close={offeredMe} />
+		{/if}
+		<Telly {dealer} />
+		{#each chips.carries as c (c.id)}
+			<Carry {dealer} {...c} ondone={() => chips.carried(c.id)} />
+		{/each}
+		{#each others as p (p.userId)}
+			{@const shown = chips.stackOf(p.userId, p.stackValue)}
+			{#if shown > 0}
+				{@const s = stage.slotOf(p.userId)}
+				{@const [x, y] = project(s.stack[0], s.stack[1] + 20)}
+				<div class="stk" style:left="{x}px" style:top="{y}px" aria-label="{p.name} has {shown}">
+					<Num value={shown} />
+				</div>
+			{/if}
+		{/each}
+		{#each chips.shownBets as b (b.id)}
+			{#if looksLike(b.amount).length > 1}
+				{@const [x, y] = project(b.at[0], b.at[1] + 10)}
+				<div class="amt" style:left="{x}px" style:top="{y}px"><Num value={b.amount} /></div>
+			{/if}
+		{/each}
+		{#each others as p (p.userId)}
+			{#if p.inHand && !p.folded && !p.shown && (handLive || view.phase === 'between') && cards.holding(p.userId)}
+				<HeldFan
+					at={stage.avatarAt(p.userId)}
+					side={stage.sideOf(p.userId)}
+					acting={view.toAct === p.userId}
+				/>
+			{/if}
+		{/each}
+		{#each cards.pickups as j (j.id)}
+			<Pickup {...j} dealer={j.toss ? undefined : dealer} ondone={() => cards.pickedUp(j)} />
+		{/each}
+		{#each others as p, i (p.userId)}
+			{@const [ax, ay] = stage.avatarAt(p.userId)}
+			<SeatTile
+				x={ax}
+				y={ay}
+				name={p.name}
+				userId={p.userId}
+				photo={avatars.get(p.userId) ?? null}
+				stack={null}
+				acting={view.toAct === p.userId}
+				idle={view.toAct === p.userId && clock.now - view.turnStartedAt > SKIP_WAIT_MS}
+				folded={p.inHand && p.folded && handLive}
+				away={p.status === 'sitting_out'}
+				allIn={p.allIn && handLive}
+				lean={stage.lean(p.userId, star)}
+				hop={jolted && p.userId !== star}
+				delay={0.35 + i * 0.07}
+				winner={winners.has(p.userId)}
+				ready={waiting && skippers.has(p.userId)}
+				move={handLive ? (moves[p.userId] ?? null) : null}
+				side={stage.sideOf(p.userId)}
+				onclick={() => onseat?.(p.userId)}
+			/>
+		{/each}
+		{#if me && seat?.hole.length === 2 && me.inHand && !me.folded}
+			<MyCards
+				hole={seat.hole}
+				hand={view.handNo}
+				held={cards.holding(me.userId)}
+				shown={!!me.shown}
+				hidden={lineup.some((h) => h.userId === me?.userId)}
+				canFold={!!seat.legal}
+				hint={!rise}
+				{rise}
+				lit={cardState}
+				scale={stage.scale}
+				toScreen={(p) => stage.toScreen(p)}
+				ask={folding.ask}
+				onfold={flickFold}
+				bind:peeking
+				bind:peekAt
+			/>
+		{/if}
+		{#if buttonHolder && buttonHolder.userId !== me?.userId}
+			{@const [bx, by] = stage.avatarAt(buttonHolder.userId)}
+			<div
+				class="button"
+				style:transform="translate({bx + stage.sideOf(buttonHolder.userId) * 29}px, {by + 10}px)"
+			>
+				<DealerButton />
 			</div>
-		</div>
-		{#if waiting}<BackToEnd onclick={() => (hiddenHand = -1)} />{/if}
+		{/if}
+		{#each bubbles.filter((b) => b.userId !== me?.userId) as b (b.id)}
+			{@const [x, y] = stage.avatarAt(b.userId)}
+			<div class="said" style:left="{x + 30}px" style:top="{y - 50}px">
+				<EmoteBubble char={EMOJI[b.emote] ?? ''} />
+			</div>
+		{/each}
+		{#if offer}
+			{#each offer.userIds.filter((id) => id !== me?.userId) as id (id)}
+				{#key offer.until}
+					<OfferClock at={stage.avatarAt(id)} until={offer.until} />
+				{/key}
+			{/each}
+		{/if}
+		<Labels {sayings} />
 	</div>
-
-	{#if me}
-		<Dock
-			{view}
-			{seat}
-			{me}
-			stack={chips.stackOf(me.userId, me.stackValue)}
-			photo={avatars.get(me.userId) ?? null}
-			onthrow={(d, from) => chips.throwChip(d, from)}
-			{onsheet}
-			{send}
-			onemote={emote}
-			emote={myBubble ? { id: String(myBubble.id), char: EMOJI[myBubble.emote] ?? '' } : null}
-			button={buttonHolder?.userId === me.userId}
-			held={myCardsIn}
-			bind:face={stage.myFace}
-		/>
-	{/if}
-</div>
+	{#snippet over()}
+		{#if waiting}<BackToEnd onclick={() => (hiddenHand = -1)} />{/if}
+	{/snippet}
+	{#snippet dock()}
+		{#if me}
+			<Dock
+				{view}
+				{seat}
+				{me}
+				stack={chips.stackOf(me.userId, me.stackValue)}
+				photo={avatars.get(me.userId) ?? null}
+				onthrow={(d, from) => chips.throwChip(d, from)}
+				{onsheet}
+				{send}
+				onemote={emote}
+				emote={myBubble ? { id: String(myBubble.id), char: EMOJI[myBubble.emote] ?? '' } : null}
+				button={buttonHolder?.userId === me.userId}
+				held={myCardsIn}
+				bind:face={stage.myFace}
+			/>
+		{/if}
+	{/snippet}
+</TableFrame>
 
 <Spotlight
 	at={spotlit.map((id) =>
@@ -697,40 +684,10 @@
 <Flights {flights} />
 
 <style>
-	.wrap {
-		position: relative;
-		flex: 1;
-		min-height: 0;
-		display: flex;
-		flex-direction: column;
-	}
-	.box {
-		position: relative;
-		flex: 1;
-		min-width: 0;
-		min-height: 0;
-		/* seat hit areas reach past the edge; clip so nothing can scroll the lounge sideways */
-		overflow-x: clip;
-	}
-	.stage {
-		position: absolute;
-		left: 0;
-		top: 0;
-		transform-origin: 0 0;
-	}
 	.overlay {
 		position: absolute;
 		inset: 0;
 		pointer-events: none;
-	}
-	.poke {
-		position: absolute;
-		width: 96px;
-		height: 86px;
-		margin: -43px 0 0 -48px;
-		border-radius: 22px;
-		cursor: pointer;
-		pointer-events: auto;
 	}
 	/* back to the showdown, in the empty top corner while you wait at the table */
 	.stk {

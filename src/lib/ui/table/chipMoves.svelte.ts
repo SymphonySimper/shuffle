@@ -10,7 +10,7 @@ import { chipList, looksLike, pilesAround, seeded, without } from './chips';
 import { TV_PIVOT } from './dealer.svelte';
 import { flyMs, uid, type Flight } from './flights.svelte';
 import { DECK, MY_BET, POT_PILE, project, STAGE_AREA, type Pt } from './geometry';
-import { flat, type TableParts } from './stage.svelte';
+import { flat, type ChipParts } from './stage.svelte';
 
 /** a bet on the felt, next to the player's own chips */
 export const BET_K = 0.7;
@@ -60,11 +60,11 @@ export class ChipMoves {
 	/** the hand the holds are for: a new hand starts with every stack as the server has it */
 	#holdsFor = $state(-1);
 
-	#view: TableParts['view'];
-	#me: TableParts['me'];
-	#stage: TableParts['stage'];
-	#dealer: TableParts['dealer'];
-	#flights: TableParts['flights'];
+	#view: ChipParts['view'];
+	#me: ChipParts['me'];
+	#stage: ChipParts['stage'];
+	#dealer: ChipParts['dealer'];
+	#flights: ChipParts['flights'];
 	#round = 0;
 	/** your thrown chips, kept a moment after your turn so the bet can push them on */
 	#committed: { at: number; chips: Tossed[] } | null = null;
@@ -103,7 +103,7 @@ export class ChipMoves {
 			.map((h) => ({ ...h, id: `held${h.key}` }))
 	]);
 
-	constructor({ view, me, stage, dealer, flights }: TableParts) {
+	constructor({ view, me, stage, dealer, flights }: ChipParts) {
 		this.#view = view;
 		this.#me = me;
 		this.#stage = stage;

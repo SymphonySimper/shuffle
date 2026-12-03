@@ -38,7 +38,10 @@ const PAGES = (
 		'/dev/table?n=4&offer=you',
 		'/dev/pile?n=6&at=turn',
 		'/dev/pile?n=8&at=pileup',
-		'/dev/pile?n=6&live&auto&pace=600'
+		'/dev/pile?n=6&live&auto&pace=600',
+		'/dev/peek?n=6&at=turn',
+		'/dev/peek?n=8&at=swap',
+		'/dev/peek?n=6&live&auto&pace=600'
 	].join(',')
 ).split(',');
 const LAYERS = Number(process.env.LAYERS ?? 120);

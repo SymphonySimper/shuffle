@@ -22,7 +22,8 @@ Version 1 ships No-Limit Texas Hold'em for 2 to 8 players on a dim 2D bar
 table drawn in SVG, with an animated dealer. All game rules run on the server
 (Convex). The browser draws what the server sends and sends back the player's
 chosen move. The second game, Pile-Up, is a no-mercy-style shedding game
-(section "Pile-Up"); both games reach the backend through one contract,
+(section "Pile-Up"); the third, Peek, is a memory game played for poker's
+chips (section "Peek"). Every game reaches the backend through one contract,
 `src/lib/rules/games.ts`.
 
 ## The Problem
@@ -366,7 +367,50 @@ knocked out), with the same ready faces, NEXT ROUND, SEE TABLE and trophy.
     under the pointer like the macOS Dock: the nearest card grows and stands
     up, its neighbours grow less and slide apart.
 
+### Peek
+
+A memory game for chips, our own take on the old peek-and-swap folk game
+(Cambio, Golf) with the standard deck; not Cabo's name or its 0 to 13 deck. Its
+rules are a pure reducer in `src/lib/rules/peek/`, reached through
+`rules/games.ts` like the others. The money is poker's: `src/lib/rules/bank.ts`
+holds what both chip games share (paying in with change, Telly's loans,
+interest and cut, results), so Peek has the same stacks, pot, loan offer,
+history rows and game-over results.
+
+*   **A round**: everyone dealt in antes (`ante`, 10 by default, 5 to 50) and
+    gets four cards face down; you see your outside two (slots 0 and 3) once,
+    face up on your screen for a few seconds after the deal. An eye under a
+    card marks one you have seen; what it is is yours to remember.
+*   **A turn**: draw from the deck (only you see it) or take the pile's top
+    card (everyone sees it). Swap it for one of yours (yours goes face up on
+    the pile), or throw a card from the deck away. Thrown straight from the
+    deck: 7-8 look at one of yours, 9-10 one of someone else's, J-Q swap one of
+    yours with one of theirs blind, a black king looks at one of theirs and
+    then may swap it. A power can be skipped.
+*   **Knock** instead of drawing: everyone else has one more turn (a knocker's
+    cards can't be swapped), then every card turns up. Ace 1, numbers as shown,
+    J Q and black K 10, red K 0. The lowest total takes the pot; a tie splits
+    it and Telly pockets what can't be split in 5s. A knocker without the
+    lowest total pays twice the ante more into the pot first.
+*   **Leaving the round** (sitting out on a skip vote, leaving the seat):
+    the cards go under the deck and the ante stays in the pot; the last one in
+    takes it. Ending the game mid-round gives every ante back.
+*   **What the server shows**: the table view has counts, the pile, the pot
+    and, while someone holds a card, that card only if it came off the pile.
+    Each seat view has which of your four you've seen and what you've just
+    been shown (`glimpses`, kept until your next turn starts), never your
+    cards themselves.
+*   **Table**: poker's felt, seats, Telly and chips. Each other player's four
+    lie 2 x 2 in front of their seat; the deck sits under Telly, the pile and
+    the card in play (up in his beam) keep to the middle, clear of every seat's
+    four at any table size; your four stand in a row over your bar. The deck
+    and the pile glow to be tapped on your turn; your bar has KNOCK, THROW IT
+    AWAY or SKIP IT. A card being looked at lifts and glows for everyone. The
+    round-end screen lists everyone's four turned up with their totals.
+
 ### Loans and the dealer
+
+Poker's and Peek's (both through `rules/bank.ts`).
 
 *   **When**: before a hand. When the next hand is due and a seated player is
     at zero chips with room under the cap (and a hand could follow), Telly

@@ -7,7 +7,9 @@
 	import {
 		gameOf,
 		MAX_SEATS,
+		valueOf,
 		startingStack,
+		type PeekSettings,
 		type PileSettings,
 		type RoomSettings,
 		type Settings
@@ -86,7 +88,11 @@
 			<span>
 				{#if gameOf(settings) === 'pileup'}
 					Pile-Up · out at {(settings as PileSettings).outAt}
-				{:else}
+				{:else if gameOf(settings) === 'peek'}
+					{@const s = settings as PeekSettings}
+					Peek · {valueOf(s.startingChips)} chips · ante {s.ante}
+				{/if}
+				{#if gameOf(settings) === 'holdem'}
 					{@const s = settings as Settings}
 					{startingStack(s)} chips · {s.blinds
 						? `blinds ${s.blinds.small}/${s.blinds.big}`

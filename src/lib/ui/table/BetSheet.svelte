@@ -35,14 +35,14 @@
 		onsitout,
 		el = $bindable()
 	}: {
-		view: PublicView;
+		view: Pick<PublicView, 'potValue' | 'currentBet' | 'turnNo'>;
 		/** Sizing a bet or raise on your turn. */
 		legal?: LegalActions | null;
 		/** Sizing a loan between hands: the most Telly will spot you. */
 		borrow?: number | null;
 		/** Telly's offer before the next hand: the deal waits until `until`. */
 		offer?: { until: number } | null;
-		me: PublicPlayer;
+		me: Pick<PublicPlayer, 'streetBet' | 'stackValue'>;
 		busy: boolean;
 		onsend: (intent: Intent, thrown: { d: number; from: DOMRect }[]) => void;
 		onback: () => void;

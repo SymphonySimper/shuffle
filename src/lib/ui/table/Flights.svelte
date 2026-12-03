@@ -69,7 +69,7 @@
 	{#each flights.list as f (f.id)}
 		<div class="fly" style:left="{f.from[0]}px" style:top="{f.from[1]}px" use:fly={f}>
 			{#if f.kind === 'card'}
-				<PCard card={null} w={34} />
+				<PCard card={f.card ?? null} w={34} />
 			{:else}
 				<TrayChip d={f.d} size={40} />
 			{/if}

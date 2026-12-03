@@ -6,9 +6,13 @@
 	import { api } from '#convex/_generated/api.js';
 	import { call } from '#lib/client/call.svelte.ts';
 	import {
+		ANTE_MAX,
 		DEFAULT_SETTINGS,
 		OUT_MAX,
 		OUT_MIN,
+		parseCard,
+		PEEK_DEFAULTS,
+		peekSummary,
 		PILE_DEFAULTS,
 		pileSummary,
 		rulesSummary,
@@ -18,6 +22,7 @@
 		startingStack,
 		validateSettings,
 		type GameKind,
+		type PeekSettings,
 		type PileSettings,
 		type Settings
 	} from '#lib/rules/client.ts';
@@ -39,6 +44,12 @@
 	});
 
 	let start = $state(startingStack(DEFAULT_SETTINGS));
+	let peekAnte = $state(PEEK_DEFAULTS.ante);
+	const peek: PeekSettings = $derived({
+		game: 'peek',
+		startingChips: startingChipsFor(start),
+		ante: peekAnte
+	});
 	let ante = $state(DEFAULT_SETTINGS.ante);
 	let useBlinds = $state(false);
 	let showAll = $state(!!DEFAULT_SETTINGS.showAll);
@@ -59,7 +70,9 @@
 	const summary = $derived(
 		game === 'holdem'
 			? (rulesSummary(settings).find((s) => s.title === 'This table')?.lines ?? [])
-			: pileSummary(pile)
+			: game === 'peek'
+				? peekSummary(peek)
+				: pileSummary(pile)
 	);
 
 	let switching = $state<{ from: string; playing: boolean } | null>(null);
@@ -68,7 +81,11 @@
 		busy = true;
 		const r = await call(
 			api.rooms.create,
-			{ settings: game === 'holdem' ? settings : pile, locked, leaveOthers },
+			{
+				settings: game === 'holdem' ? settings : game === 'peek' ? peek : pile,
+				locked,
+				leaveOthers
+			},
 			{
 				onError: (code, data) => {
 					if (code !== 'IN_ANOTHER_TABLE') return false;
@@ -128,6 +145,20 @@
 				</span>
 				<b>PILE-UP</b><small>Shed your hand. No mercy.</small>
 			</button>
+			<button
+				class="game"
+				class:on={game === 'peek'}
+				role="radio"
+				aria-checked={game === 'peek'}
+				onclick={() => (game = 'peek')}
+			>
+				<span class="art">
+					<span class="tilt l"><PCard card={null} w={32} /></span>
+					<span class="tilt m"><PCard card={parseCard('Kh')} w={32} /></span>
+					<span class="tilt r"><PCard card={null} w={34} /></span>
+				</span>
+				<b>PEEK</b><small>Lowest total wins.</small>
+			</button>
 		</div>
 
 		{#if game === 'pileup'}
@@ -159,6 +190,39 @@
 						<button
 							aria-label="More cards"
 							onclick={() => (outAt = step(outAt, 5, OUT_MIN, OUT_MAX))}
+						>
+							+
+						</button>
+					</div>
+				</div>
+				<label class="line">
+					<span class="lbl">Lock the door<small>Only people already in can join</small></span>
+					<Switch bind:checked={locked} />
+				</label>
+			</section>
+		{:else if game === 'peek'}
+			<section>
+				<div class="line">
+					<span class="lbl">Starting chips<small>What everyone sits down with</small></span>
+					<div class="step">
+						<button aria-label="Fewer chips" onclick={() => (start = stepStart(false))}>−</button>
+						<span class="num">{start}</span>
+						<button aria-label="More chips" onclick={() => (start = stepStart(true))}>+</button>
+					</div>
+				</div>
+				<div class="line">
+					<span class="lbl">Ante<small>Everyone puts this in each round</small></span>
+					<div class="step">
+						<button
+							aria-label="Lower ante"
+							onclick={() => (peekAnte = step(peekAnte, -5, 5, ANTE_MAX))}
+						>
+							−
+						</button>
+						<span class="num">{peekAnte}</span>
+						<button
+							aria-label="Raise ante"
+							onclick={() => (peekAnte = step(peekAnte, 5, 5, ANTE_MAX))}
 						>
 							+
 						</button>

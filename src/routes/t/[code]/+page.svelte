@@ -12,6 +12,9 @@
 	import {
 		gameOf,
 		normalizeCode,
+		type PeekSeatView,
+		type PeekSettings,
+		type PeekView,
 		type PileSeatView,
 		type PileSettings,
 		type PileView,
@@ -25,6 +28,8 @@
 	import IconButton from '#lib/ui/kit/IconButton.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
 	import Notice from '#lib/ui/kit/Notice.svelte';
+	import PeekRules from '#lib/ui/peek/PeekRules.svelte';
+	import PeekTable from '#lib/ui/peek/PeekTable.svelte';
 	import PileRules from '#lib/ui/pile/PileRules.svelte';
 	import PileTable from '#lib/ui/pile/PileTable.svelte';
 	import Standings from '#lib/ui/pile/Standings.svelte';
@@ -89,14 +94,16 @@
 		)
 			ready();
 	});
-	const anyView = $derived((table.data?.view ?? null) as PublicView | PileView | null);
+	const anyView = $derived((table.data?.view ?? null) as PublicView | PileView | PeekView | null);
 	const anySeat = $derived(mine.data?.gameId === table.data?.gameId ? mine.data?.view : null);
-	/** the game being played (Pile-Up views say so; poker's predate the choice) */
-	const pile = $derived(anyView && 'game' in anyView ? anyView : null);
+	/** the game being played (Pile-Up's and Peek's views say so; poker's predate the choice) */
+	const pile = $derived(anyView && 'game' in anyView && anyView.game === 'pileup' ? anyView : null);
+	const peek = $derived(anyView && 'game' in anyView && anyView.game === 'peek' ? anyView : null);
 	const view = $derived(anyView && !('game' in anyView) ? anyView : null);
-	const seatView = $derived(pile ? null : (anySeat as SeatView | null));
+	const seatView = $derived(view ? (anySeat as SeatView | null) : null);
 	const pileSeat = $derived(pile ? (anySeat as PileSeatView | null) : null);
-	const isPile = $derived(!!r && gameOf(r.room.settings) === 'pileup');
+	const peekSeat = $derived(peek ? (anySeat as PeekSeatView | null) : null);
+	const kind = $derived(r ? gameOf(r.room.settings) : 'holdem');
 	const avatars = $derived(new Map((r?.members ?? []).map((m) => [m.userId as string, m.avatar])));
 	const names = $derived(new Map((r?.members ?? []).map((m) => [m.userId as string, m.name])));
 	let tableWidth = $state(0);
@@ -211,7 +218,7 @@
 						/>
 					</div>
 				{/if}
-				{#if !isPile}
+				{#if kind === 'holdem'}
 					<IconButton label="Hand rankings" onclick={() => openRules('hands')}>
 						<CardsIcon />
 					</IconButton>
@@ -225,7 +232,19 @@
 				<IconButton label="Menu" icon="menu" onclick={() => openMenu()} />
 			</header>
 
-			{#if r.room.status === 'playing' && pile && table.data}
+			{#if r.room.status === 'playing' && peek && table.data}
+				<PeekTable
+					roomId={r.room._id}
+					gameId={table.data.gameId}
+					view={peek}
+					commits={table.data.commits}
+					seat={peekSeat}
+					meId={r.me.userId}
+					{avatars}
+					onseat={(id) => openMenu(id)}
+					bind:width={tableWidth}
+				/>
+			{:else if r.room.status === 'playing' && pile && table.data}
 				<PileTable
 					roomId={r.room._id}
 					gameId={table.data.gameId}
@@ -275,13 +294,13 @@
 			view={r.room.status === 'playing' ? anyView : null}
 			meId={r.me.userId}
 			{avatars}
-			canBorrow={seatView?.loan.offered ?? false}
-			loans={!isPile}
+			canBorrow={(seatView ?? peekSeat)?.loan.offered ?? false}
+			loans={kind !== 'pileup'}
 			target={menuTarget}
 			inLobby={r.room.status !== 'playing'}
 			isCreator={r.me.isCreator}
 			seated={r.me.seat !== null}
-			showAll={isPile ? null : !!(r.room.settings as Settings).showAll}
+			showAll={kind === 'holdem' ? !!(r.room.settings as Settings).showAll : null}
 			onclose={() => (showMenu = false)}
 		/>
 	{/if}
@@ -296,22 +315,25 @@
 				}))}
 			/>
 		</Sheet>
-	{:else if showResults && view}
+	{:else if showResults && (view ?? peek)}
+		{@const v = (view ?? peek)!}
 		<Sheet title="Game over" onclose={closeResults}>
 			<Results
-				players={view.players.map((p) => ({
+				players={v.players.map((p) => ({
 					userId: p.userId,
 					name: p.name,
 					avatar: avatars.get(p.userId) ?? null,
 					stack: p.stackValue,
 					debt: p.debt,
-					net: p.stackValue - view.startingStack - p.debt
+					net: p.stackValue - v.startingStack - p.debt
 				}))}
 			/>
 		</Sheet>
 	{/if}
-	{#if showRules && isPile}
+	{#if showRules && kind === 'pileup'}
 		<PileRules settings={r.room.settings as PileSettings} onclose={() => (showRules = false)} />
+	{:else if showRules && kind === 'peek'}
+		<PeekRules settings={r.room.settings as PeekSettings} onclose={() => (showRules = false)} />
 	{:else if showRules}<RulesSheet
 			settings={r.room.settings as Settings}
 			tab={rulesTab}
