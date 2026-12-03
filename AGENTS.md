@@ -84,10 +84,12 @@ compare on one device before blaming a browser.
   poker from 73 to 78 fps. The beam is drawn in a worker
   (`BeamLayer`, `OffscreenCanvas`). A card built from elements is
   rasterized again whenever one appears or anything under it changes:
-  Pile-Up's faces are painted once per face and size and copied into a
-  canvas (`pile/faceArt.svelte.ts`), which cut the GPU's raster work by a
-  quarter. A canvas is always a layer of its own, so this is for a few
-  cards, not a deck.
+  Pile-Up's faces are painted once per face and size
+  (`pile/faceArt.svelte.ts`) and shown as `<img>`s, encoded in idle time
+  and warmed for the whole deck when the table opens. A canvas is always a
+  layer of its own: a hand of canvases took the compositor seven times as
+  long a frame as the same faces as images. Keep sizes few (whole pixels,
+  one size for the pile) or each card paints its own face.
 - **Things that move get their own layer** (`will-change: transform`, or a
   running Web Animation), or everything they overlap is redrawn with them.
   Telly without one held an 8-player Pile-Up table to 55 fps.

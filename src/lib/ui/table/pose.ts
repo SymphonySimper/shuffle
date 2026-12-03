@@ -171,7 +171,13 @@ export class Poses {
 			return;
 		}
 		const ms = end - now;
-		part.anim = playOnGpu(el, (t) => part.look(this.at(now + t * ms)), ms);
+		// only the channels the part reads: an antenna needs one of the pose's fifteen
+		const pose = { ...this.base };
+		const at = (t: number) => {
+			for (const c of part.uses) pose[c] = this.value(c, now + t * ms);
+			return part.look(pose);
+		};
+		part.anim = playOnGpu(el, at, ms);
 		part.anim.startTime = now;
 	}
 

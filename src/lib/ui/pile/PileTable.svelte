@@ -19,6 +19,8 @@
 	import {
 		DEAL_CLOCK_MS,
 		SKIP_WAIT_MS,
+		allCards,
+		cardOf,
 		drawValue,
 		type Color,
 		type GameEvent,
@@ -40,7 +42,7 @@
 	import Spotlight from '../table/Spotlight.svelte';
 	import { HAND, STAGE_W, type Pt } from '../table/geometry';
 	import { CardWork, THROW_MS, type Lift } from './cardWork.svelte';
-	import { zoomCards } from './faceArt.svelte';
+	import { warmFaces, zoomCards } from './faceArt.svelte';
 	import HeldFan from '../table/HeldFan.svelte';
 	import Labels, { Sayings } from '../table/Labels.svelte';
 	import { Reveal } from '../table/reveal.svelte';
@@ -49,7 +51,7 @@
 	import { flat, Stage } from '../table/stage.svelte';
 	import TableFrame from '../table/TableFrame.svelte';
 	import Telly from '../table/Telly.svelte';
-	import { HAND_CARD_W, RING } from './geometry';
+	import { HAND_CARD_W, PILE_SHOWN_W, RING } from './geometry';
 	import FlatPiles from './FlatPiles.svelte';
 	import Hand from './Hand.svelte';
 	import { pileLineup } from './lineup';
@@ -94,6 +96,14 @@
 		() => me
 	);
 	zoomCards(() => stage.scale);
+	// every face the hand and the pile will show, painted ahead in idle time
+	$effect(() => {
+		const k = devicePixelRatio * Math.max(1, stage.scale);
+		const looks = [
+			...new Map(allCards().map((id) => [JSON.stringify(cardOf(id)), cardOf(id)])).values()
+		];
+		return warmFaces(looks, [HAND_CARD_W, PILE_SHOWN_W], k);
+	});
 	$effect(() => {
 		width = STAGE_W * stage.scale;
 	});

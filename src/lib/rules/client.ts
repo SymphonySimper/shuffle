@@ -25,6 +25,7 @@ export {
 export { effectTier, rulesSummary } from './holdem/presentation';
 export { gameOf, type GameKind, type RoomSettings } from './games';
 export {
+	allCards,
 	cardOf,
 	COLORS,
 	drawValue,

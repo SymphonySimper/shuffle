@@ -1,9 +1,13 @@
-// Pile-Up's faces painted once per face and size, then copied into a canvas
-// per card. A face built from elements (gradients, shadows, filters, text) is
-// rasterized again whenever a card appears or anything under it changes; a
-// copy rasterizes as a plain image. Not an image: encoding one takes a phone
-// longer than a frame.
+// Pile-Up's faces painted once per face and size. A face built from elements
+// (gradients, shadows, filters, text) is rasterized again whenever a card
+// appears or anything under it changes. A card shows its face as an <img>,
+// which draws with the page: a canvas per card is a layer of its own, and a
+// hand of them took the compositor seven times as long each frame. Encoding
+// an image takes a phone longer than a frame, so it happens in the background:
+// the first time a face shows it is copied into a canvas, then it swaps to the
+// image once that has decoded.
 import { getContext, setContext } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
 import { COLORS, type CardKind, type Color } from '#lib/rules/client.ts';
 import { ICON_PATHS, type IconName } from '../kit/Icon.svelte';
 import { SHAPE_PATHS } from './Shape.svelte';
@@ -383,27 +387,91 @@ interface Art {
 /** Faces already painted, by face and size; the oldest go first. */
 const painted = new Map<string, Art>();
 const KEEP = 48;
+const KEEP_IMAGES = 240;
+/** Each painted face as a decoded image, ready for an <img>. */
+const images = new SvelteMap<string, string>();
+const encoding = new Set<string>();
 
-/** A face `w` px wide, `k` device pixels to a px, its shadow round it and the card on whole pixels. */
+const keyOf = (c: Look, w: number, k: number) =>
+	`${c.kind}:${c.color}:${c.n}:${w.toFixed(2)}:${k.toFixed(2)}:${font.ready}`;
+
+async function encode(key: string, img: Surface) {
+	if (encoding.has(key)) return;
+	encoding.add(key);
+	// when the page has nothing else to do: never in the frame a move lands
+	await new Promise((idle) =>
+		typeof requestIdleCallback === 'function'
+			? requestIdleCallback(idle, { timeout: 2000 })
+			: setTimeout(idle, 200)
+	);
+	try {
+		const blob =
+			img instanceof OffscreenCanvas
+				? await img.convertToBlob()
+				: await new Promise<Blob | null>((done) => img.toBlob(done));
+		if (!blob) return;
+		const url = URL.createObjectURL(blob);
+		const probe = new Image();
+		probe.src = url;
+		await probe.decode();
+		images.set(key, url);
+		painted.delete(key);
+		if (images.size > KEEP_IMAGES) {
+			const old = images.keys().next().value!;
+			URL.revokeObjectURL(images.get(old)!);
+			images.delete(old);
+		}
+	} catch {
+		// it stays on its canvas
+	} finally {
+		encoding.delete(key);
+	}
+}
+
+/** Where a face sits round a card `w` px wide at `k` device pixels to a px: its shadow round it, the card on whole pixels. */
+function placement(w: number, k: number) {
+	const x = Math.round(0.21 * w * k) / k;
+	const y = Math.round(0.13 * w * k) / k;
+	const pw = Math.ceil((2 * x + w) * k);
+	const ph = Math.ceil((y + CARD_H * w + 0.29 * w) * k);
+	return { x, y, pw, ph, w: pw / k, h: ph / k };
+}
+
+/** A face painted on a canvas of its own, till its image is ready. */
 function art(c: Look, w: number, k: number): Art {
-	const key = `${c.kind}:${c.color}:${c.n}:${w.toFixed(2)}:${k.toFixed(2)}:${font.ready}`;
+	const key = keyOf(c, w, k);
 	const hit = painted.get(key);
 	if (hit) {
 		painted.delete(key);
 		painted.set(key, hit);
 		return hit;
 	}
-	const h = CARD_H * w;
-	const x = Math.round(0.21 * w * k) / k;
-	const y = Math.round(0.13 * w * k) / k;
-	const [img, g] = surface(Math.ceil((2 * x + w) * k), Math.ceil((y + h + 0.29 * w) * k));
+	const at = placement(w, k);
+	const [img, g] = surface(at.pw, at.ph);
 	g.scale(k, k);
-	g.translate(x, y);
+	g.translate(at.x, at.y);
 	paint(g, c, w, k);
-	const a = { img, x, y, w: img.width / k, h: img.height / k };
+	const a = { img, x: at.x, y: at.y, w: at.w, h: at.h };
 	painted.set(key, a);
 	if (painted.size > KEEP) painted.delete(painted.keys().next().value!);
+	void encode(key, img);
 	return a;
+}
+
+/**
+ * Where a face sits round its card's box, and its image once one is ready
+ * (till then, draw it with `drawFace`). Images are small, so many more are
+ * kept than canvases: a game paints each face once.
+ */
+export function faceOf(c: Look, w: number, k: number) {
+	const key = keyOf(c, w, k);
+	const src = images.get(key);
+	if (src) {
+		const at = placement(w, k);
+		return { x: at.x, y: at.y, w: at.w, h: at.h, src };
+	}
+	const a = art(c, w, k);
+	return { x: a.x, y: a.y, w: a.w, h: a.h, src: null };
 }
 
 /** Copies the face, `w` px wide at `k` device pixels to a px, into `canvas`, placed round the card's box. */
@@ -418,4 +486,24 @@ export function drawFace(canvas: HTMLCanvasElement, c: Look, w: number, k: numbe
 		height: `${a.h}px`
 	});
 	canvas.getContext('2d', { willReadFrequently: true })!.drawImage(a.img, 0, 0);
+}
+
+/**
+ * Paints and encodes every face a table will show, `widths` px wide at `k`
+ * device pixels to a px, while the page has nothing else to do: a face painted
+ * mid-move costs a phone a few frames, and a deal shows dozens at once.
+ */
+export function warmFaces(looks: Look[], widths: number[], k: number): () => void {
+	let stopped = false;
+	const todo = widths.flatMap((w) => looks.map((c) => [c, w] as const));
+	const next = (idle: IdleDeadline) => {
+		while (!stopped && todo.length && idle.timeRemaining() > 4) {
+			const [c, w] = todo.pop()!;
+			if (!images.has(keyOf(c, w, k))) art(c, w, k);
+		}
+		if (!stopped && todo.length) requestIdleCallback(next, { timeout: 1000 });
+	};
+	if (typeof requestIdleCallback === 'function')
+		void document.fonts.ready.then(() => !stopped && requestIdleCallback(next));
+	return () => void (stopped = true);
 }

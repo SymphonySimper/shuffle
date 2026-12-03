@@ -9,7 +9,16 @@ import type { Dealer } from '../table/dealer.svelte';
 import { dealFlyMs, uid, type Flights } from '../table/flights.svelte';
 import { HELD_W, project, STAGE_W, type Pt } from '../table/geometry';
 import { DECK_PT, flat, type Stage } from '../table/stage.svelte';
-import { DISCARD_AT, DRAW_AT, DRAW_W, HAND_CARD_W, HAND_Y, messy, PILE_CARD_W } from './geometry';
+import {
+	DISCARD_AT,
+	DRAW_AT,
+	DRAW_W,
+	HAND_CARD_W,
+	HAND_Y,
+	messy,
+	PILE_CARD_W,
+	PILE_SHOWN_W
+} from './geometry';
 
 /** a played card on its way to the pile */
 export interface Throw {
@@ -124,7 +133,7 @@ export class CardWork {
 			w0: lift?.w ?? this.#heldW(userId),
 			rot0: lift?.rot ?? 0,
 			to: [x, y],
-			w1: PILE_CARD_W * k,
+			w1: PILE_SHOWN_W,
 			rot1: m.rot
 		});
 	}

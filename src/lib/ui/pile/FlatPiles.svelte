@@ -15,7 +15,7 @@
 	import { project } from '../table/geometry';
 	import PCard from '../table/PCard.svelte';
 	import Face, { SWATCH } from './Face.svelte';
-	import { DISCARD_AT, DRAW_AT, DRAW_W, messy, PILE_CARD_W } from './geometry';
+	import { DISCARD_AT, DRAW_AT, DRAW_W, messy, PILE_SHOWN_W } from './geometry';
 	import Shape from './Shape.svelte';
 
 	let {
@@ -45,7 +45,7 @@
 		cards.map((card) => {
 			const m = messy(card);
 			const [x, y, k] = project(DISCARD_AT[0] + m.du, DISCARD_AT[1] + m.dv);
-			return { card, x, y, w: PILE_CARD_W * k, rot: m.rot };
+			return { card, x, y, w: PILE_SHOWN_W, rot: m.rot };
 		})
 	);
 </script>

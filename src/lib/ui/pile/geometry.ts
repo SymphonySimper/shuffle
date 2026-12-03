@@ -1,6 +1,6 @@
 // Where Pile-Up's things lie on the felt (felt coordinates, like table/geometry.ts)
 // and where your hand sits on the stage.
-import { DECK, STAGE_H, STAGE_W, type Pt } from '../table/geometry';
+import { DECK, project, STAGE_H, STAGE_W, type Pt } from '../table/geometry';
 
 /** the draw pile, under Telly where poker's deck sits: he does all the card handling */
 export const DRAW_AT: Pt = DECK;
@@ -13,6 +13,8 @@ export const COMPASS_R = 84;
 /** the discard pile, in the middle of the felt */
 export const DISCARD_AT: Pt = RING.c;
 export const PILE_CARD_W = 66;
+/** A card on the pile, as it shows: one size for all of them, so they share one painted face. */
+export const PILE_SHOWN_W = Math.round(PILE_CARD_W * project(...DISCARD_AT)[2]);
 /** the running total of a pile-up */
 export const PENDING_AT: Pt = [160, 410];
 /** the cards a spin flipped, laid out in a row */
