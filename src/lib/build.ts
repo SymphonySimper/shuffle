@@ -1,1 +1,1 @@
-export const CLIENT_BUILD = 2;
+export const CLIENT_BUILD = 3;
