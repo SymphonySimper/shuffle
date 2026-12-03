@@ -28,6 +28,8 @@
 		onpick: ((userId: string) => void) | null;
 	} = $props();
 
+	/** up behind the page's top bar too, which sits over the table */
+	const OVER_TOP = 300;
 	const gap = $derived(Math.min(78, (STAGE_W - 24) / Math.max(1, who.length)));
 	const tabX = (i: number) => STAGE_W / 2 + (i - (who.length - 1) / 2) * gap;
 
@@ -44,9 +46,9 @@
 	<div
 		class="dim"
 		style:left="{box.left}px"
-		style:top="{box.top}px"
+		style:top="{box.top - OVER_TOP}px"
 		style:width="{box.width}px"
-		style:height="{box.height}px"
+		style:height="{box.height + OVER_TOP}px"
 		in:fadeIn
 		out:fadeOut
 	></div>
