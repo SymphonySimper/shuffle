@@ -26,10 +26,12 @@
 	.bubble::after {
 		content: '';
 		position: absolute;
+		/* up into the bubble, behind the emoji, so no shadow shows at the join */
+		z-index: -1;
 		left: 11px;
 		bottom: -7px;
 		border: 7px solid transparent;
-		border-top-color: #fff;
+		border-top: 10px solid #fff;
 		border-bottom: 0;
 	}
 </style>
