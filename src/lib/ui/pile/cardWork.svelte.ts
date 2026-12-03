@@ -1,7 +1,9 @@
 // Telly's card work in Pile-Up: his beam does all of it, as in poker. It holds
 // the deck while cards fly off it to a hand, lifts a played card out of its
 // hand and lays it on the pile, carries a hand back under the deck when its
-// player is knocked out, and swaps hands across the table.
+// player is knocked out, and swaps hands across the table. A few cards fly to
+// a hand at a time (FLY_MAX); each one counts its share in as it lands, so a
+// deal or a big pile-up is a handful of flights, not dozens.
 import { gsap } from 'gsap';
 import { quality } from '#lib/client/quality.svelte.ts';
 import { play } from '#lib/client/sound.svelte.ts';
@@ -43,6 +45,23 @@ export interface Lift {
 const FLIGHT_W = 34;
 /** how long a played card takes from hand to pile (Thrown.svelte) */
 export const THROW_MS = 850;
+/** at most this many cards fly to one hand at a time */
+const FLY_MAX = 3;
+/** a landed flight's cards count into the hand this far apart */
+const COUNT_MS = 45;
+
+/** `count` cards in at most FLY_MAX flights: how many each one carries */
+function shares(count: number): number[] {
+	const n = Math.min(FLY_MAX, count);
+	return Array.from(
+		{ length: n },
+		(_, i) => Math.floor((count * (i + 1)) / n) - Math.floor((count * i) / n)
+	);
+}
+/** `n` cards counted in one after another */
+const countIn = (n: number, one: () => void) => {
+	for (let i = 0; i < n; i++) setTimeout(one, i * COUNT_MS);
+};
 
 export class CardWork {
 	#stage: Stage;
@@ -169,8 +188,8 @@ export class CardWork {
 	}
 
 	/**
-	 * New cards in your hand: held back, then flown in one at a time and shown
-	 * as each lands, so none of them just appears.
+	 * New cards in your hand: held back, then flown in a few at a time, each
+	 * flight's cards shown one after another as it lands, so none just appears.
 	 */
 	arrive(cards: number[]) {
 		const stage = this.#stage;
@@ -180,19 +199,21 @@ export class CardWork {
 		this.incoming = new Set([...this.incoming, ...cards]);
 		const source = this.#source;
 		this.#source = null;
-		const each = cards.length > 3 ? Math.min(150, 2400 / cards.length) : 110;
 		const landed = (card: number) => () => {
 			const next = new Set(this.incoming);
 			next.delete(card);
 			this.incoming = next;
 		};
+		let at = 0;
+		const flights = shares(cards.length).map((n) => {
+			const chunk = cards.slice(at, (at += n));
+			return {
+				userId: me,
+				landed: () => chunk.forEach((c, i) => setTimeout(landed(c), i * COUNT_MS))
+			};
+		});
 		// waits for a card being thrown in the same move (your hand updates as the move arrives)
-		this.#deliver(
-			cards.map((c) => ({ userId: me, landed: landed(c) })),
-			each,
-			this.#wait(),
-			source
-		);
+		this.#deliver(flights, 140, this.#wait(), source);
 	}
 
 	/** Cards off the deck to other players, `each` apiece, their counts climbing as they land. */
@@ -204,16 +225,14 @@ export class CardWork {
 			for (const id of others) this.owed[id] = Math.max(0, (this.owed[id] ?? 0) - each);
 			return;
 		}
-		const gap =
-			others.length > 1 && !take ? 45 : each > 3 || take ? Math.min(150, 2400 / each) : 110;
+		const gap = others.length > 1 && !take ? 70 : 140;
 		// the table already waited for this move's thrown card: start now, one beam for the lot
 		const cards: { userId: string; landed: () => void }[] = [];
-		for (let i = 0; i < each; i++)
-			for (const id of others)
-				cards.push({
-					userId: id,
-					landed: this.#lands(id, 1)
-				});
+		for (const n of shares(each))
+			for (const id of others) {
+				const one = this.#lands(id, 1);
+				cards.push({ userId: id, landed: () => countIn(n, one) });
+			}
 		this.#deliver(cards, gap, 0, null);
 	}
 
@@ -279,7 +298,7 @@ export class CardWork {
 		const from = this.handAt(userId);
 		dealer.look(from[0]);
 		const beam = dealer.grab(DECK_PT, { halo: 16, flow: -1 });
-		const n = Math.min(10, count);
+		const n = Math.min(FLY_MAX, count);
 		for (let i = 0; i < n; i++)
 			this.#flights.add({
 				kind: 'card',
@@ -305,21 +324,17 @@ export class CardWork {
 
 	/**
 	 * A whole hand going to another player: their count starts from nothing and
-	 * climbs as the cards land, as yours does (`arrive`). A few cards fly for a big hand.
+	 * climbs as the cards land, as yours does (`arrive`).
 	 */
 	handOver(from: string, to: string, count: number, beam: boolean) {
 		if (to === this.#me()) return this.fromHand(from);
 		this.#hands[to] = (this.#hands[to] ?? 0) + 1;
 		if (quality.low || !this.#stage.el || count < 1) return void (this.owed[to] = 0);
 		this.owed[to] = count;
-		const n = Math.min(count, 8);
-		const share = (i: number) => Math.floor((count * (i + 1)) / n) - Math.floor((count * i) / n);
+		const one = this.#lands(to, 1);
 		this.#deliver(
-			Array.from({ length: n }, (_, i) => ({
-				userId: to,
-				landed: this.#lands(to, share(i))
-			})),
-			n > 3 ? 150 : 110,
+			shares(count).map((n) => ({ userId: to, landed: () => countIn(n, one) })),
+			140,
 			0,
 			this.handAt(from),
 			beam

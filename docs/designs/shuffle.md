@@ -348,9 +348,10 @@ knocked out), with the same ready faces, NEXT ROUND, SEE TABLE and trophy.
     and other layouts were tried and dropped). The draw pile sits under Telly
     and his beam does all the card handling: it holds the deck as cards fly to
     hands, lifts a played card out of its hand and lays it on a messy discard
-    pile in the middle, where it lands a touch bigger, deals every drawn or
-    taken card one at a time (a card shows in your hand, and a seat's count
-    goes up, only as it lands; a pile-up's total counts down meanwhile), and
+    pile in the middle, where it lands a touch bigger, flies drawn and taken
+    cards to a hand at most three at a time, each counting its share in as it
+    lands (a card shows in your hand, and a seat's count goes up, only then;
+    a pile-up's total counts down meanwhile), and
     nothing starts before the card just played has landed. Your turn (its
     buttons and playable cards) waits until every card flying into your hand
     has landed, so nothing moves under your thumb. It carries a
