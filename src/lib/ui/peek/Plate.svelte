@@ -1,10 +1,11 @@
 <!--
 	Your power's plate: the table steps back and a plate slides up over its
 	bottom half, with the players you can reach along its top. The one picked
-	has their four on the plate (PeekTable lays them over it), each over the
-	one of yours with the same number. Taps outside the plate do nothing.
+	has their four on the plate (`children`), each over the one of yours with
+	the same number. Taps outside the plate do nothing.
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { cubicIn, cubicOut } from 'svelte/easing';
 	import { quality } from '#lib/client/quality.svelte.ts';
 	import { fadeIn, fadeOut } from '../motion';
@@ -17,7 +18,8 @@
 		hint,
 		who,
 		on,
-		onpick
+		onpick,
+		children
 	}: {
 		/** the whole box around the stage, in the stage's units */
 		box: { left: number; top: number; width: number; height: number };
@@ -26,6 +28,8 @@
 		on: string;
 		/** null while the pick is settled (after you've looked) */
 		onpick: ((userId: string) => void) | null;
+		/** the picked one's four, riding up with the plate */
+		children: Snippet;
 	} = $props();
 
 	/** up behind the page's top bar too, which sits over the table */
@@ -77,6 +81,7 @@
 			</button>
 		{/each}
 		<span class="you" style:top="{mineAt(0)[1] - MINE_W * 0.7 - 12}px">YOU</span>
+		{@render children()}
 	</div>
 	<p class="hint" style:top="{PLATE_TOP - 24}px" in:fadeIn out:fadeOut>{hint}</p>
 </div>

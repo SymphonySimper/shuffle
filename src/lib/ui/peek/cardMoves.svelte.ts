@@ -20,8 +20,10 @@ import {
 	HELD_AT,
 	HELD_W,
 	mineAt,
+	MINE_LIFT,
 	MINE_W,
 	pileSpot,
+	ROW_LIFT,
 	SEAT_W,
 	plateRow
 } from './geometry';
@@ -39,9 +41,13 @@ const DEAL_GAP = 85;
 /** someone's four up in the beam for someone else's power */
 const BEAM_MS = 2400;
 /** at the round's end, each player's four up in the beam: coming up, between one card turning up and the next, then held */
-const ARRIVE_MS = 260;
+const ARRIVE_MS = 320;
 const FLIP_GAP = 85;
 const HOLD_MS = 520;
+/** a card being swapped out turns up where it is for this long before it goes */
+const TURN_MS = 320;
+/** the card put in shows face up where it landed for this long, then turns down */
+const PUT_MS = 450;
 
 /** What was left on the table when a round ended, to gather into the deck. */
 export interface LeftOver {
@@ -75,10 +81,16 @@ export class PeekMoves {
 	pileHold = $state(0);
 	/** the card in play is still flying up into the beam */
 	heldLanding = $state(false);
+	/** the card in play, waiting in the beam once it's been put in, until it flies there */
+	parked = $state.raw<{ card: Card | null } | null>(null);
+	/** cards in the air out of a four, by `owner:slot`: their place shows nothing */
+	away = $state<Record<string, true>>({});
 	/** cards lifted (being looked at, or swapped), per owner */
 	lit = $state<Record<string, number[]>>({});
 	/** faces up on your screen now, by `owner:slot` */
 	faceUp = $state<Record<string, Card>>({});
+	/** faces up for everyone while a card is swapped into a four, by `owner:slot` */
+	turned = $state<Record<string, Card>>({});
 	/** when the last move lands (the round's end waits for it) */
 	busyUntil = 0;
 	/** the round whose deal has been shown: what you're shown waits for it */
@@ -121,10 +133,13 @@ export class PeekMoves {
 	/** A card in someone's four, on the stage, and how wide it shows: theirs are at their seat unless a row shows them. */
 	spotAt(owner: string, slot: number): { at: Pt; w: number; upright: boolean } {
 		if (owner === this.#p.me()) return { at: mineAt(slot), w: MINE_W, upright: true };
-		const row = this.beam?.owner === owner ? beamRow() : this.#p.up() === owner ? plateRow() : null;
+		const row = this.#rowOf(owner);
 		if (row) return { at: row.at[slot]!, w: row.w, upright: true };
 		return { at: this.#p.stage.avatarAt(owner), w: SEAT_W, upright: true };
 	}
+
+	#rowOf = (owner: string) =>
+		this.beam?.owner === owner ? beamRow() : this.#p.up() === owner ? plateRow() : null;
 
 	/** Someone's four up in Telly's beam for a while (`ms`; for good with none), the `lit` ones lifted. */
 	spotlight(owner: string, lit: number[], label: string, ms: number | null = BEAM_MS) {
@@ -179,6 +194,9 @@ export class PeekMoves {
 		this.lit = {};
 		this.flipped = null;
 		this.faceUp = {};
+		this.turned = {};
+		this.away = {};
+		this.parked = null;
 		if (this.beam) this.unspotlight();
 		this.#shown.clear();
 		if (quality.low || !stage.el) {
@@ -274,12 +292,50 @@ export class PeekMoves {
 		);
 	}
 
-	/** The card in play goes into a four (face up if it showed, as it did); the one it replaces goes face up on the pile. `after` ms, once that four is up. */
+	/**
+	 * The card in play goes into a four, `after` ms from now (once that four
+	 * is up): the one it replaces turns up where it is, then the two change
+	 * places, the one put in (face up if it showed) turning down once there.
+	 */
 	placed(owner: string, slot: number, out: Card, held: Card | null, after = 0) {
-		const spot = this.spotAt(owner, slot);
+		const at = `${owner}:${slot}`;
 		this.#lift(owner, [slot]);
-		this.#fly({ at: HELD_AT, w: HELD_W, upright: true }, spot, { card: held, delay: after });
-		this.#toPile(spot, out, after + 160);
+		if (quality.low || !this.#p.stage.el)
+			return void this.#toPile(this.spotAt(owner, slot), out, 0);
+		const parked = { card: held };
+		this.parked = parked;
+		this.pileHold += 1;
+		this.busyUntil = Math.max(this.busyUntil, Date.now() + after + TURN_MS + dealFlyMs() + 200);
+		this.#later(after, () => this.#face(at, out));
+		this.#later(after + TURN_MS, () => {
+			const spot = this.#liftedAt(owner, slot);
+			if (this.parked === parked) this.parked = null;
+			// turned to what lands while it's away, so nothing flips as it lands
+			this.#face(at, held);
+			this.away = { ...this.away, [at]: true };
+			this.#toPile(spot, out, 0, true);
+			this.#fly({ at: HELD_AT, w: HELD_W, upright: true }, spot, { card: held });
+			// by the clock, not the flight's end: a flight in a hidden tab may never end
+			this.#later(dealFlyMs(), () => {
+				const { [at]: _, ...rest } = this.away;
+				this.away = rest;
+			});
+			if (held !== null) this.#later(dealFlyMs() + PUT_MS, () => this.#face(at, null));
+		});
+	}
+	/** which of a player's four are in the air */
+	awayOf(owner: string): number[] {
+		return [0, 1, 2, 3].filter((slot) => this.away[`${owner}:${slot}`]);
+	}
+	#face(at: string, card: Card | null) {
+		const { [at]: _, ...rest } = this.turned;
+		this.turned = card === null ? rest : { ...rest, [at]: card };
+	}
+	/** where a lifted card is: yours rise further */
+	#liftedAt(owner: string, slot: number) {
+		const spot = this.spotAt(owner, slot);
+		const lift = owner === this.#p.me() ? MINE_LIFT : this.#rowOf(owner) ? ROW_LIFT : 0;
+		return { ...spot, at: [spot.at[0], spot.at[1] - lift] as Pt };
 	}
 
 	/** Thrown from the beam onto the pile. */
@@ -287,8 +343,9 @@ export class PeekMoves {
 		this.#toPile({ at: HELD_AT, w: HELD_W, upright: true }, card, 0);
 	}
 
-	#toPile(from: { at: Pt; w: number; upright?: boolean }, card: Card, delay: number) {
-		this.pileHold += 1;
+	/** `held`: the pile's top was already held back for it */
+	#toPile(from: { at: Pt; w: number; upright?: boolean }, card: Card, delay: number, held = false) {
+		if (!held) this.pileHold += 1;
 		play('flip', { volume: 0.7, delayMs: delay + 200 });
 		this.#fly(from, pileSpot(), {
 			card,
@@ -407,7 +464,11 @@ export class PeekMoves {
 	facesOf(owner: string, reveal: Card[] | null): (Card | null)[] {
 		const up = this.flipped?.[owner] ?? 4;
 		return [0, 1, 2, 3].map(
-			(i) => (i < up ? reveal?.[i] : undefined) ?? this.faceUp[`${owner}:${i}`] ?? null
+			(i) =>
+				(i < up ? reveal?.[i] : undefined) ??
+				this.turned[`${owner}:${i}`] ??
+				this.faceUp[`${owner}:${i}`] ??
+				null
 		);
 	}
 }

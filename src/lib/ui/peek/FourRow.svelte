@@ -8,10 +8,10 @@
 	import { cubicIn, cubicOut } from 'svelte/easing';
 	import { quality } from '#lib/client/quality.svelte.ts';
 	import type { Card } from '#lib/rules/client.ts';
-	import { flipIn } from '../motion';
+	import { fadeIn, fadeOut, flipIn } from '../motion';
 	import type { Pt } from '../table/geometry';
 	import PCard from '../table/PCard.svelte';
-	import type { Row } from './geometry';
+	import { ROW_LIFT, type Row } from './geometry';
 	import Total from './Total.svelte';
 
 	let {
@@ -22,6 +22,7 @@
 		labelY = 0,
 		faces,
 		lit = [],
+		away = [],
 		picked = null,
 		pickable = false,
 		arrowTo = null,
@@ -29,8 +30,8 @@
 		onpick
 	}: {
 		row: Row;
-		/** their seat: the cards come out of it and go back */
-		from: Pt;
+		/** their seat: the cards come out of it and go back; none, they show where they are */
+		from: Pt | null;
 		name: string;
 		label?: string | null;
 		/** where the label's middle shows */
@@ -38,6 +39,8 @@
 		faces: (Card | null)[];
 		/** being looked at or swapped */
 		lit?: number[];
+		/** up in the air: their place shows nothing */
+		away?: number[];
 		/** the one you picked, for a swap */
 		picked?: number | null;
 		pickable?: boolean;
@@ -53,6 +56,15 @@
 
 	/** out of the seat (and back into it), small to full size */
 	function seat(node: Element, { slot, back }: { slot: number; back: boolean }) {
+		if (!from)
+			return back
+				? {}
+				: {
+						duration: quality.low ? 0 : 180,
+						easing: cubicOut,
+						css: (t: number) =>
+							`transform: translate(-50%, -50%) scale(${(0.9 + 0.1 * t).toFixed(3)}); opacity: ${t.toFixed(2)}`
+					};
 		const [x, y] = row.at[slot]!;
 		const [dx, dy] = [from[0] - x, from[1] - y];
 		return {
@@ -64,6 +76,9 @@
 		};
 	}
 
+	/** with no seat, they go with whatever they're on */
+	const numOut = (node: Element) => (from ? fadeOut(node) : {});
+
 	const arrow = $derived.by(() => {
 		if (picked === null || !arrowTo) return null;
 		const [x0, y0] = row.at[picked]!;
@@ -74,8 +89,12 @@
 	});
 </script>
 
-<div class="row" class:calm={quality.low}>
-	{#if label}<p class="label" style:top="{labelY}px">{label}</p>{/if}
+<div class="row" class:calm={quality.low} style:--lift="{ROW_LIFT}px">
+	{#if label}
+		<p class="label" style:top="{labelY}px" in:fadeIn|global out:fadeOut|global={{ duration: 120 }}>
+			{label}
+		</p>
+	{/if}
 	{#each row.at as [x, y], slot (slot)}
 		{@const face = faces[slot] ?? null}
 		<div
@@ -83,8 +102,9 @@
 			class:up={on(slot)}
 			style:left="{x}px"
 			style:top="{y}px"
-			in:seat={{ slot, back: false }}
-			out:seat={{ slot, back: true }}
+			class:away={away.includes(slot)}
+			in:seat|global={{ slot, back: false }}
+			out:seat|global={{ slot, back: true }}
 		>
 			{#key face}
 				<span class="turn" in:flipIn>
@@ -103,7 +123,14 @@
 				</span>
 			{/key}
 		</div>
-		<span class="num" class:on={on(slot)} style:left="{x}px" style:top="{y + h / 2 + 13}px">
+		<span
+			class="num"
+			class:on={on(slot)}
+			style:left="{x}px"
+			style:top="{y + h / 2 + 13}px"
+			in:fadeIn|global
+			out:numOut|global
+		>
 			{slot + 1}
 		</span>
 	{/each}
@@ -163,7 +190,10 @@
 		filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.4));
 	}
 	.up {
-		translate: 0 -10px;
+		translate: 0 calc(-1 * var(--lift));
+	}
+	.away {
+		visibility: hidden;
 	}
 	.calm .card {
 		transition: none;

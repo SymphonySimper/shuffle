@@ -41,7 +41,7 @@
 		/** through the flight then the hop on landing, `k` from 0 to 1 */
 		const at = (k: number) => {
 			const s = k * (flyS + hopS);
-			if (s < flyS) return { transform: transform(s / flyS, 0) };
+			if (s < flyS || !hopS) return { transform: transform(Math.min(1, s / flyS), 0) };
 			return { transform: transform(1, Math.sin(((s - flyS) / hopS) * (Math.PI / 2))) };
 		};
 		node.style.visibility = 'hidden';

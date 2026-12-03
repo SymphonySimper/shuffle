@@ -421,6 +421,10 @@ game over ranks everyone by them.
     same beam row shows which one, so you can follow who holds what: "BILAL
     PUTS THE QUEEN OF HEARTS IN AT 3" when it came off the pile, "HARI PUTS A
     CARD IN AT 1" when it came off the deck unseen. Numbers, not colours.
+    The four rise out of their seat, the line shows on its own for a beat,
+    then the card it replaces turns up where it is and the two change
+    places: the old one onto the pile, the new one (face up if it showed)
+    into the gap, turning down once it's there. Yours plays the same way.
 *   **A deal** (`peek/cardMoves`): last round's cards fly back into the deck,
     Telly lifts it in his beam and shuffles it in the air (poker's shuffle,
     `table/shuffler`), deals four to each seat round the table and turns the

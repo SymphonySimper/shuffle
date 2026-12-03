@@ -12,6 +12,9 @@ export const PILE_AT: Pt = [191, 230];
 export const MIDDLE_W = 48;
 /** your four, upright along the bottom of the stage, clear of the line over your bar */
 export const MINE_W = 62;
+/** how far a card lifts when it's picked or in play: yours, and a row's */
+export const MINE_LIFT = 16;
+export const ROW_LIFT = 10;
 export const MINE_GAP = 10;
 export const MINE_Y = STAGE_H - 66;
 /** the card in play, held up in the beam under Telly */

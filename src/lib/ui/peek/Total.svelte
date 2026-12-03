@@ -1,12 +1,21 @@
 <!-- A four's total at the round's end, by the cards: gold for the lowest. -->
 <script lang="ts">
 	import type { Pt } from '../table/geometry';
-	import { popIn } from '../motion';
+	import { fadeOut, popIn } from '../motion';
 
 	let { at, value, low = false }: { at: Pt; value: number; low?: boolean } = $props();
 </script>
 
-<span class="total" class:low style:left="{at[0]}px" style:top="{at[1]}px" in:popIn>{value}</span>
+<span
+	class="total"
+	class:low
+	style:left="{at[0]}px"
+	style:top="{at[1]}px"
+	in:popIn
+	out:fadeOut|global={{ duration: 120 }}
+>
+	{value}
+</span>
 
 <style>
 	.total {

@@ -10,7 +10,7 @@
 	import Icon from '../kit/Icon.svelte';
 	import { flipIn } from '../motion';
 	import PCard from '../table/PCard.svelte';
-	import { mineAt, mineRot, MINE_W } from './geometry';
+	import { mineAt, mineRot, MINE_LIFT, MINE_W } from './geometry';
 	import Total from './Total.svelte';
 
 	let {
@@ -20,6 +20,7 @@
 		pickable = false,
 		picked = null,
 		lit = null,
+		away = [],
 		hint = null,
 		total = null,
 		onpick
@@ -35,6 +36,8 @@
 		picked?: number | null;
 		/** the one someone is looking at or swapping */
 		lit?: number | null;
+		/** up in the air: their place shows nothing */
+		away?: number[];
 		/** what to do, over the cards */
 		hint?: string | null;
 		/** at the round's end, once turned up */
@@ -43,7 +46,7 @@
 	} = $props();
 </script>
 
-<div class="mine" class:calm={quality.low}>
+<div class="mine" class:calm={quality.low} style:--lift="{MINE_LIFT}px">
 	{#if hint}<p class="hint" style:top="{mineAt(0)[1] - MINE_W * 0.7 - 34}px">{hint}</p>{/if}
 	{#if total}
 		<Total
@@ -59,6 +62,7 @@
 			class:pickable
 			class:picked={picked === slot}
 			class:lit={lit === slot}
+			class:away={away.includes(slot)}
 			style:left="{x}px"
 			style:top="{y}px"
 			style:rotate="{mineRot(slot)}deg"
@@ -133,7 +137,10 @@
 	}
 	.picked,
 	.lit {
-		translate: 0 -16px;
+		translate: 0 calc(-1 * var(--lift));
+	}
+	.away {
+		visibility: hidden;
 	}
 	.eye {
 		position: absolute;

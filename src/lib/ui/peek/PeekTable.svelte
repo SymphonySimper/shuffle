@@ -557,9 +557,9 @@
 		{/if}
 		<BeamLayer {dealer} height={stage.height} scale={stage.scale} />
 		<Telly {dealer} />
-		{#if holding && !cards.heldLanding}
+		{#if cards.parked || (holding && !cards.heldLanding)}
 			<div class="held" style:left="{HELD_AT[0]}px" style:top="{HELD_AT[1]}px">
-				<PCard card={heldCard} w={HELD_W} win />
+				<PCard card={cards.parked ? cards.parked.card : heldCard} w={HELD_W} win />
 			</div>
 		{/if}
 		{#if cards.beam}
@@ -573,6 +573,7 @@
 					labelY={beamRow().at[0]![1] - BEAM_W * 0.7 - 20}
 					faces={cards.facesOf(b.owner, reveal.get(b.owner) ?? null)}
 					lit={b.lit}
+					away={cards.awayOf(b.owner)}
 					total={totalOf(b.owner)}
 				/>
 			{/key}
@@ -614,20 +615,21 @@
 				who={plateWho}
 				on={up}
 				onpick={reaching ? pickWho : null}
-			/>
-			{#key up}
-				<FourRow
-					row={plateRow()}
-					from={stage.avatarAt(up)}
-					name={nameOf(up)}
-					faces={cards.facesOf(up, null)}
-					lit={looked ? [looked.slot] : (cards.lit[up] ?? [])}
-					picked={looked ? looked.slot : theirs}
-					pickable={reaching}
-					arrowTo={mineTop}
-					onpick={pickTheirs}
-				/>
-			{/key}
+			>
+				{#key up}
+					<FourRow
+						row={plateRow()}
+						from={null}
+						name={nameOf(up)}
+						faces={cards.facesOf(up, null)}
+						lit={looked ? [looked.slot] : (cards.lit[up] ?? [])}
+						picked={looked ? looked.slot : theirs}
+						pickable={reaching}
+						arrowTo={mineTop}
+						onpick={pickTheirs}
+					/>
+				{/key}
+			</Plate>
 		{/if}
 		{#if me && showCards && inRound(me)}
 			<MyFour
@@ -637,6 +639,7 @@
 				pickable={mineTakes}
 				picked={mine}
 				lit={cards.lit[me.userId]?.[0] ?? null}
+				away={cards.awayOf(me.userId)}
 				hint={up ? null : (hint ?? (knocked === me.userId ? 'YOU KNOCKED · LAST TURNS' : null))}
 				total={totalOf(me.userId)}
 				onpick={pickMine}
