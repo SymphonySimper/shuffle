@@ -67,5 +67,6 @@ export {
 	peekRules,
 	peekSummary,
 	POWER_HINT,
+	spokenCard,
 	type PeekGuideRow
 } from './peek/presentation';

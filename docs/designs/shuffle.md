@@ -415,18 +415,22 @@ game over ranks everyone by them.
     power. For a swap, pick one of theirs and one of yours: both light, a
     dotted arrow joins them and SWAP in the bar does it. When someone else
     uses a power on a player, that player's four rise into Telly's beam for
-    everyone, numbered, the card in question lifted, under a line like "DEV
-    LOOKS AT BILAL'S 3".
+    everyone, on the open felt under the pile, numbered, the card in question
+    lifted, under a line like "DEV LOOKS AT BILAL'S 3".
+*   **Where cards go**: when someone else swaps a card into their four, the
+    same beam row shows which one, so you can follow who holds what: "BILAL
+    PUTS THE QUEEN OF HEARTS IN AT 3" when it came off the pile, "HARI PUTS A
+    CARD IN AT 1" when it came off the deck unseen. Numbers, not colours.
 *   **A deal** (`peek/cardMoves`): last round's cards fly back into the deck,
     Telly lifts it in his beam and shuffles it in the air (poker's shuffle,
     `table/shuffler`), deals four to each seat round the table and turns the
     pile's first card up. Turns wait for it. Low effects skips straight to
     the dealt table.
 *   **The round's end**: Telly turns everyone's four up, one player after
-    another in his beam (yours turn in place), each four showing its total,
-    gold for the lowest and the winners last; their crowns tick up and the
-    round-end screen lists everyone's four with their totals and a +1 for
-    each winner.
+    another in his beam (yours turn in place), each four showing its total
+    under its numbers, gold for the lowest and the winners last; their crowns
+    tick up and the round-end screen lists everyone's four with their totals
+    and a +1 for each winner.
 
 ### Loans and the dealer
 

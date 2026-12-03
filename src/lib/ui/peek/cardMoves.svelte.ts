@@ -274,12 +274,12 @@ export class PeekMoves {
 		);
 	}
 
-	/** The card in play goes into a four (face up if it showed, as it did); the one it replaces goes face up on the pile. */
-	placed(owner: string, slot: number, out: Card, held: Card | null) {
+	/** The card in play goes into a four (face up if it showed, as it did); the one it replaces goes face up on the pile. `after` ms, once that four is up. */
+	placed(owner: string, slot: number, out: Card, held: Card | null, after = 0) {
 		const spot = this.spotAt(owner, slot);
 		this.#lift(owner, [slot]);
-		this.#fly({ at: HELD_AT, w: HELD_W, upright: true }, spot, { card: held });
-		this.#toPile(spot, out, 160);
+		this.#fly({ at: HELD_AT, w: HELD_W, upright: true }, spot, { card: held, delay: after });
+		this.#toPile(spot, out, after + 160);
 	}
 
 	/** Thrown from the beam onto the pile. */

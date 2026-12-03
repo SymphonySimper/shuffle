@@ -1,4 +1,4 @@
-import { parseCard, type Card } from '../cards';
+import { parseCard, rankOf, suitOf, type Card } from '../cards';
 import { PEEK_CARDS } from './settings';
 import type { Power } from './types';
 
@@ -47,6 +47,12 @@ export const POWER_HINT: Record<Power, string> = {
 	swap: 'TAP ONE OF YOURS, THEN ONE OF THEIRS',
 	lookSwap: 'TAP ONE OF THEIRS TO LOOK'
 };
+
+const RANK_WORDS: Record<number, string> = { 11: 'JACK', 12: 'QUEEN', 13: 'KING', 14: 'ACE' };
+const SUIT_WORDS = { c: 'CLUBS', d: 'DIAMONDS', h: 'HEARTS', s: 'SPADES' } as const;
+/** A card said out loud: QUEEN OF HEARTS. */
+export const spokenCard = (card: Card): string =>
+	`${RANK_WORDS[rankOf(card)] ?? rankOf(card)} OF ${SUIT_WORDS[suitOf(card)]}`;
 
 export function peekSummary(): string[] {
 	return [

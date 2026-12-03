@@ -23,6 +23,7 @@
 		DEAL_CLOCK_MS,
 		POWER_HINT,
 		SKIP_WAIT_MS,
+		spokenCard,
 		type Card,
 		type GameEvent,
 		type PeekEvent,
@@ -57,6 +58,7 @@
 	import FourRow from './FourRow.svelte';
 	import {
 		beamRow,
+		BEAM_W,
 		deckSpot,
 		HELD_AT,
 		HELD_W,
@@ -350,9 +352,20 @@
 			case 'drew':
 				cards.drew(e.from, e.from === 'pile' ? view.taken : null);
 				break;
-			case 'placed':
-				cards.placed(e.userId, e.slot, e.out, lastHeld);
+			case 'placed': {
+				if (e.userId === me?.userId) {
+					cards.placed(e.userId, e.slot, e.out, lastHeld);
+					break;
+				}
+				const what = lastHeld === null ? 'A CARD' : `THE ${spokenCard(lastHeld)}`;
+				cards.spotlight(
+					e.userId,
+					[e.slot],
+					`${nameOf(e.userId).toUpperCase()} PUTS ${what} IN AT ${e.slot + 1}`
+				);
+				cards.placed(e.userId, e.slot, e.out, lastHeld, quality.low ? 0 : 380);
 				break;
+			}
 			case 'tossed':
 				cards.tossed(e.card);
 				if (e.power) say(stage.labelAt(e.userId), POWER_SAID[e.power]);
@@ -557,7 +570,7 @@
 					from={stage.avatarAt(b.owner)}
 					name={nameOf(b.owner)}
 					label={b.label}
-					labelY={pileAt[1] + 48}
+					labelY={beamRow().at[0]![1] - BEAM_W * 0.7 - 20}
 					faces={cards.facesOf(b.owner, reveal.get(b.owner) ?? null)}
 					lit={b.lit}
 					total={totalOf(b.owner)}

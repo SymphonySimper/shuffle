@@ -52,10 +52,10 @@ export const plateRow = (): Row => ({
 	w: MINE_W
 });
 
-/** Someone's four up in Telly's beam, for everyone: someone else's power, or the round's end. */
-export const BEAM_W = 38;
+/** Someone's four in Telly's beam on the open felt under the pile, for everyone: someone else's swap or power, or the round's end. */
+export const BEAM_W = 46;
 export const beamRow = (): Row => ({
-	at: [0, 1, 2, 3].map((slot) => [STAGE_W / 2 + (slot - 1.5) * (BEAM_W + 10), HELD_AT[1]]),
+	at: [0, 1, 2, 3].map((slot) => [STAGE_W / 2 + (slot - 1.5) * (BEAM_W + 12), 405]),
 	w: BEAM_W
 });
 

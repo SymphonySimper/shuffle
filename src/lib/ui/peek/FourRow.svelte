@@ -109,7 +109,7 @@
 	{/each}
 	{#if total}
 		<Total
-			at={[row.at[3]![0] + row.w / 2 + 26, row.at[3]![1]]}
+			at={[(row.at[0]![0] + row.at[3]![0]) / 2, row.at[0]![1] + h / 2 + 44]}
 			value={total.value}
 			low={total.low}
 		/>
@@ -152,7 +152,9 @@
 		font: 12.5px/1.2 var(--font-chunky);
 		letter-spacing: 1px;
 		color: #ffe9b0;
-		white-space: nowrap;
+		width: max-content;
+		max-width: 340px;
+		text-align: center;
 	}
 	.card {
 		position: absolute;
