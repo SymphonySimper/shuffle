@@ -186,6 +186,8 @@ export class ChipMoves {
 			this.unlanded = {};
 			this.#cuts.clear();
 		}
+		// only the change from Telly's cut waits for him; an ante's or a bet's shows as it's given
+		if (e.reason === 'change' && !this.#cuts.has(userId)) return;
 		this.unlanded[userId] = (this.unlanded[userId] ?? 0) + amount;
 		let done = false;
 		const land = () => {

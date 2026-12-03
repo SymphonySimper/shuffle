@@ -402,7 +402,7 @@ history rows and game-over results.
     cards themselves.
 *   **Table**: poker's felt, seats, Telly and chips. Each other player's four
     lie 2 x 2 in front of their seat; the deck sits under Telly, the pile and
-    the card in play (up in his beam) keep to the middle, clear of every seat's
+    the card in play (lifted by his beam, which lets go once it's up) keep to the middle, clear of every seat's
     four at any table size; your four stand in a row over your bar. The deck
     and the pile glow to be tapped on your turn; your bar has KNOCK, THROW IT
     AWAY or SKIP IT. A card being looked at lifts and glows for everyone. The

@@ -103,6 +103,7 @@ export class Stage {
 		this.#me = me;
 		$effect(() => {
 			void [this.boxW, this.boxH];
+			this.#rect = null;
 			const frame = requestAnimationFrame(() => {
 				if (!this.myFace || !this.el) return;
 				const a = this.myFace.getBoundingClientRect();
@@ -116,13 +117,33 @@ export class Stage {
 			});
 			return () => cancelAnimationFrame(frame);
 		});
+		$effect(() => {
+			const moved = () => (this.#rect = null);
+			addEventListener('resize', moved);
+			addEventListener('scroll', moved, { capture: true, passive: true });
+			return () => {
+				removeEventListener('resize', moved);
+				removeEventListener('scroll', moved, { capture: true });
+			};
+		});
 	}
 
 	#isMe = (userId: string) => userId === this.#me()?.userId;
 
+	/**
+	 * Where the stage is on the screen, kept till its box changes size: moves
+	 * read it just after the page changed, and reading it then lays the whole
+	 * page out again, once for each card that flies.
+	 */
+	#rect: DOMRect | null = null;
+	#corner(): DOMRect {
+		this.#rect ??= this.el!.getBoundingClientRect();
+		return this.#rect;
+	}
+
 	/** a stage point, on the screen */
 	toScreen([x, y]: Pt): Pt {
-		const r = this.el!.getBoundingClientRect();
+		const r = this.#corner();
 		return [r.left + x * this.scale, r.top + y * this.scale];
 	}
 	/** the middle of your avatar, on the screen */

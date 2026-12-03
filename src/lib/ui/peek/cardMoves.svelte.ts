@@ -134,25 +134,33 @@ export class PeekMoves {
 	}
 
 	/** Off the deck or the pile, up into Telly's beam. */
+	/**
+	 * Off the deck or the pile, up in Telly's beam. He lets go once it's there:
+	 * a beam held through someone's whole think would redraw every frame.
+	 */
 	drew(from: 'deck' | 'pile', card: Card | null) {
 		const src = from === 'deck' ? this.#deck() : this.#pile();
 		this.heldLanding = true;
 		play('flip', { volume: 0.6 });
+		const beam = this.#p.dealer.grab(HELD_AT, { halo: 18, quiet: true });
 		this.#fly(
 			src,
 			{ at: HELD_AT, w: HELD_W, upright: true },
 			{
 				card,
-				done: () => (this.heldLanding = false)
+				done: () => {
+					this.heldLanding = false;
+					this.#later(250, () => this.#p.dealer.release(beam));
+				}
 			}
 		);
 	}
 
-	/** The card in play goes into a four; the one it replaces goes face up on the pile. */
-	placed(owner: string, slot: number, out: Card) {
+	/** The card in play goes into a four (face up if it showed, as it did); the one it replaces goes face up on the pile. */
+	placed(owner: string, slot: number, out: Card, held: Card | null) {
 		const spot = this.spotAt(owner, slot);
 		this.#lift(owner, [slot]);
-		this.#fly({ at: HELD_AT, w: HELD_W, upright: true }, spot);
+		this.#fly({ at: HELD_AT, w: HELD_W, upright: true }, spot, { card: held });
 		this.#toPile(spot, out, 160);
 	}
 

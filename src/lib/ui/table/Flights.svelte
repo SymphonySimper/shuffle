@@ -47,18 +47,20 @@
 		node.style.visibility = 'hidden';
 		node.style.transform = transform(0, 0);
 		let motion: Animation | undefined;
-		// gsap keeps the time (the delay, then landing); the GPU flies it
-		const tl = gsap.delayedCall(f.delay / 1000, () => {
+		// the GPU flies it; gsap only keeps a delay
+		const go = () => {
 			node.style.visibility = '';
 			motion = playOnGpu(node, at, (flyS + hopS) * 1000);
 			motion.onfinish = () => {
 				flights.landed(f.id);
 				f.done?.();
 			};
-		});
+		};
+		// no delay: in the frame it is made, or what it replaces is gone a frame before it shows
+		const tl = f.delay > 0 ? gsap.delayedCall(f.delay / 1000, go) : (go(), null);
 		return {
 			destroy: () => {
-				tl.kill();
+				tl?.kill();
 				motion?.cancel();
 			}
 		};

@@ -22,6 +22,7 @@
 		DEALER_NAME,
 		POWER_HINT,
 		SKIP_WAIT_MS,
+		type Card,
 		type GameEvent,
 		type PeekEvent,
 		type PeekIntent,
@@ -280,16 +281,16 @@
 			else dealer.look(who === me?.userId ? HAND[0] : stage.avatarAt(who)[0]);
 		});
 	});
-	// the card in play hangs in his beam
+	// the card in play: his beam lifts it up (cardMoves.drew), then it stays there by itself
 	const holding = $derived(playing && view.holding);
-	$effect(() => {
-		if (!holding) return;
-		const beam = untrack(() => dealer.grab(HELD_AT, { halo: 18, quiet: true }));
-		return () => dealer.release(beam);
-	});
 	const heldCard = $derived(
 		view.taken ?? (view.toAct === me?.userId ? (legal?.held ?? null) : null)
 	);
+	/** the card in play as it last showed, for its flight once it's put in */
+	let lastHeld: Card | null = null;
+	$effect(() => {
+		if (holding) lastHeld = heldCard;
+	});
 
 	// what happened, over the seats
 	const sayings = new Sayings();
@@ -320,7 +321,7 @@
 				cards.drew(e.from, e.from === 'pile' ? view.taken : null);
 				break;
 			case 'placed':
-				cards.placed(e.userId, e.slot, e.out);
+				cards.placed(e.userId, e.slot, e.out, lastHeld);
 				break;
 			case 'tossed':
 				cards.tossed(e.card);
