@@ -20,6 +20,12 @@ export const slideUp = (
 ) => fly(node, { y, opacity, duration: ms(duration), easing: cubicOut });
 export const slideDown = (node: Element, { y = '100%' as number | string, duration = 220 } = {}) =>
 	fly(node, { y, opacity: 1, duration: ms(duration), easing: cubicIn });
+/** A card turning over: it opens out from its edge with its other side up. */
+export const flipIn = (node: Element, { duration = 220 } = {}) => ({
+	duration: ms(duration),
+	easing: cubicOut,
+	css: (t: number) => `transform: scaleX(${t.toFixed(3)})`
+});
 /** Grows out of a point on the screen (`at`, client px): the showdown out of Telly's screen. */
 export function growFrom(node: Element, { at = null as [number, number] | null, duration = 460 }) {
 	if (!at || quality.low) return fade(node, { duration: ms(220), easing: cubicOut });

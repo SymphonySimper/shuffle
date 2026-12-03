@@ -1,8 +1,8 @@
 <!--
 	The Peek table: poker's felt, seats, chips and Telly, with everyone's four
-	face down in front of them, the deck under Telly, the pile and the pot in
-	the middle, the card in play up in Telly's beam, and your four along the
-	bottom over your bar. It turns the game's events into what everyone sees;
+	face down in front of them, the deck and the pile side by side in the
+	middle over the pot, the card in play up in Telly's beam, and your four
+	along the bottom over your bar. It turns the game's events into what everyone sees;
 	the cards' moves live in cardMoves.svelte.ts, the chips' in poker's
 	chipMoves.
 -->
@@ -44,7 +44,7 @@
 	import Felt from '../table/Felt.svelte';
 	import Flights from '../table/Flights.svelte';
 	import { Flights as FlightList } from '../table/flights.svelte';
-	import { HAND, project, STAGE_W, type Pt } from '../table/geometry';
+	import { HAND, STAGE_W, type Pt } from '../table/geometry';
 	import Labels, { Sayings } from '../table/Labels.svelte';
 	import Lights from '../table/Lights.svelte';
 	import OfferClock from '../table/OfferClock.svelte';
@@ -52,13 +52,15 @@
 	import PotLabel from '../table/PotLabel.svelte';
 	import { Reveal } from '../table/reveal.svelte';
 	import SeatTile from '../table/SeatTile.svelte';
+	import ShuffleDeck from '../table/ShuffleDeck.svelte';
+	import { SHUFFLE_MOVES } from '../table/shuffler.svelte';
 	import Spotlight from '../table/Spotlight.svelte';
-	import { DECK_PT, Stage } from '../table/stage.svelte';
+	import { Stage } from '../table/stage.svelte';
 	import TableFrame from '../table/TableFrame.svelte';
 	import Telly from '../table/Telly.svelte';
-	import { PeekMoves } from './cardMoves.svelte';
+	import { PeekMoves, type LeftOver } from './cardMoves.svelte';
 	import FeltCards, { type Four } from './FeltCards.svelte';
-	import { deckCards, gridOf, HELD_AT, HELD_W, mineAt, MINE_W, PILE_AT } from './geometry';
+	import { deckSpot, gridEdge, gridOf, HELD_AT, HELD_W, pileSpot } from './geometry';
 	import { peekLineup } from './lineup';
 	import MyFour from './MyFour.svelte';
 	import PeekDock, { type DockMove } from './PeekDock.svelte';
@@ -131,7 +133,7 @@
 		untrack(() => ((mine = null), (theirs = null)));
 	});
 	const power = $derived(legal?.power ?? null);
-	const turnLive = $derived(!!legal && !cards.heldLanding);
+	const turnLive = $derived(!!legal && !cards.heldLanding && !cards.dealingNow);
 	function pickMine(slot: number) {
 		if (!legal) return;
 		if (legal.place) return void send({ kind: 'place', slot });
@@ -312,7 +314,8 @@
 		switch (e.t) {
 			case 'round':
 				dealer.hush();
-				cards.deal(e.roundNo, e.dealt);
+				cards.deal(e.roundNo, e.dealt, e.top, leftOver);
+				leftOver = { fours: [], top: null };
 				break;
 			case 'chips':
 				chips.moved(e);
@@ -343,11 +346,11 @@
 				say(stage.labelAt(e.userId), 'OUT OF THE ROUND');
 				break;
 			case 'reshuffle':
-				say(DECK_PT, 'RESHUFFLE');
+				say(deckSpot().at, 'RESHUFFLE');
 				play('shuffle', { volume: 0.5 });
 				break;
 			case 'reveal':
-				play('flip', { volume: 0.8 });
+				cards.reveal(e.hands);
 				break;
 			case 'win':
 				setTimeout(
@@ -362,7 +365,7 @@
 				);
 				break;
 			case 'pocket':
-				say(DECK_PT, `${DEALER_NAME} pockets ${e.amount}`);
+				say(pileSpot().at, `${DEALER_NAME} pockets ${e.amount}`);
 				break;
 			case 'loan':
 				dealer.show('smug', 1.8);
@@ -389,10 +392,12 @@
 		let delay = 0;
 		for (const e of events) chips.expect(e);
 		for (const e of events as unknown as PeekEvent[]) {
+			if (e.t === 'reveal') cards.expectReveal(e.hands, delay);
 			if (delay === 0) untrack(() => handle(e));
 			else setTimeout(() => handle(e), delay);
 			if (e.t === 'chips' || e.t === 'win') delay += 140;
 			else if (e.t === 'placed' || e.t === 'traded') delay += 300;
+			else if (e.t === 'reveal') delay += cards.revealMs(e.hands) + 400;
 		}
 	});
 	$effect(() => feed.ingest(gameId, commits));
@@ -417,33 +422,50 @@
 
 	const inRound = (p: { inRound: boolean; folded: boolean }) => p.inRound && !p.folded;
 	const showCards = $derived(playing || reveal.size > 0);
+	const totals = $derived(new Map((result?.hands ?? []).map((h) => [h.userId, h.total])));
+	const totalOf = (userId: string) => {
+		const value = totals.get(userId);
+		return value === undefined || !cards.allUp(userId) ? null : { value, low: winners.has(userId) };
+	};
 	const fours: Four[] = $derived(
 		others
 			.filter((p) => showCards && inRound(p))
-			.map((p) => ({
-				userId: p.userId,
-				name: p.name,
-				cards: gridOf(stage.slotOf(p.userId)).slice(0, cards.landed(p.userId)),
-				faces: cards.facesOf(p.userId, reveal.get(p.userId) ?? null),
-				lit: cards.lit[p.userId]?.[0] ?? (theirs?.owner === p.userId ? theirs.slot : null),
-				pickable: theirsTake(p.userId)
-			}))
+			.map((p) => {
+				const total = totalOf(p.userId);
+				return {
+					userId: p.userId,
+					name: p.name,
+					cards: gridOf(stage.slotOf(p.userId), stage.slots.size).slice(0, cards.landed(p.userId)),
+					faces: cards.facesOf(p.userId, reveal.get(p.userId) ?? null),
+					lit: cards.lit[p.userId]?.[0] ?? (theirs?.owner === p.userId ? theirs.slot : null),
+					pickable: theirsTake(p.userId),
+					total: total && { ...total, at: gridEdge(stage.slotOf(p.userId)).out }
+				};
+			})
 	);
+	/** what's on the table between rounds, for the next deal to gather up */
+	let leftOver: LeftOver = { fours: [], top: null };
+	$effect(() => {
+		if (!result) return;
+		const ids = [...(me && inRound(me) ? [me.userId] : []), ...fours.map((f) => f.userId)];
+		leftOver = {
+			fours: showCards
+				? ids.map((owner) => ({ owner, cards: reveal.get(owner) ?? [null, null, null, null] }))
+				: [],
+			top: view.top
+		};
+	});
 	const pile = $derived(
 		[...view.under, ...(view.top === null ? [] : [view.top])].slice(
 			0,
 			Math.max(0, view.under.length + (view.top === null ? 0 : 1) - cards.pileHold)
 		)
 	);
-	const deckTop = $derived(deckCards(view.deckCount).at(-1) ?? null);
-	const [pileX, pileY] = project(...PILE_AT);
-	const knockerAt = $derived(
-		view.knocker && playing && stage.has(view.knocker)
-			? view.knocker === me?.userId
-				? ([mineAt(0)[0] - MINE_W * 0.9, mineAt(0)[1] - 30] as Pt)
-				: stage.avatarAt(view.knocker)
-			: null
-	);
+	const deckAt = deckSpot().at;
+	/** the deck's and the pile's tap rings, round a card */
+	const tapW = Math.round(deckSpot().w + 10);
+	const pileAt = pileSpot().at;
+	const knocked = $derived(view.knocker && playing ? view.knocker : null);
 </script>
 
 <TableFrame
@@ -452,6 +474,7 @@
 	data-turn={view.turnNo}
 	data-stage={view.stage}
 	data-phase={view.phase}
+	data-dealing={cards.dealingNow ? 1 : undefined}
 >
 	{#snippet before()}
 		<Lights down={!!offer} half={!!offer && !offeredMe} />
@@ -468,18 +491,20 @@
 	<div class="overlay">
 		<FeltCards
 			deckCount={view.deckCount}
+			deckAway={cards.deckAway}
 			{pile}
 			{fours}
 			deckLit={turnLive && !!legal?.draw}
 			onpick={pickTheirs}
 		/>
 		{#if turnLive && legal?.stage === 'draw'}
-			{#if legal.draw && deckTop}
+			{#if legal.draw && view.deckCount > 0}
 				<button
 					class="tap"
 					aria-label="Draw from the deck"
-					style:left="{deckTop.x}px"
-					style:top="{deckTop.y}px"
+					style:left="{deckAt[0]}px"
+					style:top="{deckAt[1]}px"
+					style:--w="{tapW}px"
 					onclick={() => send({ kind: 'draw' })}
 				></button>
 			{/if}
@@ -487,11 +512,26 @@
 				<button
 					class="tap"
 					aria-label="Take the top of the pile"
-					style:left="{pileX}px"
-					style:top="{pileY}px"
+					style:left="{pileAt[0]}px"
+					style:top="{pileAt[1]}px"
+					style:--w="{tapW}px"
 					onclick={() => send({ kind: 'take' })}
 				></button>
 			{/if}
+		{/if}
+		{#if cards.shuffle.on && !quality.low}
+			<ShuffleDeck
+				at={deckAt}
+				size={tapW - 8}
+				lie={0.72}
+				hover={[deckAt[0], deckAt[1] - 34]}
+				zoom={1.3}
+				seconds={SHUFFLE_MOVES}
+				count={6}
+				onready={(d) => cards.shuffle.ready(d)}
+				onlook={(x) => dealer.look(deckAt[0] + (x - deckAt[0]) * 3)}
+				ondone={() => cards.shuffle.ready(null)}
+			/>
 		{/if}
 		<BeamLayer {dealer} height={stage.height} scale={stage.scale} />
 		{#if tempted}
@@ -524,14 +564,10 @@
 				winner={winners.has(p.userId)}
 				ready={!!result && skippers.has(p.userId)}
 				side={stage.sideOf(p.userId)}
+				tag={knocked === p.userId ? 'KNOCKED' : null}
 				onclick={() => onseat?.(p.userId)}
 			/>
 		{/each}
-		{#if knockerAt}
-			<span class="knocked" style:left="{knockerAt[0]}px" style:top="{knockerAt[1] - 60}px">
-				KNOCKED
-			</span>
-		{/if}
 		{#if me && showCards && inRound(me)}
 			<MyFour
 				known={seat?.known ?? []}
@@ -540,7 +576,8 @@
 				pickable={mineTakes}
 				picked={mine}
 				lit={cards.lit[me.userId]?.[0] ?? null}
-				{hint}
+				hint={hint ?? (knocked === me.userId ? 'YOU KNOCKED · LAST TURNS' : null)}
+				total={totalOf(me.userId)}
 				onpick={pickMine}
 			/>
 		{/if}
@@ -639,8 +676,8 @@
 	/* the deck or the pile, when you can draw from it: a ring that beckons */
 	.tap {
 		position: absolute;
-		width: 58px;
-		height: 50px;
+		width: var(--w);
+		height: calc(var(--w) * 1.05);
 		translate: -50% -50%;
 		border-radius: 12px;
 		pointer-events: auto;
@@ -654,17 +691,6 @@
 		z-index: 1000;
 		translate: -50% -50%;
 		rotate: -4deg;
-	}
-	.knocked {
-		position: absolute;
-		translate: -50% 0;
-		padding: 2px 9px;
-		border-radius: 9px;
-		background: linear-gradient(#ffe066, #ffb21e);
-		color: #3a1d00;
-		font: 11.5px/1.4 var(--font-chunky);
-		letter-spacing: 1.2px;
-		box-shadow: 0 2px 0 #a8650a;
 	}
 	.said {
 		position: absolute;

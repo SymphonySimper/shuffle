@@ -8,8 +8,10 @@
 	import { quality } from '#lib/client/quality.svelte.ts';
 	import type { Card } from '#lib/rules/client.ts';
 	import Icon from '../kit/Icon.svelte';
+	import { flipIn } from '../motion';
 	import PCard from '../table/PCard.svelte';
 	import { mineAt, mineRot, MINE_W } from './geometry';
+	import Total from './Total.svelte';
 
 	let {
 		known,
@@ -19,6 +21,7 @@
 		picked = null,
 		lit = null,
 		hint = null,
+		total = null,
 		onpick
 	}: {
 		/** which you've seen */
@@ -34,12 +37,21 @@
 		lit?: number | null;
 		/** what to do, over the cards */
 		hint?: string | null;
+		/** at the round's end, once turned up */
+		total?: { value: number; low: boolean } | null;
 		onpick: (slot: number) => void;
 	} = $props();
 </script>
 
 <div class="mine" class:calm={quality.low}>
 	{#if hint}<p class="hint" style:top="{mineAt(0)[1] - MINE_W * 0.7 - 34}px">{hint}</p>{/if}
+	{#if total}
+		<Total
+			at={[mineAt(1.5)[0], mineAt(0)[1] - MINE_W * 0.7 - 18]}
+			value={total.value}
+			low={total.low}
+		/>
+	{/if}
 	{#each [0, 1, 2, 3].slice(0, landed) as slot (slot)}
 		{@const [x, y] = mineAt(slot)}
 		<button
@@ -55,7 +67,11 @@
 			data-slot={slot}
 			onclick={() => onpick(slot)}
 		>
-			<PCard card={faces[slot] ?? null} w={MINE_W} win={picked === slot || lit === slot} />
+			{#key faces[slot] ?? null}
+				<span class="turn" in:flipIn>
+					<PCard card={faces[slot] ?? null} w={MINE_W} win={picked === slot || lit === slot} />
+				</span>
+			{/key}
 			{#if known[slot] && faces[slot] == null}
 				<span class="eye"><Icon name="watch" size={16} stroke={2.6} /></span>
 			{/if}
@@ -90,6 +106,9 @@
 		transform: translate(-50%, -50%);
 		transition: translate 0.22s cubic-bezier(0.3, 1.4, 0.5, 1);
 		filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.4));
+	}
+	.turn {
+		display: block;
 	}
 	.card:disabled {
 		cursor: default;

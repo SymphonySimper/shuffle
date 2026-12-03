@@ -5,7 +5,8 @@ import { untrack } from 'svelte';
 import { quality } from '#lib/client/quality.svelte.ts';
 import { play } from '#lib/client/sound.svelte.ts';
 import type { GameEvent } from '#lib/rules/client.ts';
-import { RISE_S, SETTLE_S, type ShuffleBeam } from './ShuffleDeck.svelte';
+import type { ShuffleBeam } from './ShuffleDeck.svelte';
+import { Shuffler } from './shuffler.svelte';
 import { flyMs, uid } from './flights.svelte';
 import { BOARD, BOARD_W, DECK, MY_CARDS, project, type HeldCard, type Pt } from './geometry';
 import type { Lying } from './Pickup.svelte';
@@ -15,9 +16,6 @@ import { DECK_PT, even, type TableParts } from './stage.svelte';
 export const FLIP_GAP = 200;
 /** before the first board card leaves the deck */
 export const BOARD_IN = 160;
-/** seconds of the shuffle's own moves */
-export const SHUFFLE_MOVES = 1.3;
-const shuffleMs = () => (quality.low ? 300 : (RISE_S + SHUFFLE_MOVES + SETTLE_S) * 1000);
 const dealGap = () => (quality.low ? 60 : 110);
 const pickMs = () => (quality.low ? 420 : 950);
 const pickGap = () => (quality.low ? 40 : 110);
@@ -39,7 +37,10 @@ export interface PickJob {
 }
 
 export class Dealing {
-	shuffling = $state(false);
+	readonly shuffle = new Shuffler();
+	get shuffling() {
+		return this.shuffle.on;
+	}
 	pickups = $state<PickJob[]>([]);
 	/** how many board cards have been dealt out on screen */
 	boardOut = $state(0);
@@ -49,8 +50,6 @@ export class Dealing {
 		picked: Record<string, boolean>;
 		held: Record<string, boolean>;
 	} | null>(null);
-	/** the shuffle in the air: where the beam aims and what it holds */
-	#shuffled: ShuffleBeam | null = null;
 	#boardSeen = 0;
 
 	#parts: TableParts;
@@ -111,7 +110,7 @@ export class Dealing {
 
 	/** The ShuffleDeck in the air tells the beam what to follow. */
 	shuffledBy(d: ShuffleBeam | null) {
-		this.#shuffled = d;
+		this.shuffle.ready(d);
 	}
 
 	/** A hand is coming: nobody holds cards until it is dealt (which waits a tick). */
@@ -132,22 +131,16 @@ export class Dealing {
 				);
 			});
 		this.#boardSeen = 0;
-		this.shuffling = true;
-		play('shuffle', { volume: 0.8 });
-		const SHUFFLE_MS = shuffleMs();
-		setTimeout(() => ((this.shuffling = false), (this.#shuffled = null)), SHUFFLE_MS);
+		const SHUFFLE_MS = this.shuffle.start();
 		if (!stage.el) {
 			this.#hand = null;
 			return;
 		}
-		const deckBeam = dealer.grab(() => this.#shuffled?.aim() ?? DECK_PT, {
-			halo: 16,
-			hold: () => this.#shuffled?.cards() ?? stage.el?.querySelectorAll('[data-tag="deck"]') ?? [],
-			cover: () => this.#shuffled?.cover() ?? []
-		});
-		dealer.look(DECK_PT[0]);
-		(['load1', 'load2', 'load3'] as const).forEach((f, i) =>
-			gsap.delayedCall(((i / 3) * SHUFFLE_MS) / 1000, () => dealer.show(f))
+		const deckBeam = this.shuffle.hold(
+			dealer,
+			DECK_PT,
+			() => stage.el?.querySelectorAll('[data-tag="deck"]') ?? [],
+			SHUFFLE_MS
 		);
 		const from = stage.toScreen(DECK_PT);
 		const deckK = (40 / 34) * project(...DECK)[2]! * stage.scale;

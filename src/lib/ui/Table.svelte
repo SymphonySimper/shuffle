@@ -41,7 +41,8 @@
 	import { looksLike, stackColumns } from './table/chips';
 	import { Dealer, TAUNTS, TV_PIVOT, type Taunt } from './table/dealer.svelte';
 	import DealerButton from './table/DealerButton.svelte';
-	import { Dealing, SHUFFLE_MOVES } from './table/dealing.svelte';
+	import { Dealing } from './table/dealing.svelte';
+	import { SHUFFLE_MOVES } from './table/shuffler.svelte';
 	import Deck from './table/Deck.svelte';
 	import Dock from './table/Dock.svelte';
 	import EmoteBubble from './table/EmoteBubble.svelte';

@@ -10,6 +10,7 @@
 	import { scale } from 'svelte/transition';
 	import { quality } from '#lib/client/quality.svelte.ts';
 	import Icon from '../kit/Icon.svelte';
+	import { popIn } from '../motion';
 	import Avatar from './Avatar.svelte';
 
 	let {
@@ -36,6 +37,7 @@
 		pickable = false,
 		outAt = 25,
 		settled = true,
+		tag = null,
 		onclick
 	}: {
 		x: number;
@@ -69,6 +71,8 @@
 		outAt?: number;
 		/** Pile-Up: no cards still flying to them (a count passing 1 mid-deal isn't their last card) */
 		settled?: boolean;
+		/** a word over the tile that stays (Peek: KNOCKED), after what was said there has gone */
+		tag?: string | null;
 		onclick?: () => void;
 	} = $props();
 	const pop = (node: Element) =>
@@ -103,7 +107,7 @@
 			{#if out}
 				<span class="stamp" in:pop>OUT</span>
 			{:else if count !== null && count > 0}
-				{#if count === 1 && settled}<span class="last" in:pop>LAST CARD</span>{/if}
+				{#if count === 1 && settled && !tag}<span class="last" in:pop>LAST CARD</span>{/if}
 				<span
 					class="count"
 					class:inner-left={side === 1}
@@ -114,6 +118,7 @@
 					{count}
 				</span>
 			{/if}
+			{#if tag}<span class="last" in:popIn={{ delay: 1900 }}>{tag}</span>{/if}
 			{#if ready}
 				<span class="voted" class:inner-left={side === 1} in:pop aria-label="ready">
 					<Icon name="check" size={13} stroke={4} />
@@ -158,8 +163,8 @@
 		transform: translate(-50%, -50%);
 		width: 118px;
 		text-align: center;
-		/* the overlay it sits in lets taps through; a seat takes them */
-		pointer-events: auto;
+		/* only what shows takes taps: the box's empty corners let them through to the felt */
+		pointer-events: none;
 	}
 	/* all in: the others hop, then lean toward the player; the player grows a little */
 	.lean {
@@ -201,6 +206,7 @@
 	}
 	.tile {
 		position: relative;
+		pointer-events: auto;
 		width: 54px;
 		height: 54px;
 		margin: 0 auto;
@@ -257,6 +263,7 @@
 	}
 	.plate {
 		display: inline-flex;
+		pointer-events: auto;
 		align-items: center;
 		gap: 5px;
 		margin-top: 5px;

@@ -258,7 +258,15 @@ async function game(size: number) {
 			turns = 0;
 			idleSince = Date.now();
 			console.log(`  ${size} players: round ${round}`);
-			await host.page.waitForTimeout(2_500);
+			await Promise.all(
+				players.map((p) =>
+					p.page
+						.locator('.wrap[data-hand]:not([data-dealing])')
+						.waitFor({ timeout: 15_000 })
+						.catch(() => report(`${p.name}'s deal never finished`))
+				)
+			);
+			await host.page.waitForTimeout(400);
 			await Promise.all(
 				players.map((p, i) =>
 					p.page.screenshot({ path: `${dir}/r${round}-deal-${i}-${p.device}.png` })

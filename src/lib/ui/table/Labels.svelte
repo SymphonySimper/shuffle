@@ -22,12 +22,20 @@
 
 <script lang="ts">
 	import { driftOut, popIn } from '../motion';
+	import { clampX } from './geometry';
 
 	let { sayings }: { sayings: Sayings } = $props();
 </script>
 
 {#each sayings.list as l (l.id)}
-	<div class="label" style:left="{l.at[0]}px" style:top="{l.at[1] - 44}px" in:popIn out:driftOut>
+	<!-- kept on the stage: a seat at the edge would cut its words off -->
+	<div
+		class="label"
+		style:left="{clampX(l.at[0], l.text.length * 4.6 + 14)}px"
+		style:top="{l.at[1] - 44}px"
+		in:popIn
+		out:driftOut
+	>
 		{l.text}
 	</div>
 {/each}

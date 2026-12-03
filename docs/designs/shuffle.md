@@ -401,13 +401,24 @@ history rows and game-over results.
     Each seat view has which of your four you've seen and what you've just
     been shown (`glimpses`, kept until your next turn starts), never your
     cards themselves.
-*   **Table**: poker's felt, seats, Telly and chips. Each other player's four
-    lie 2 x 2 in front of their seat; the deck sits under Telly, the pile and
-    the card in play (lifted by his beam, which lets go once it's up) keep to the middle, clear of every seat's
-    four at any table size; your four stand in a row over your bar. The deck
-    and the pile glow to be tapped on your turn; your bar has KNOCK, THROW IT
-    AWAY or SKIP IT. A card being looked at lifts and glows for everyone. The
-    round-end screen lists everyone's four turned up with their totals.
+*   **Table**: poker's felt, seats, Telly and chips. The deck and the pile
+    lie side by side in the middle (the two places a turn draws from), the
+    pot under them; each other player's four lie 2 x 2 straight in from their
+    seat, upright, smaller at a full table; your four stand in a row over
+    your bar, with the line saying what to do under them. The card in play is
+    held up in Telly's beam just under him (he lets go once it's up). The
+    deck and the pile glow to be tapped on your turn; your bar has KNOCK,
+    THROW IT AWAY or SKIP IT. A card being looked at lifts and glows for
+    everyone. A knocker's seat reads KNOCKED.
+*   **A deal** (`peek/cardMoves`): last round's cards fly back into the deck,
+    Telly lifts it in his beam and shuffles it in the air (poker's shuffle,
+    `table/shuffler`), deals four to each seat round the table and turns the
+    pile's first card up. Turns wait for it. Low effects skips straight to
+    the dealt table.
+*   **The round's end**: Telly turns everyone's four up, one player after
+    another, and each four shows its total once up, gold for the lowest; then
+    the pot goes to the winner and the round-end screen lists everyone's four
+    with their totals.
 
 ### Loans and the dealer
 
