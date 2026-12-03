@@ -6,6 +6,7 @@
 	/dev/peek?spec            watch instead of play
 	/dev/peek?live&pace=900   the others play on (ms between their moves)
 	/dev/peek?live&auto       everyone plays by themselves, you too
+	/dev/peek?live&knock=0.3  how often a turn knocks instead of drawing
 -->
 <script lang="ts">
 	import { page } from '$app/state';
@@ -35,6 +36,7 @@
 	const live = q.has('live') || !q.has('at');
 	const pace = Number(q.get('pace') ?? 1200);
 	const auto = q.has('auto');
+	const knockRate = Number(q.get('knock') ?? 0.08);
 	const ids = NAMES.slice(0, n).map((_, i) => `p${i}`);
 	const KEY = (q.get('seed') ?? 'c0ffee').padEnd(64, '7');
 	const meId = spectator ? 'watcher' : 'p0';
@@ -123,9 +125,14 @@
 		let rnd = 11;
 		const random = () => ((rnd = (rnd * 16807) % 2147483647) - 1) / 2147483646;
 		let round = 1;
+		let over = 0;
 		const step = () => {
 			const s = game;
 			if (s.phase === 'between') {
+				// long enough for the round's end to come up first
+				over ||= Date.now();
+				if (Date.now() - over < 12_000) return void (t = setTimeout(step, pace));
+				over = 0;
 				const r = startRound(
 					beforeRound(s, Date.now()).value,
 					shuffleWith(KEY, `dev:${++round}`, fullDeck()),
@@ -143,7 +150,7 @@
 				let intent: PeekIntent;
 				if (l.stage === 'draw')
 					intent =
-						l.knock && random() < 0.08
+						l.knock && random() < knockRate
 							? { kind: 'knock' }
 							: l.take && random() < 0.3
 								? { kind: 'take' }
