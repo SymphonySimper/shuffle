@@ -24,6 +24,24 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const fail = <T>(code: string): PeekResult<T> => ({ ok: false, code });
 const ok = <T>(value: T, events: PeekEvent[]): PeekResult<T> => ({ ok: true, value, events });
 
+/** A game saved when rounds paid chips: no rounds won yet, winners with amounts. */
+export function upgrade(s: PeekState): PeekState {
+	const winners = s.lastRound?.winners ?? [];
+	if (
+		s.players.every((p) => typeof p.wins === 'number') &&
+		winners.every((w) => typeof w === 'string')
+	)
+		return s;
+	return {
+		...s,
+		players: s.players.map((p) => ({ ...p, wins: typeof p.wins === 'number' ? p.wins : 0 })),
+		lastRound: s.lastRound && {
+			...s.lastRound,
+			winners: winners.map((w) => (typeof w === 'string' ? w : (w as { userId: string }).userId))
+		}
+	};
+}
+
 export function createGame(
 	settings: PeekSettings,
 	gameNo: number,

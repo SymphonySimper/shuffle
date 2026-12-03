@@ -12,7 +12,8 @@ import {
 	leaveSeat,
 	legalActions,
 	sitDown,
-	startRound
+	startRound,
+	upgrade
 } from './engine';
 import { PEEK_DEFAULTS, pointsOf, powerOf, validatePeekSettings } from './settings';
 import type { PeekIntent, PeekState } from './types';
@@ -287,6 +288,41 @@ describe('a round', () => {
 		s = must(endGame(must(startRound(s, fullDeck(), T)), T));
 		expect(s.phase).toBe('ended');
 		expect(s.players.map((p) => p.wins)).toEqual([1, 0]);
+	});
+});
+
+describe('a game saved when rounds paid chips', () => {
+	it('plays on, counting rounds won from none', () => {
+		const saved = JSON.parse(
+			JSON.stringify(table({ a: 'Ah Ac Ad As', b: '9c 9d 9h 9s' }, '5c'))
+		) as Record<string, unknown> & { players: Record<string, unknown>[] };
+		for (const p of saved.players) {
+			delete p.wins;
+			p.chips = 500;
+		}
+		saved.pot = 20;
+		let s = upgrade(saved as unknown as PeekState);
+		s = play(s, 'a', { kind: 'knock' });
+		s = play(play(s, 'b', { kind: 'take' }), 'b', { kind: 'place', slot: 0 });
+		expect(s.players.map((p) => p.wins)).toEqual([1, 0]);
+	});
+
+	it('keeps last round’s winners by who they are', () => {
+		const s = table({ a: 'Ah Ac Ad As', b: '9c 9d 9h 9s' }, '5c');
+		const old = { userId: 'b', amount: 40 } as unknown as string;
+		s.lastRound = {
+			roundNo: 1,
+			knocker: 'b',
+			uncontested: false,
+			winners: [old],
+			hands: []
+		} as never;
+		expect(upgrade(s).lastRound!.winners).toEqual(['b']);
+	});
+
+	it('leaves a game saved since alone', () => {
+		const s = table({ a: 'Ah Ac Ad As', b: '9c 9d 9h 9s' }, '5c');
+		expect(upgrade(s)).toBe(s);
 	});
 });
 

@@ -129,32 +129,34 @@ const pileRules: Rules = {
 
 const PEEK_TURN = new Set(['draw', 'take', 'knock', 'place', 'toss', 'look', 'trade', 'pass']);
 
+const up = (s: unknown) => peek.upgrade(s as PeekState);
+
 const peekRules: Rules = {
 	kind: 'peek',
 	validate: (s) => validatePeekSettings(s as PeekSettings),
 	create: (settings, gameNo, seated, key) =>
 		peek.createGame(settings as PeekSettings, gameNo, seated, key),
-	canStart: (s) => peek.canStartRound(s as PeekState),
+	canStart: (s) => peek.canStartRound(up(s)),
 	start: (s, seed, now) => {
-		const p = s as PeekState;
+		const p = up(s);
 		return peek.startRound(
 			p,
 			shuffleWith(seed, `peek:${p.gameNo}:${p.roundNo + 1}`, fullDeck()),
 			now
 		);
 	},
-	act: (s, userId, intent, now) => peek.act(s as PeekState, userId, intent as PeekIntent, now),
+	act: (s, userId, intent, now) => peek.act(up(s), userId, intent as PeekIntent, now),
 	isTurnIntent: (kind) => PEEK_TURN.has(kind),
-	publicView: (s) => peekView(s as PeekState),
-	seatView: (s, userId) => peekSeatView(s as PeekState, userId),
-	sitDown: (s, userId, name, seat) => peek.sitDown(s as PeekState, userId, name, seat),
-	leaveSeat: (s, userId, now, kicked) => peek.leaveSeat(s as PeekState, userId, now, kicked),
-	forcedSkip: (s, userId, turnNo, now) => peek.forcedSkip(s as PeekState, userId, turnNo, now),
-	endGame: (s, now) => peek.endGame(s as PeekState, now),
+	publicView: (s) => peekView(up(s)),
+	seatView: (s, userId) => peekSeatView(up(s), userId),
+	sitDown: (s, userId, name, seat) => peek.sitDown(up(s), userId, name, seat),
+	leaveSeat: (s, userId, now, kicked) => peek.leaveSeat(up(s), userId, now, kicked),
+	forcedSkip: (s, userId, turnNo, now) => peek.forcedSkip(up(s), userId, turnNo, now),
+	endGame: (s, now) => peek.endGame(up(s), now),
 	handNo: (s) => (s as PeekState).roundNo,
 	between: (s) => s.phase === 'between',
-	dealDue: (s) => peek.dealDue(s as PeekState),
-	settle: (s, now) => peek.startDealClock(s as PeekState, now),
+	dealDue: (s) => peek.dealDue(up(s)),
+	settle: (s, now) => peek.startDealClock(up(s), now),
 	beforeNext: (s) => ({ value: s, events: [], wait: null }),
 	pendingOffer: () => []
 };
