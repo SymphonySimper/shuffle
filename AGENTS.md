@@ -97,7 +97,10 @@ compare on one device before blaming a browser.
 - **Give a flat picture a box round all of it.** When it has a 3D transform,
   headless Chromium clips it to its own box (a 0x0 box drew chips as lines).
 - **Measure.** `just gpu` counts the layers on each screen (needs
-  `just dev-local`; fails over 120, prints what makes them). With an Android
+  `just dev-local`; fails over 120, prints what makes them). `CPU=4 just gpu`
+  (6 for a low-tier phone) also slows the CPU as DevTools does, lifts the
+  frame cap and fails a page whose p99 frame misses 90 Hz (11 ms): the main
+  thread's part, without a phone. With an Android
   phone on adb (`adb devices`, unlocked), `just gpu-phone` measures real
   frame rates and dropped frames on a production build that keeps the dev
   pages (`PHONE_BROWSER=com.brave.browser` for Brave; the dev build drops

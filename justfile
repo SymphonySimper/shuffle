@@ -54,7 +54,7 @@ sizes base="http://localhost:5173":
 games base="http://localhost:5173":
     BASE_URL={{base}} CHROMIUM="$(command -v chromium || command -v chromium-browser || command -v google-chrome)" node e2e/games.ts
 
-# Composited layers on each screen (fails over budget); PHONE=1 measures real fps on an adb-attached Android phone
+# Composited layers on each screen (fails over budget); CPU=4 also times frames on a slowed CPU; PHONE=1 measures real fps on an adb-attached Android phone
 gpu base="http://localhost:5173":
     BASE_URL={{base}} CHROMIUM="$(command -v chromium || command -v chromium-browser || command -v google-chrome)" node e2e/gpu.ts
 

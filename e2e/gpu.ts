@@ -7,6 +7,12 @@
  * chips built from 3D slices once made 815 of them, which held a 2022 phone
  * (Moto G52, Adreno 610) to 10 fps. Prints what makes the layers, by class.
  *
+ * CPU=4 (or 6, DevTools' mid and low-tier phones): also slows the page's
+ * CPU that many times, lifts the frame rate cap and times every frame while
+ * each page plays for SECONDS, failing a page whose 99th percentile frame
+ * misses the 90 Hz budget (11.1 ms). A desktop can't slow its GPU: layer
+ * counts stand for that, and PHONE=1 for the real thing.
+ *
  * PHONE=1: the same pages on an Android phone attached over adb (`adb
  * devices`; Chrome, or PHONE_BROWSER=com.brave.browser), measuring real frame
  * rates while each page plays for SECONDS (default 5). Fails when a page's
@@ -47,6 +53,8 @@ const PAGES = (
 const LAYERS = Number(process.env.LAYERS ?? 120);
 const SECONDS = Number(process.env.SECONDS ?? 5);
 const SLOW_MS = 20;
+const CPU = Number(process.env.CPU ?? 0);
+const BUDGET_MS = 1000 / 90;
 const problems: string[] = [];
 
 /** Composited layers on the page now, grouped by the element that makes them. */
@@ -135,7 +143,11 @@ async function devtools(ws: string) {
 
 async function headless() {
 	const executablePath = process.env.CHROMIUM ?? 'chromium';
-	const browser = await chromium.launch({ executablePath, headless: true });
+	const browser = await chromium.launch({
+		executablePath,
+		headless: true,
+		args: CPU ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : []
+	});
 	const ctx = await browser.newContext({
 		viewport: { width: 390, height: 844 },
 		deviceScaleFactor: 3,
@@ -155,6 +167,17 @@ async function headless() {
 				`${count > LAYERS ? '✗' : '•'} ${String(count).padStart(4)} layers  ${path}  (${top})`
 			);
 			if (count > LAYERS) problems.push(`${path}: ${count} layers (budget ${LAYERS}): ${top}`);
+			if (!CPU) continue;
+			await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
+			const f = await page.evaluate<{ p50: number; p99: number; max: number }>(
+				frames(SECONDS * 1000)
+			);
+			await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+			const slow = f.p99 > BUDGET_MS;
+			console.log(
+				`${slow ? '✗' : ' '}      CPU ÷${CPU}: median ${f.p50} ms, p99 ${f.p99} ms, worst ${f.max} ms`
+			);
+			if (slow) problems.push(`${path}: p99 frame ${f.p99} ms with the CPU ÷${CPU} (90 Hz: 11 ms)`);
 		}
 	} finally {
 		await browser.close();
@@ -218,9 +241,7 @@ async function phone() {
 
 await (process.env.PHONE ? phone() : headless());
 if (problems.length) {
-	console.error(
-		`✗ ${problems.length} page(s) too heavy for a phone's GPU:\n${problems.join('\n')}`
-	);
+	console.error(`✗ ${problems.length} page(s) too heavy for a phone:\n${problems.join('\n')}`);
 	process.exit(1);
 }
 console.log(
