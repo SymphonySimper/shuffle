@@ -23,7 +23,7 @@ database, including everyone's cards. Tell your table.
 | `src/lib/client/` | Browser helpers: auth wrapper, commit replay, quality, errors.                                                                                                                                                       |
 | `src/lib/ui/`     | Svelte components. `kit/` holds the shared pieces (sheets, buttons, icons), `home/` the home screen's parts, `table/` the poker table: `stage` (where things sit), `chipMoves`, `dealing`, `flights`, and its parts. |
 | `src/routes/`     | Pages: home, create, `/t/[code]` room.                                                                                                                                                                               |
-| `static/`         | Baked textures (`art/`, CC0 from ambientCG), sound effects (`sfx/`, CC0 from Kenney's Casino Audio and Interface Sounds) and the Lilita One / Nunito fonts (OFL).                                                    |
+| `static/`         | Baked textures (`art/`, CC0 from ambientCG), sound effects (`sfx/`, CC0 from Kenney's Casino Audio and Interface Sounds) and the Lilita One / Nunito fonts (OFL, licences beside them).                              |
 | `e2e/`            | Headless Chromium smoke test.                                                                                                                                                                                        |
 
 ## Develop
@@ -100,3 +100,8 @@ CHECK), votes the game over from the smallest phone and saves screenshots to
    laptop if one is handy): sign in,
    open a shared link after a hard refresh, play a few hands with change, a
    side pot, a loan, a vote and a refresh mid-hand.
+
+## License
+
+Code: [MIT](LICENSE). Fonts: SIL Open Font License 1.1 (`static/fonts/OFL-*.txt`).
+Textures and sound effects: CC0.
