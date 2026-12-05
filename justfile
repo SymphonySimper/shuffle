@@ -16,6 +16,12 @@ dev-local:
     #!/usr/bin/env bash
     set -euo pipefail
     export CONVEX_AGENT_MODE=anonymous
+    # A fresh clone has no local deployment yet: create it, which writes .env.local
+    # (its first push fails until the variables below are set).
+    if ! grep -qs '^PUBLIC_CONVEX_URL=.' .env.local; then
+        pnpm exec convex dev --once >/dev/null 2>&1 || true
+        grep -qs '^PUBLIC_CONVEX_URL=.' .env.local || { echo "Could not create the local Convex deployment"; exit 1; }
+    fi
     pnpm exec convex env set DEV_LOGIN 1 >/dev/null 2>&1 || true
     pnpm exec convex env set AUTH_GOOGLE_CLIENT_ID "${AUTH_GOOGLE_CLIENT_ID:-local-placeholder}" >/dev/null 2>&1 || true
     pnpm exec convex env set AUTH_GOOGLE_CLIENT_SECRET "${AUTH_GOOGLE_CLIENT_SECRET:-local-placeholder}" >/dev/null 2>&1 || true
@@ -77,7 +83,8 @@ peek base="http://localhost:5173":
     BASE_URL={{base}} CHROMIUM="$(command -v chromium || command -v chromium-browser || command -v google-chrome)" node e2e/peek.ts
 
 # Everything that should pass before a release
-ci: check test-deep build
+ci: check test-deep
+    {{ if path_exists(".env.local") == "true" { "" } else { "PUBLIC_CONVEX_URL=http://127.0.0.1:3210" } }} pnpm build
 
 # Push .env.prod's variables to the Convex production deployment (Vercel deploys the code)
 convex-env:
