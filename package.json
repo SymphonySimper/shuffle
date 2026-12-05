@@ -33,25 +33,25 @@
 		"canvas-confetti": "1.9.4",
 		"convex": "1.51.0",
 		"convex-svelte": "0.15.1",
-		"gsap": "3.13.0"
+		"gsap": "3.15.1"
 	},
 	"devDependencies": {
 		"@edge-runtime/vm": "5.0.0",
 		"@sveltejs/adapter-vercel": "7.0.5",
-		"@sveltejs/kit": "3.4.0",
-		"@sveltejs/vite-plugin-svelte": "7.3.1",
+		"@sveltejs/kit": "3.4.1",
+		"@sveltejs/vite-plugin-svelte": "7.3.2",
 		"@types/canvas-confetti": "1.9.0",
-		"@types/node": "26.6.6",
-		"@vitest/coverage-v8": "5.1.1",
-		"convex-test": "0.0.73",
+		"@types/node": "26.6.11",
+		"@vitest/coverage-v8": "5.1.2",
+		"convex-test": "0.0.75",
 		"fast-check": "4.11.0",
 		"playwright-core": "1.65.1",
 		"prettier": "3.10.1",
 		"prettier-plugin-svelte": "4.2.0",
-		"svelte": "5.59.1",
+		"svelte": "5.59.2",
 		"svelte-check": "4.7.8",
 		"typescript": "6.0.3",
-		"vite": "8.3.8",
-		"vitest": "5.1.1"
+		"vite": "8.4.0",
+		"vitest": "5.1.2"
 	}
 }
